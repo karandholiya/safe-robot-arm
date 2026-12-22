@@ -63,6 +63,7 @@ def test_good_model_reply_is_used():
 
 
 def test_words():
+    assert is_stop("Hold.") and is_stop("wait!") and not is_stop("hold the needle")
     assert is_stop("please stop now") and is_stop("HALT") and not is_stop("pick up the needle")
     assert mentions("move the needle around the vessel") == {"needle": False, "vessel": True}
     assert mentions("move through the vessel")["vessel"] is False

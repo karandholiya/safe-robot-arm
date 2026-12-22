@@ -71,3 +71,38 @@ Simulation only. This is not a medical device.
    The check predicts motion and the guard measures it. The real arm differed from the prediction by up to 5.4 mm. The 15 mm planning margin covers that, and the guard at 5 mm covers surprises.
 3. *Can the checker be wrong?*
    Yes. It uses word lists, so unusual phrasing can get past them or be questioned needlessly. It also trusts perfect object positions from the simulator, which a real robot would not have.
+
+## Stage 5: open-palm stop
+
+**What we built.** A webcam thread that finds hands with MediaPipe, decides whether one is an open palm using simple geometry, and sets the stop latch. It does not import any language code.
+
+**Why this way.**
+- Two pictures in a row are needed, so a single bad detection does not stop the robot.
+- If the camera is on and stops sending pictures, the robot stops. A safety device that fails must fail to the safe side.
+- Lowering the hand does not resume. A person must confirm, and cannot while a palm is still visible.
+
+**Measured.** About 20 pictures per second on the laptop webcam and 10 ms to process each. Detecting a real person's palm needs a live test, because the automated tests use drawn hands.
+
+**Interview questions**
+
+1. *Why not let the palm toggle stop and go?*
+   Stop should be easy and go should be deliberate. With a toggle, a second accidental detection would restart the arm.
+2. *What is fail-safe behaviour here?*
+   Losing the camera is treated like seeing a palm. The robot stops, because we can no longer see a stop signal.
+3. *Is this a certified emergency stop?*
+   No. It depends on a webcam, lighting, Windows and Python. A real robot needs a hardware button that cuts motor power.
+
+## Stage 6: voice
+
+**What we built.** The microphone is cut into utterances by loudness, and a small Whisper model writes them down on the CPU. Stop words set the latch directly. During longer speech it also checks every 0.6 seconds for "stop".
+
+**Measured with Windows' synthetic voices.** The first run caught 13 of 14 stop phrases. "Halt" was heard as "Hold", so "hold" on its own now also stops. Later runs therefore include a fix made for this very test. Synthetic speech is clean, so a real room will do worse.
+
+**Interview questions**
+
+1. *Why does voice stop skip the language model?*
+   The language model adds delay and can misunderstand. Stop needs neither intelligence nor permission.
+2. *Is voice a good emergency stop?*
+   No. It typically takes over half a second after the word ends, and noise can hide it. It is a convenience next to the button and the palm.
+3. *Whisper can invent words in silence. How do you handle that?*
+   Only sound louder than the background is transcribed, and parts Whisper marks as non-speech are dropped. A made-up command would still have to pass the safety checker.

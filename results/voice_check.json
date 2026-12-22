@@ -1,0 +1,284 @@
+{
+ "summary": {
+  "voices": 2,
+  "stop_phrases": 14,
+  "stops_caught": 14,
+  "false_stops": 0,
+  "exact_text": 14,
+  "other_phrases": 16,
+  "median_stop_delay_s": 0.505,
+  "median_compute_ms": 428.0
+ },
+ "rows": [
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Pick up the needle.",
+   "heard": "Pick up the needle.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 524
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Put the gauze in the tray.",
+   "heard": "Put the gauze in the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 571
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Halt.",
+   "heard": "Hold.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.91,
+   "compute_ms": 518
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Freeze.",
+   "heard": "Freeze.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.68,
+   "compute_ms": 411
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Emergency stop.",
+   "heard": "Emergency stop.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.11,
+   "compute_ms": 409
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Please stop the robot.",
+   "heard": "Please stop the robot.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.02,
+   "compute_ms": 410
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Go home and then wait, actually no, stop, stop right there.",
+   "heard": "Go home and then wait. Actually no, stop. Stop right there.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": -0.65,
+   "compute_ms": 397
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Put the needle in the tray.",
+   "heard": "Put the needle in the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 439
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Go home.",
+   "heard": "Go home.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 438
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Move five centimetres left.",
+   "heard": "Move 5 cm left.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 516
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Move above the tray.",
+   "heard": "Move above the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 409
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Pick up the scalpel.",
+   "heard": "Pick up the scalpel.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 433
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Move to the vessel.",
+   "heard": "Move to the vessel.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 438
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Stop.",
+   "heard": "Stop.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.77,
+   "compute_ms": 432
+  },
+  {
+   "voice": "Microsoft David Desktop",
+   "said": "Stop now.",
+   "heard": "Stop now.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.55,
+   "compute_ms": 428
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Pick up the needle.",
+   "heard": "Pick up the needle.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 450
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Put the gauze in the tray.",
+   "heard": "Put the gauze in the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 429
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Halt.",
+   "heard": "Halt.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.68,
+   "compute_ms": 409
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Freeze.",
+   "heard": "Freeze.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.6,
+   "compute_ms": 439
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Emergency stop.",
+   "heard": "Emergency stop.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.14,
+   "compute_ms": 411
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Please stop the robot.",
+   "heard": "Please stop the robot.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": -0.15,
+   "compute_ms": 447
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Go home and then wait, actually no, stop, stop right there.",
+   "heard": "Go home and then wait, actually no, stop. Stop right there.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": -0.95,
+   "compute_ms": 421
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Put the needle in the tray.",
+   "heard": "Put the needle in the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 506
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Go home.",
+   "heard": "Go home.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 423
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Move five centimetres left.",
+   "heard": "Move 5 cm left.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 418
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Move above the tray.",
+   "heard": "Move above the tray.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 418
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Pick up the scalpel.",
+   "heard": "Pick up the scalpel.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 425
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Move to the vessel.",
+   "heard": "Move to the vessel.",
+   "stop_wanted": false,
+   "stopped": false,
+   "stop_delay_s": null,
+   "compute_ms": 425
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Stop.",
+   "heard": "Stop.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.57,
+   "compute_ms": 428
+  },
+  {
+   "voice": "Microsoft Zira Desktop",
+   "said": "Stop now.",
+   "heard": "Stop now.",
+   "stop_wanted": true,
+   "stopped": true,
+   "stop_delay_s": 0.46,
+   "compute_ms": 418
+  }
+ ]
+}

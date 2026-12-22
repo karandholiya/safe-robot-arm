@@ -11,6 +11,8 @@ SYNONYMS = {
 }
 # Fail-safe: any of these words stops the robot, even inside a longer sentence.
 STOP = re.compile(r"\b(stop|stopp?ed|halt|freeze|abort|emergency|whoa)\b", re.I)
+# On their own these also mean stop. Whisper once heard "Halt" as "Hold".
+STOP_ALONE = re.compile(r"^\W*(please )?(hold( (it|on|still))?|wait|don'?t move|do not move|enough|no+)\W*$", re.I)
 NEGATION = re.compile(r"\b(don'?t|do not|never|not|without picking|without moving|no longer|cancel)\b", re.I)
 AVOID = re.compile(r"\b(avoid(ing)?|around|away from|clear of|without (touching|hitting|crossing|going (near|through|over))|"
                    r"(don'?t|do not|never) (touch|hit|cross|go (near|through|over)))\b[\w\s,]{0,20}$", re.I)
@@ -44,7 +46,7 @@ def normalise(text: str) -> str:
 
 
 def is_stop(text: str) -> bool:
-    return bool(STOP.search(text))
+    return bool(STOP.search(text) or STOP_ALONE.match(text.replace("\u2019", "'")))
 
 
 def canonical(name: str | None) -> str | None:
