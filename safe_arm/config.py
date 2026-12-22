@@ -1,0 +1,39 @@
+"""Every tunable number in one place, so the safety limits are easy to review."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCENE_XML = Path(__file__).resolve().parent / "assets" / "scene.xml"
+# Models are large, so they live outside the repository and never reach git.
+MODEL_DIR = Path(os.environ.get("SAFE_ARM_MODELS", Path.home() / ".safe-arm" / "models"))
+
+# --- arm geometry (a test checks these against the MuJoCo model) ---
+SHOULDER_Z = 0.30
+UPPER = 0.30
+FORE = 0.28
+HAND = 0.15
+
+# --- workspace of the gripper tip, in metres ---
+R_MIN, R_MAX = 0.17, 0.50
+Z_MIN, Z_MAX = 0.010, 0.40
+Y_ABS_MAX = 0.40
+X_MIN = 0.0
+
+# --- clearances, in metres ---
+VESSEL_MARGIN = 0.015        # a planned path must stay at least this far away
+GUARD_MARGIN = 0.005         # the runtime guard stops real motion at this distance
+OBSTACLE_MARGIN = 0.002      # other objects and tray walls
+MIN_OBJECT_SPACING = 0.065   # between a put-down point and another object
+
+# --- motion ---
+TRANSIT_Z = 0.16
+GRASP_Z = 0.012
+DETOUR_R = 0.19
+HOME_POSE = (0.20, 0.0, 0.28)   # radius, angle, height
+MAX_JOINT_SPEED = 1.6           # rad/s, peak
+PATH_STEP = 0.005               # spacing of path samples, metres
+OPEN_EXTRA = 0.020              # how much wider than the object the gripper opens
+MAX_OPEN = 0.080
+SETTLE_TIME = 0.15
