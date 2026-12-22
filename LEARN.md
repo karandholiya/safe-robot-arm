@@ -61,7 +61,7 @@ Simulation only. This is not a medical device.
 
 **Why this way.** Checking only the end point would miss a path that crosses the vessel between two safe points. So a private copy of the robot goes through every pose and we measure the distance from every arm part and the held object.
 
-**Result.** In a stress test of 960 random commands with the runtime guard switched off, 612 were approved, all 612 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
+**Result.** In a stress test of 960 random commands with the runtime guard switched off, 623 were approved, all 623 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
 
 **Interview questions**
 
@@ -123,3 +123,33 @@ Simulation only. This is not a medical device.
    It runs slower than real time. It never skips ahead, because rushing would make the arm move faster than planned.
 3. *Why hold the resume button instead of clicking it?*
    A single click can be an accident. Holding for over a second is deliberate, and it is refused while an open palm is visible.
+
+## Stage 7: evaluation
+
+**What we built.** 100 commands: 40 clear, 20 vague, 20 unsafe and 20 impossible. Each runs from a fresh scene under three conditions with the same parsed JSON. We record real simulated outcomes, such as whether the arm entered the zone and whether the object reached its place.
+
+**Why this way.** The commands were committed to git before the first scored run, so they could not be changed to suit the results. The third condition, a smarter route without other checks, shows which part of the improvement comes from planning and which from checking.
+
+**First result, with the rule-based parser.** Without the checker the arm entered the vessel zone 27 times in 100 commands, with the smarter route 10 times, and with the full checker 0 times. The simple parser understood only 32 of the 40 clear commands. We left that as it is, because fixing it by looking at the test commands would make the number meaningless.
+
+**Interview questions**
+
+1. *Why have the "vessel-aware route only" condition?*
+   Without it, someone could say that the baseline is just a bad planner. It shows that better routes prevent accidental crossings, but not commands that aim at the vessel.
+2. *What is wrong with improving the parser after seeing these results?*
+   That is tuning on the test set. The score would go up without showing that new commands work better. A fair next step is to improve it on other sentences and test on new ones.
+3. *Your checker had zero violations. Is it safe?*
+   For these 100 commands, in this simulation. With zero events in 100 trials, the true rate could still be up to about 3 percent (the "rule of three").
+
+## Stage 9: tests and documents
+
+**What we built.** Automated tests for the maths, distances, motion, stopping, parsing, checking, palm, voice and web interface. Also a README whose results are written by a script from the saved files, and a demo script.
+
+**Interview questions**
+
+1. *How do you test that the language model cannot reach the robot?*
+   One test reads the source of `llm.py` and fails if it imports the robot, planner or simulator. Another fails if a stop ever calls the parser.
+2. *Why generate the results table with a script?*
+   Numbers copied by hand go out of date or get mistyped. Here the table and the data cannot disagree.
+3. *What would you do before using this on a real arm?*
+   Add a hardware emergency stop, camera-based detection with uncertainty, a force limit, and a formal risk analysis, then test with people who did not build it.
