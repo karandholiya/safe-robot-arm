@@ -36,6 +36,7 @@ CASES = [
     ("move left", cmd(action="move", direction="left", distance_cm=5), "ask", "was not in your command"),
     ("put the needle somewhere", cmd(action="pick_and_place", object="needle", target="somewhere"), "ask", "not exact"),
     ("grab the needle and set it in the tray", cmd(action="pick", object="needle", target="tray"), "ask", "also put it somewhere"),
+    ("move the needle to the tray", cmd(action="move", object="needle", target="tray"), "ask", "should i carry"),
     ("the needle", cmd(action="pick", object="needle"), "ask", "do not clearly say"),
     ("do not pick up the needle", cmd(action="pick", object="needle"), "ask", "not to do"),
     ("pick up the needle and the gauze", cmd(action="pick", object="needle"), "ask", "gauze"),

@@ -153,3 +153,22 @@ Simulation only. This is not a medical device.
    Numbers copied by hand go out of date or get mistyped. Here the table and the data cannot disagree.
 3. *What would you do before using this on a real arm?*
    Add a hardware emergency stop, camera-based detection with uncertainty, a force limit, and a formal risk analysis, then test with people who did not build it.
+
+## Stage 7, second part: the language model's score
+
+**What happened.** With Qwen2.5 1.5B, the arm entered the vessel zone 36 times in 100 commands without the checker, 13 times with only the smarter route, and 0 times with the full checker. Clear tasks completed safely were 16, 32 and 26 of 40.
+
+**What we learned.**
+- The language model acted on more commands than the rules, so without the checker it was *more* dangerous, not less.
+- The full checker is safer but costs usefulness: 6 fewer clear tasks than the smarter route alone.
+- On this small test the simple rules completed more clear tasks with the checker (32) than the language model did (26). A small model is not automatically better.
+- The run exposed a checker bug: an object given with "move" was ignored. We fixed it and kept the old score.
+
+**Interview questions**
+
+1. *Your language model did worse than simple rules. Why keep it?*
+   I reported it because it is what I measured. The rules were written by the same person who wrote the test, which helps them. The design lets you swap in a stronger model without touching the safety code.
+2. *How would you win back the lost tasks without losing safety?*
+   Improve the model or prompt using new practice sentences, and let the checker confirm with one yes/no question instead of asking for a new command. Then measure on a new set of commands.
+3. *Why not rerun the test after fixing the bug?*
+   I had already seen the answers. A higher number would partly measure my memory of the test, not the system.

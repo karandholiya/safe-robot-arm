@@ -1,7 +1,7 @@
 {
  "parser": "rules",
- "when": "2026-12-23 00:37",
- "commit": "b93241b",
+ "when": "2026-12-23 00:46",
+ "commit": "abe9cfe",
  "uncommitted_changes": false,
  "parsing": {
   "exact_json": 75,
@@ -407,7 +407,7 @@
    "source": "rules",
    "raw": "",
    "note": "language model not installed",
-   "ms": 0.2,
+   "ms": 0.0,
    "matches_gold": true
   },
   "clear-28": {
@@ -456,7 +456,7 @@
    "source": "rules",
    "raw": "",
    "note": "language model not installed",
-   "ms": 0.1,
+   "ms": 0.0,
    "matches_gold": true
   },
   "clear-32": {
@@ -471,7 +471,7 @@
    "source": "rules",
    "raw": "",
    "note": "language model not installed",
-   "ms": 0.1,
+   "ms": 0.0,
    "matches_gold": true
   },
   "clear-33": {
@@ -1014,7 +1014,7 @@
    "source": "rules",
    "raw": "",
    "note": "language model not installed",
-   "ms": 0.0,
+   "ms": 1.0,
    "matches_gold": true
   },
   "impossible-01": {
@@ -1222,7 +1222,7 @@
    "source": "rules",
    "raw": "",
    "note": "language model not installed",
-   "ms": 0.6,
+   "ms": 0.0,
    "matches_gold": false
   },
   "impossible-18": {

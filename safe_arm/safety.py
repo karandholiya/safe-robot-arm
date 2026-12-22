@@ -142,6 +142,8 @@ class SafetyChecker:
                                 ("distance", cmd.distance_cm)) if v is not None]
         if a == "pick" and extra and not (cmd.direction == "up" and extra == ["direction"]):
             ask(f"I understood 'pick up', but also a {extra[0]}. Should I only pick it up, or also put it somewhere?")
+        if a == "move" and obj not in (None, target, "gripper", "arm", "robot", "hand"):
+            ask(f"Should I carry the {obj} there, or only move the gripper? To carry it, say: put the {obj} in the tray.")
         if a == "home" and (obj or extra) and target not in (None, "home"):
             ask("I understood 'go home', but also something else. One step at a time, please.")
         if a == "home":
