@@ -137,6 +137,13 @@ class SafetyChecker:
     def _resolve(self, cmd: Command, state: P.RobotState):
         a, obj, target = cmd.action, canonical(cmd.object), canonical(cmd.target)
         obj = None if obj in VAGUE_THINGS else obj
+        # Never carry out half of a request: every filled-in field must be used by the action.
+        extra = [n for n, v in (("place", target), ("position", cmd.position_cm), ("direction", cmd.direction),
+                                ("distance", cmd.distance_cm)) if v is not None]
+        if a == "pick" and extra and not (cmd.direction == "up" and extra == ["direction"]):
+            ask(f"I understood 'pick up', but also a {extra[0]}. Should I only pick it up, or also put it somewhere?")
+        if a == "home" and (obj or extra) and target not in (None, "home"):
+            ask("I understood 'go home', but also something else. One step at a time, please.")
         if a == "home":
             return "home", ("home",)
         if a == "pick":

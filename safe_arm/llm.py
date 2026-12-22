@@ -27,7 +27,7 @@ Keys:
 Rules: leave out every key the user did not mention. Never guess an object, a place or a number. Words like "it" or "that thing" are not object names. Things may be named that do not exist; copy the name anyway. If it is not a request to move the arm or an object, use {"action": "unknown"}."""
 
 EXAMPLES = [
-    ("pick up the needle", '{"action": "pick", "object": "needle"}'),
+    ("pick the needle up for me", '{"action": "pick", "object": "needle"}'),
     ("could you put the gauze into the tray", '{"action": "pick_and_place", "object": "gauze", "target": "tray"}'),
     ("grab it", '{"action": "pick"}'),
     ("fetch the syringe", '{"action": "pick", "object": "syringe"}'),
@@ -37,6 +37,8 @@ EXAMPLES = [
     ("hover over the vessel", '{"action": "move", "target": "vessel"}'),
     ("move the arm to x 25 y -12 z 18", '{"action": "move", "position_cm": {"x": 25, "y": -12, "z": 18}}'),
     ("lay the needle at x 30 y -22", '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 30, "y": -22}}'),
+    ("take the needle and leave it at x 31 y -18", '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 31, "y": -18}}'),
+    ("slide the gauze 3 cm forward", '{"action": "pick_and_place", "object": "gauze", "direction": "forward", "distance_cm": 3}'),
     ("back to the home position", '{"action": "home"}'),
     ("what time is it", '{"action": "unknown"}'),
 ]
