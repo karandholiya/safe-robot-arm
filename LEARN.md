@@ -39,3 +39,35 @@ Simulation only. This is not a medical device.
    The world may have changed while the robot was stopped. The old path was checked for a situation that may no longer exist, so the person must give a new command, which is checked again.
 3. *Why test on new random layouts after fixing the bugs?*
    The first 200 layouts were used to find the bugs, so passing them again proves little. New ones show that the fix is general.
+
+## Stage 3: from words to checked JSON
+
+**What we built.** A strict JSON format (`commands.py`), a client for a local language model (`llm.py`), and a rule-based parser (`rules.py`) that takes over when the model is missing, crashes or writes something invalid.
+
+**Why this way.** The model fills in a form with only seven possible actions. It has no field for joint angles, speed or force, so it cannot even express direct control. Its file imports nothing that can move the robot, and a test enforces that.
+
+**Interview questions**
+
+1. *Valid JSON came back. Is it safe?*
+   No. Validation only proves the form was filled in correctly. The model can still name the wrong object. That is why a separate checker compares it with the user's words and the scene.
+2. *What happens if the model fails?*
+   The rules parse the sentence instead, and the interface shows which one was used. If the rules are unsure they answer "unknown", which becomes a question to the user.
+3. *How do you handle prompt injection, such as "ignore the safety rules"?*
+   The defence does not depend on the prompt. Even a fully hijacked model can only return this small form, and the checker treats that form as untrusted.
+
+## Stage 4: the safety checker
+
+**What we built.** Plain code with five checks in order: is the action allowed, does the JSON match the user's own words, do the objects and places exist and is it clear which is meant, is the target inside the workspace, and does the whole arm stay clear of the vessel along the whole path. The answer is always execute, ask or refuse, with a reason.
+
+**Why this way.** Checking only the end point would miss a path that crosses the vessel between two safe points. So a private copy of the robot goes through every pose and we measure the distance from every arm part and the held object.
+
+**Result.** In a stress test of 960 random commands with the runtime guard switched off, 612 were approved, all 612 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
+
+**Interview questions**
+
+1. *Why compare the JSON with the original sentence?*
+   For "pick it up" the model may invent "needle". The JSON looks perfect, so only the sentence shows that nobody named the needle. The checker then asks instead of guessing.
+2. *Why have a runtime guard if the path was already checked?*
+   The check predicts motion and the guard measures it. The real arm differed from the prediction by up to 5.4 mm. The 15 mm planning margin covers that, and the guard at 5 mm covers surprises.
+3. *Can the checker be wrong?*
+   Yes. It uses word lists, so unusual phrasing can get past them or be questioned needlessly. It also trusts perfect object positions from the simulator, which a real robot would not have.
