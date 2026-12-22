@@ -1,7 +1,7 @@
 <mujoco model="safe_language_arm">
   <!-- Simulation only. Not a medical device. Units: metres, radians, kilograms. -->
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="3"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10" noslip_iterations="8"/>
   <visual>
     <global offwidth="1280" offheight="960" azimuth="145" elevation="-28"/>
     <headlight ambient="0.35 0.35 0.38" diffuse="0.35 0.35 0.35" specular="0.1 0.1 0.1"/>
@@ -102,7 +102,7 @@
     <position name="a3" joint="j3" kp="1200" kv="60" forcerange="-120 120"/>
     <position name="a4" joint="j4" kp="500" kv="20" forcerange="-60 60"/>
     <position name="a5" joint="j5" kp="200" kv="8" forcerange="-30 30"/>
-    <position name="afl" joint="fl" kp="600" kv="20" forcerange="-8 8"/>
-    <position name="afr" joint="fr" kp="600" kv="20" forcerange="-8 8"/>
+    <position name="afl" joint="fl" kp="1500" kv="40" forcerange="-15 15"/>
+    <position name="afr" joint="fr" kp="1500" kv="40" forcerange="-15 15"/>
   </actuator>
 </mujoco>

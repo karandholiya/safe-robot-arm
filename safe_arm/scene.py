@@ -7,6 +7,7 @@ import mujoco
 import numpy as np
 
 from . import config as C
+from .boxes import box_distance
 
 
 @dataclass(frozen=True)
@@ -16,10 +17,11 @@ class ObjectSpec:
     rest_z: float                     # centre height when lying on the table
     tray_slot: tuple[float, float]    # where it goes in the tray
     geoms: tuple[str, ...]
+    tray_shift: float = 0.0           # keeps a lopsided object centred in the tray
 
 
 OBJECTS = {
-    "needle": ObjectSpec("needle", 0.014, 0.012, (0.272, 0.205), ("needle_hub", "needle_shaft")),
+    "needle": ObjectSpec("needle", 0.014, 0.012, (0.300, 0.205), ("needle_hub", "needle_shaft"), 0.027),
     "gauze": ObjectSpec("gauze", 0.040, 0.010, (0.300, 0.310), ("gauze_pad",)),
 }
 TRAY_GEOMS = ("tray_floor", "tray_w1", "tray_w2", "tray_w3", "tray_w4")
@@ -57,8 +59,17 @@ class Scene:
         best = cutoff
         for a in geoms_a:
             for b in geoms_b:
-                best = min(best, mujoco.mj_geomDistance(self.model, d, a, b, best, None))
+                best = min(best, self.pair_distance(d, a, b, cutoff))
         return best
+
+    def pair_distance(self, d, a: int, b: int, cutoff: float) -> float:
+        m = self.model
+        dist = mujoco.mj_geomDistance(m, d, a, b, cutoff, None)
+        box = mujoco.mjtGeom.mjGEOM_BOX
+        if dist <= 1e-9 and m.geom_type[a] == box and m.geom_type[b] == box:
+            dist = box_distance(d.geom_xpos[a], d.geom_xmat[a].reshape(3, 3), m.geom_size[a],
+                                d.geom_xpos[b], d.geom_xmat[b].reshape(3, 3), m.geom_size[b])
+        return min(dist, cutoff)
 
     def vessel_distance(self, d, held: str | None = None) -> float:
         geoms = self.robot_geoms + (self.obj_geoms[held] if held else [])

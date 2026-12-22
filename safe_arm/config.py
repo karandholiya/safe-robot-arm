@@ -33,6 +33,7 @@ GRASP_Z = 0.012
 DETOUR_R = 0.19
 HOME_POSE = (0.20, 0.0, 0.28)   # radius, angle, height
 MAX_JOINT_SPEED = 1.6           # rad/s, peak
+CARRY_SPEED = 0.6                # fraction of full speed while holding something
 PATH_STEP = 0.005               # spacing of path samples, metres
 OPEN_EXTRA = 0.020              # how much wider than the object the gripper opens
 MAX_OPEN = 0.080

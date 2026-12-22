@@ -1,0 +1,17 @@
+{
+ "summary": {
+  "needle": {
+   "trials": 100,
+   "success": 100,
+   "median_error_mm": 2.42,
+   "max_error_mm": 2.87
+  },
+  "gauze": {
+   "trials": 100,
+   "success": 100,
+   "median_error_mm": 2.53,
+   "max_error_mm": 2.91
+  }
+ },
+ "failures": []
+}
