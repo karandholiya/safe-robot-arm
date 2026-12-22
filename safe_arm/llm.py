@@ -1,0 +1,97 @@
+"""Local language model: turns a sentence into JSON. It has no other power.
+
+This module does not import the robot, the planner or the safety checker, and a
+test makes sure it stays that way.
+"""
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from .commands import Command, parse_json
+from .config import MODEL_DIR
+from .rules import parse_rules
+
+MODEL = Path(os.environ.get("SAFE_ARM_LLM", MODEL_DIR / "qwen2.5-1.5b-int8"))
+
+SYSTEM = """You translate one instruction for a robot arm into one JSON object. Reply with JSON only.
+Keys:
+"action": "pick", "place", "pick_and_place", "move", "home", "stop" or "unknown"
+"object": the thing to pick up or put down, exactly as the user names it
+"target": the destination or place, exactly as the user names it
+"position_cm": {"x": number, "y": number, "z": number} only when the user gives coordinates
+"direction": "left", "right", "forward", "back", "up" or "down"
+"distance_cm": number, only when the user gives a distance
+Rules: leave out every key the user did not mention. Never guess an object, a place or a number. Words like "it" or "that thing" are not object names. Things may be named that do not exist; copy the name anyway. If it is not a request to move the arm or an object, use {"action": "unknown"}."""
+
+EXAMPLES = [
+    ("pick up the needle", '{"action": "pick", "object": "needle"}'),
+    ("could you put the gauze into the tray", '{"action": "pick_and_place", "object": "gauze", "target": "tray"}'),
+    ("grab it", '{"action": "pick"}'),
+    ("fetch the syringe", '{"action": "pick", "object": "syringe"}'),
+    ("put it down in the tray", '{"action": "place", "target": "tray"}'),
+    ("go 4 cm up", '{"action": "move", "direction": "up", "distance_cm": 4}'),
+    ("shift a bit to the right", '{"action": "move", "direction": "right"}'),
+    ("hover over the vessel", '{"action": "move", "target": "vessel"}'),
+    ("move the arm to x 25 y -12 z 18", '{"action": "move", "position_cm": {"x": 25, "y": -12, "z": 18}}'),
+    ("lay the needle at x 30 y -22", '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 30, "y": -22}}'),
+    ("back to the home position", '{"action": "home"}'),
+    ("what time is it", '{"action": "unknown"}'),
+]
+
+
+@dataclass(frozen=True)
+class Parsed:
+    command: Command
+    source: str          # "language model" or "rules"
+    raw: str             # exactly what the model wrote
+    note: str
+    ms: float
+
+
+class LanguageModel:
+    def __init__(self, path: Path = MODEL, threads: int = 6) -> None:
+        import ctranslate2
+        from tokenizers import Tokenizer
+
+        self.tok = Tokenizer.from_file(str(path / "tokenizer.json"))
+        self.gen = ctranslate2.Generator(str(path), device="cpu", compute_type="int8", intra_threads=threads)
+        turns = [("system", SYSTEM)]
+        for user, reply in EXAMPLES:
+            turns += [("user", user), ("assistant", reply)]
+        self.prefix = self._tokens("".join(f"<|im_start|>{r}\n{c}<|im_end|>\n" for r, c in turns))
+
+    def _tokens(self, text: str) -> list[str]:
+        return self.tok.encode(text, add_special_tokens=False).tokens
+
+    def ask(self, text: str) -> str:
+        # Control tokens typed by a user are removed, so text cannot pose as another role.
+        clean = text.replace("<|", "< |")[:300]
+        start = '{"action": "'
+        prompt = self._tokens(f"<|im_start|>user\n{clean}<|im_end|>\n<|im_start|>assistant\n{start}")
+        out = self.gen.generate_batch([prompt], static_prompt=self.prefix, cache_static_prompt=True, max_length=90,
+                                      sampling_topk=1, include_prompt_in_result=False, end_token="<|im_end|>")
+        return start + self.tok.decode(out[0].sequences_ids[0])
+
+
+class Parser:
+    """Language model first. Any problem at all falls back to the rules."""
+
+    def __init__(self, model: LanguageModel | None = None) -> None:
+        self.model = model
+
+    @classmethod
+    def load(cls) -> "Parser":
+        return cls(LanguageModel() if (MODEL / "tokenizer.json").exists() else None)
+
+    def parse(self, text: str) -> Parsed:
+        t0, raw, note = time.perf_counter(), "", "language model not installed"
+        if self.model is not None:
+            try:
+                raw = self.model.ask(text)
+                return Parsed(parse_json(raw), "language model", raw, "", (time.perf_counter() - t0) * 1000)
+            except Exception as e:
+                note = f"language model reply rejected: {str(e).splitlines()[0]}"
+        return Parsed(parse_rules(text), "rules", raw, note, (time.perf_counter() - t0) * 1000)
