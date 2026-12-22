@@ -1,7 +1,8 @@
 # Python 3.12 on native Windows. MuJoCo is pinned to a release that Windows
 # Smart App Control accepted on the development laptop (4.2.0 and 3.17.0 were blocked).
+# MediaPipe is pinned for the same reason (1.5.0 was blocked).
 mujoco==3.3.7
-mediapipe==1.5.0
+mediapipe==0.10.35
 faster-whisper==1.2.1
 ctranslate2==4.9.4
 tokenizers==0.23.3
