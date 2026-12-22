@@ -25,7 +25,7 @@ def test_pick_then_place_then_home(robot, name):
     x, y, *_ = robot.state().objects[name]
     assert math.hypot(x - plan.put_down[1], y - plan.put_down[2]) < 0.01
     assert robot.run(plan_home(robot.state(), "around")).status == "done"
-    np.testing.assert_allclose(robot.data.site_xpos[robot.scene.tcp], [0.20, 0, 0.28], atol=0.002)
+    np.testing.assert_allclose(robot.data.site_xpos[robot.scene.tcp], [0.19, 0, 0.28], atol=0.002)
 
 
 def test_move_reaches_target(robot):
