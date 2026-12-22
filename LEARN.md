@@ -172,3 +172,14 @@ Simulation only. This is not a medical device.
    Improve the model or prompt using new practice sentences, and let the checker confirm with one yes/no question instead of asking for a new command. Then measure on a new set of commands.
 3. *Why not rerun the test after fixing the bug?*
    I had already seen the answers. A higher number would partly measure my memory of the test, not the system.
+
+## After the first live test by a real user
+
+**What went wrong.** The robot view was hidden in a narrow window, the resume button gave no feedback, and refusals did not say what to do next. While retesting we also found a safety bug: a command given before a stop could still run after a stop and a quick resume, because the language model was still thinking about it.
+
+**The fix.** Every stop increases a counter. A command remembers the counter from the moment it was given, and is cancelled if the number has changed. This also covers spoken commands waiting in a queue.
+
+**Interview question**
+
+1. *Tell me about a bug your tests missed.*
+   My tests checked that nothing runs while stopped, and that a stopped motion does not continue. They missed a command that was still being understood across a stop and a resume. It is a race condition. I found it by using the real app, then wrote a test that reproduces it.

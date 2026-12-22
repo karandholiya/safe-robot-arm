@@ -40,7 +40,9 @@ class Pipeline:
         self.robot, self.parser = robot, parser
         self.checker = SafetyChecker(robot.scene)
 
-    def handle(self, text: str, start: bool = True) -> Result:
+    def handle(self, text: str, start: bool = True, stops: int | None = None) -> Result:
+        """stops is the stop count when the command was given (default: now)."""
+        stops = self.robot.latch.count if stops is None else stops
         text = text.strip()[:300]
         if is_stop(text):                       # no language model, no checker, no delay
             self.robot.latch.trigger("stop command", f"heard: {text[:40]}")
@@ -51,6 +53,9 @@ class Pipeline:
         parsed = self.parser.parse(text)
         t0 = time.perf_counter()
         decision = self.decide(text, parsed.command)
+        if decision.kind == "execute" and self.robot.latch.count != stops:
+            decision = Decision("refuse", "The robot was stopped after you gave this command, so it was cancelled. Please give it again.",
+                                decision.checks)
         if decision.kind == "execute" and start:
             if parsed.command.action == "stop":
                 self.robot.latch.trigger("stop command", text[:40])

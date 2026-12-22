@@ -64,6 +64,7 @@ class LanguageModel:
         for user, reply in EXAMPLES:
             turns += [("user", user), ("assistant", reply)]
         self.prefix = self._tokens("".join(f"<|im_start|>{r}\n{c}<|im_end|>\n" for r, c in turns))
+        self.ask("go home")          # the first call reads the whole prompt; do that before the user waits for it
 
     def _tokens(self, text: str) -> list[str]:
         return self.tok.encode(text, add_special_tokens=False).tokens

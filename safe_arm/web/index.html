@@ -15,7 +15,7 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:1
 section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
 .stack{display:grid;gap:14px;align-content:start}
 .view{padding:0;overflow:hidden;position:relative}
-.view img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#c9d3d7}
+.view img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#c9d3d7}
 #banner{position:absolute;inset:0 0 auto 0;background:var(--no);color:#fff;padding:10px 14px;font-weight:600}
 .facts{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 14px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 .facts b{color:var(--ink);font-weight:600}
@@ -27,11 +27,11 @@ button:disabled{opacity:.5;cursor:default}
 button.main{background:var(--accent);border-color:var(--accent);color:#fff}
 button.main:hover:not(:disabled){background:#174b71}
 :focus-visible{outline:3px solid #7db4dc;outline-offset:2px}
-.stopbar{display:grid;grid-template-columns:2fr 1fr;gap:8px}
-#stop{background:var(--no);border-color:var(--no);color:#fff;font-size:20px;padding:16px}
+.stopbar{display:flex;gap:8px}.stopbar button{flex:1}#form{margin-top:12px}#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#chips button{font-size:14px;font-weight:400;padding:6px 11px}summary{cursor:pointer;color:var(--soft);font-size:14px}#why ul{margin-top:8px}
+#stop{background:var(--no);border-color:var(--no);color:#fff;font-size:20px;padding:14px}
 #stop:hover{background:#8f1d17}
-#resume{position:relative;overflow:hidden;touch-action:none;user-select:none}
-#resume i{position:absolute;inset:0 auto 0 0;width:0;background:#bfe0cd}
+#resume{position:relative;overflow:hidden;touch-action:none;user-select:none;background:var(--go);border-color:var(--go);color:#fff;padding:14px}#resume:hover:not(:disabled){background:#17663e}
+#resume i{position:absolute;inset:0 auto 0 0;width:0;background:#0d4a2b}
 #resume.held i{width:100%;transition:width 1.2s linear}
 #resume span{position:relative}
 .hint{font-size:13px;color:var(--soft);margin:8px 0 0}
@@ -53,7 +53,7 @@ h2{font-size:15px;font-weight:600;margin:0 0 8px}
 #log time{color:var(--soft);margin-right:8px;font-variant-numeric:tabular-nums}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 [hidden]{display:none!important}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0 12px 16px}header{padding:12px}main>.stack:last-child{order:-1}#checks li{grid-template-columns:20px 1fr}#checks li span:last-child{grid-column:2}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0 12px 16px}header{padding:12px}#checks li{grid-template-columns:20px 1fr}#checks li span:last-child{grid-column:2}}
 @media(max-width:520px){.pair{grid-template-columns:1fr}}
 </style>
 </head>
@@ -66,28 +66,24 @@ h2{font-size:15px;font-weight:600;margin:0 0 8px}
       <div id="banner" role="alert" hidden></div>
       <div class="facts">
         <span>State <b id="fState">–</b></span><span>Holding <b id="fHold">–</b></span>
-        <span>Gripper x y z <b id="fPos">–</b> cm</span><span>Distance to vessel zone <b id="fGap">–</b> cm</span>
-        <span>Understands with <b id="fModel">–</b></span>
+        <span>To vessel zone <b id="fGap">–</b> cm</span><span>Understands with <b id="fModel">–</b></span>
       </div>
     </section>
-    <section><h2>History</h2><ul id="log"><li>Nothing yet.</li></ul></section>
-  </div>
-  <div class="stack">
     <section>
       <div class="stopbar">
         <button id="stop" type="button">Stop</button>
-        <button id="resume" type="button" disabled><i></i><span>Hold to resume</span></button>
+        <button id="resume" type="button" hidden><i></i><span>Press and hold to resume</span></button>
       </div>
-      <p class="hint">Esc also stops. After a stop, hold the resume button for about a second, then give a new command.</p>
+      <p id="stopHint" class="hint">Esc, an open palm, or saying "stop" also stop the robot.</p>
+      <form id="form"><input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Type a command"><button class="main" id="send">Send</button></form>
+      <div id="chips"></div>
     </section>
-    <section>
-      <form id="form"><input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Put the needle in the tray"><button class="main" id="send">Send</button></form>
-    </section>
+  </div>
+  <div class="stack">
     <section aria-live="polite">
-      <p id="kind">No command yet</p>
-      <p id="reason">Type a command, or switch on voice.</p>
-      <ul id="checks"></ul>
-      <pre id="json" hidden></pre>
+      <p id="kind">Ready</p>
+      <p id="reason">Pick an example, type a command, or switch on voice.</p>
+      <details id="why" hidden><summary>Safety checks and JSON</summary><ul id="checks"></ul><pre id="json"></pre></details>
     </section>
     <div class="pair">
       <section><div class="row"><h2>Palm stop</h2><button id="camBtn" type="button">Turn on</button></div>
@@ -95,19 +91,19 @@ h2{font-size:15px;font-weight:600;margin:0 0 8px}
       <section><div class="row"><h2>Voice</h2><button id="voiceBtn" type="button">Turn on</button></div>
         <div id="voiceText" class="hint">Microphone is off.</div><div id="meter"><i></i></div></section>
     </div>
-    <section class="row"><span class="hint" style="margin:0">Puts the arm and objects back where they started.</span><button id="reset" type="button">Reset scene</button></section>
+    <section><div class="row"><h2>History</h2><button id="reset" type="button">Reset scene</button></div><ul id="log"><li>Nothing yet.</li></ul></section>
   </div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const post=(u,b={})=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
 const names={execute:'Approved',ask:'Needs a clearer command',refuse:'Refused'};
-let shown=null,camOn=false,voiceOn=false,lostSince=0;
+let sending=false,wasStopped=false,shown=null,camOn=false,voiceOn=false,lostSince=0;
 function decision(d){
   const key=d?d.at:null; if(key===shown)return; shown=key;
-  $('checks').replaceChildren(); $('json').hidden=!d;
-  if(!d){$('kind').textContent='No command yet';$('kind').className='';$('reason').textContent='Type a command, or switch on voice.';return}
-  $('kind').textContent=d.source==='stop words'?'Stopped':names[d.decision]; $('kind').className=d.decision; $('reason').textContent=d.reason;
+  $('checks').replaceChildren(); $('why').hidden=!d;
+  if(!d){$('kind').textContent='Ready';$('kind').className='';$('reason').textContent='Pick an example, type a command, or switch on voice.';return}
+  $('kind').textContent=d.source==='stop words'?'Stopped':names[d.decision]; $('kind').className=d.source==='stop words'?'refuse':d.decision; $('reason').textContent=d.reason;
   for(const c of d.checks){const li=document.createElement('li');
     const m=document.createElement('span');m.className=c.ok?'y':'n';m.textContent=c.ok?'✓':'✕';m.setAttribute('aria-label',c.ok?'passed':'failed');
     const n=document.createElement('span');n.textContent=c.name;const t=document.createElement('span');t.textContent=c.detail;li.append(m,n,t);$('checks').append(li)}
@@ -116,12 +112,14 @@ function decision(d){
 async function poll(){
   try{
     const s=await (await fetch('/api/state')).json(); lostSince=0;
-    $('banner').hidden=!s.stopped; $('banner').textContent=`Stopped by ${s.stop_source}${s.stop_detail?': '+s.stop_detail:''}`;
-    $('resume').disabled=!s.stopped;
+    $('banner').hidden=!s.stopped; $('banner').textContent=s.camera.palm?'Stopped. Lower your hand first.':`Stopped by ${s.stop_source}. Press and hold the green button to resume.`;
+    $('resume').hidden=!s.stopped; $('stop').hidden=s.stopped; $('resume').disabled=s.camera.palm;
+    if(s.stopped!==wasStopped){wasStopped=s.stopped;$('stopHint').textContent=s.stopped?'Hold the green button for one second. A quick click is not enough, so nothing restarts by accident.':'Esc, an open palm, or saying "stop" also stop the robot.'}
+    for(const b of $('chips').children)b.disabled=s.stopped||s.busy||s.thinking;
     $('fState').textContent=s.stopped?'stopped':s.thinking?'understanding':s.busy?s.step:'ready';
-    $('fHold').textContent=s.holding||'nothing'; $('fPos').textContent=s.gripper.map(v=>v.toFixed(1)).join('  ');
-    $('fGap').textContent=s.vessel_cm.toFixed(1); $('fModel').textContent=s.model; $('send').disabled=s.thinking;
-    decision(s.last);
+    $('fHold').textContent=s.holding||'nothing';
+    $('fGap').textContent=s.vessel_cm.toFixed(1); $('fModel').textContent=s.model; $('send').disabled=s.thinking||s.stopped; $('text').placeholder=s.stopped?'Resume first':'Type a command';
+    if(!sending)decision(s.last);
     const on=s.camera.status!=='off';
     if(on!==camOn){camOn=on;$('camBtn').textContent=on?'Turn off':'Turn on';$('cam').hidden=!on;on?$('cam').src='/stream/camera?'+Date.now():$('cam').removeAttribute('src')}
     $('camBtn').disabled=!s.camera.available;
@@ -133,11 +131,13 @@ async function poll(){
   }catch(e){lostSince=lostSince||Date.now(); if(Date.now()-lostSince>1000){$('banner').hidden=false;$('banner').textContent='Lost connection to the robot program.'}}
   setTimeout(poll,150);
 }
-$('form').onsubmit=async e=>{e.preventDefault();const t=$('text').value.trim();if(!t)return;$('text').value='';$('kind').textContent='Understanding…';$('kind').className='';$('reason').textContent=t;$('checks').replaceChildren();shown=0;decision(await post('/api/command',{text:t}))};
+const send=async t=>{if(!t)return;$('why').hidden=true;$('kind').textContent='Understanding…';$('kind').className='';$('reason').textContent=t;sending=true;try{const d=await post('/api/command',{text:t});shown=0;decision(d)}finally{sending=false}};
+$('form').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();$('text').value='';send(t)};
+for(const t of ['Put the needle in the tray','Put the gauze in the tray','Go home','Pick it up','Put the needle on the vessel']){const c=document.createElement('button');c.type='button';c.textContent=t;c.onclick=()=>send(t);$('chips').append(c)}
 $('stop').onclick=()=>post('/api/stop'); addEventListener('keydown',e=>{if(e.key==='Escape')post('/api/stop')});
 let hold=0; const b=$('resume');
-const down=()=>{if(b.disabled||hold)return;b.classList.add('held');hold=setTimeout(async()=>{up();const r=await post('/api/resume',{confirm:'RESUME'});$('kind').className='';$('kind').textContent=r.ok?'Resumed':'Still stopped';$('reason').textContent=r.message},1200)};
-const up=()=>{clearTimeout(hold);hold=0;b.classList.remove('held')};
+const down=()=>{if(b.disabled||hold)return;b.classList.add('held');hold=setTimeout(async()=>{b.classList.remove('held');up();const r=await post('/api/resume',{confirm:'RESUME'});$('kind').className='';$('kind').textContent=r.ok?'Resumed':'Still stopped';$('reason').textContent=r.message},1200)};
+const up=()=>{if(hold&&b.classList.contains('held'))$('stopHint').textContent='Keep holding until the button fills up.';clearTimeout(hold);hold=0;b.classList.remove('held')};
 b.onpointerdown=down; b.onpointerup=b.onpointerleave=b.onpointercancel=b.onblur=up;
 b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();down()}}; b.onkeyup=up;
 $('camBtn').onclick=()=>post('/api/camera',{on:!camOn}); $('voiceBtn').onclick=()=>post('/api/voice',{on:!voiceOn}); $('reset').onclick=()=>post('/api/reset');

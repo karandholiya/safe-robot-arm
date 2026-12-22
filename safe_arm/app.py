@@ -64,14 +64,15 @@ class System:
         self.log.appendleft(dict(kind=kind, text=text, at=time.time()))
 
     # ---- commands ----
-    def command(self, text: str, via: str = "typed") -> dict:
+    def command(self, text: str, via: str = "typed", stops: int | None = None) -> dict:
+        stops = self.latch.count if stops is None else stops      # before any waiting
         if is_stop(text):                         # never waits behind another command
             result = self.pipeline.handle(text)
         else:
             with self._one:
                 self.thinking = True
                 try:
-                    result = self.pipeline.handle(text)
+                    result = self.pipeline.handle(text, stops=stops)
                 finally:
                     self.thinking = False
         return self._record(result, via)
@@ -85,17 +86,17 @@ class System:
     def _heard(self, text: str) -> None:
         """Called in the voice thread. Hand over quickly so listening for 'stop' goes on."""
         try:
-            self._spoken.put_nowait(text)
+            self._spoken.put_nowait((text, self.latch.count))
         except queue.Full:
             self.note("info", f"Skipped \u201c{text}\u201d because earlier commands are still waiting.")
 
     def _speech_worker(self) -> None:
         while self._alive.is_set():
             try:
-                text = self._spoken.get(timeout=0.3)
+                text, stops = self._spoken.get(timeout=0.3)
             except queue.Empty:
                 continue
-            self.command(text, "spoken")
+            self.command(text, "spoken", stops)
 
     # ---- threads ----
     def _simulate(self) -> None:
@@ -108,7 +109,7 @@ class System:
             self.palm.check_alive()
             now_set = self.latch.is_set()
             if now_set and not was_set and self.latch.info:
-                self.note("stop", f"Stopped by {self.latch.info.source}. {self.latch.info.detail}")
+                self.note("stop", f"Stopped by {self.latch.info.source}.")
             was_set = now_set
             out = self.robot.outcome
             if out is not None and out is not self._outcome_seen:
@@ -129,7 +130,7 @@ class System:
         s = self.robot.scene
         d = mujoco.MjData(s.model)
         trail, plan_seen = [], None
-        with mujoco.Renderer(s.model, 540, 720) as r:
+        with mujoco.Renderer(s.model, 560, 896) as r:
             while self._alive.is_set():
                 t = time.perf_counter()
                 with self.robot.lock:

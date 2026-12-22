@@ -26,11 +26,13 @@ class StopLatch:
         self._lock = threading.Lock()
         self._info: StopInfo | None = None
         self._active: dict[str, str] = {}
+        self.count = 0      # how many stops so far; a command given before a stop must never run after it
 
     def trigger(self, source: str, detail: str = "") -> None:
         with self._lock:
             if not self._event.is_set():
                 self._info = StopInfo(source, detail, time.perf_counter())
+                self.count += 1
                 self._event.set()
 
     def set_active(self, source: str, active: bool, detail: str = "") -> None:

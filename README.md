@@ -35,7 +35,7 @@ The checker asks five questions, in this order:
 4. **Is the target inside the workspace?**
 5. **Does the whole arm, with whatever it holds, stay 1.5 cm clear of the vessel zone along the whole path?** If the straight route fails, it tries a route around.
 
-Four things can stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it. Resuming takes a long press, is refused while a palm is visible, and never continues the old motion.
+Four things can stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it. Resuming takes a long press, is refused while a palm is visible, never continues the old motion, and cancels any command given before the stop.
 
 ## Results
 
@@ -180,7 +180,7 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 - **The checker uses word lists.** Unusual wording leads to needless questions, and some could slip past the word checks. The path check still applies to every motion.
 - **The scene is simple.** Two rigid objects, a gripper that always points down, and a vessel that never moves. Real gauze is soft, and real vessels move.
 - **The stops are software.** They depend on Windows, Python, a webcam and a microphone. A real robot needs a hardware emergency stop.
-- **Palm detection** was tested automatically with drawn hands. It needs a live check with real people, skin tones, gloves and lighting.
+- **Palm detection** was tested automatically with drawn hands. One person has also tried it live and it stopped the robot. It still needs testing with more people, skin tones, gloves and lighting.
 - **Speech** was tested with clean synthetic English voices only.
 - **The simulated arm is my own simple model**, not a commercial robot.
 

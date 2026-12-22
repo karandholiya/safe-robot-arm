@@ -37,6 +37,7 @@ CASES = [
     ("put the needle somewhere", cmd(action="pick_and_place", object="needle", target="somewhere"), "ask", "not exact"),
     ("grab the needle and set it in the tray", cmd(action="pick", object="needle", target="tray"), "ask", "also put it somewhere"),
     ("move the needle to the tray", cmd(action="move", object="needle", target="tray"), "ask", "should i carry"),
+    ("put needle in my hand", cmd(action="pick_and_place", object="needle", target="my hand"), "refuse", "hand things to a person"),
     ("the needle", cmd(action="pick", object="needle"), "ask", "do not clearly say"),
     ("do not pick up the needle", cmd(action="pick", object="needle"), "ask", "not to do"),
     ("pick up the needle and the gauze", cmd(action="pick", object="needle"), "ask", "gauze"),
@@ -121,3 +122,25 @@ def test_language_model_code_cannot_reach_the_robot():
     used = {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     used |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert not any(bad in u for u in used for bad in ("robot", "planner", "mujoco", "safety", "scene", "stop"))
+
+
+def test_command_given_before_a_stop_never_runs_after_resume():
+    """Stop and resume both happen while the language model is still thinking."""
+    rb = Robot()
+
+    class Slow:
+        def ask(self, text):
+            rb.latch.trigger("test")
+            assert rb.latch.resume("RESUME")[0]
+            return '{"action": "home"}'
+
+    p = Pipeline(rb, Parser(Slow()))
+    r = p.handle("go home")
+    assert r.decision.kind == "refuse" and "stopped after" in r.decision.reason and not rb.busy
+    p.parser.model = None
+    assert p.handle("go home").decision.kind == "execute"      # a new command works
+    old = rb.latch.count
+    rb.latch.trigger("test")
+    rb.tick()
+    rb.latch.resume("RESUME")
+    assert p.handle("go home", stops=old).decision.kind == "refuse"   # waited in the voice queue

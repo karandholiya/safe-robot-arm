@@ -84,7 +84,7 @@ class SafetyChecker:
             if cmd.action == "stop":
                 return Decision("execute", "Stopping.", [Check("Action", True, "stop is always allowed")])
             if stopped:
-                refuse("The robot is stopped. Resume it deliberately before giving a new command.")
+                refuse("The robot is stopped. Press and hold the green button to resume, then give the command again.")
             step("Action allowed", self._action, text, cmd)
             step("Matches your words", self._words, text, cmd)
             goal = step("Object and place", self._resolve, cmd, state)
@@ -178,6 +178,8 @@ class SafetyChecker:
     def _known_place(self, target) -> None:
         if target == "vessel":
             refuse("The vessel is a forbidden zone. The robot may not go to it, over it or put anything on it.")
+        if target in {"hand", "hands", "me", "user", "person"}:
+            refuse("I cannot hand things to a person. I can put it in the tray, or at a spot on the table such as x 30 y -20.")
         if target in VAGUE_PLACES | VAGUE_THINGS:
             ask(f"'{target}' is not exact enough. Name the tray, or give a position such as x 30 y -20.")
         if target is not None and target not in SYNONYMS:
@@ -192,7 +194,7 @@ class SafetyChecker:
         if target == "tray":
             x, y, *_ = state.objects[obj]
             if obj != state.holding and TRAY_BOX[0] < x < TRAY_BOX[1] and TRAY_BOX[2] < y < TRAY_BOX[3]:
-                refuse(f"The {obj} is already in the tray.")
+                refuse(f"The {obj} is already in the tray. To see it again, press Reset scene, or name a spot such as: put the {obj} at x 30 y -20.")
             return OBJECTS[obj].tray_slot, True
         if cmd.position_cm:
             return (cmd.position_cm.x / 100, cmd.position_cm.y / 100), False
