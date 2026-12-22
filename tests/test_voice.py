@@ -9,11 +9,11 @@ from safe_arm.stop import StopLatch
 from safe_arm.voice import BLOCK, RATE, WHISPER, Listener, Transcriber
 
 
-def listen(texts, seconds=1.0):
-    """Feeds silence, a tone, then silence. The fake model returns the given texts in order."""
-    latch, heard, replies = StopLatch(), [], iter(texts)
+def listen(final, seconds=1.0, while_talking=""):
+    """Feeds silence, a tone, then silence, with a fake speech model."""
+    latch, heard = StopLatch(), []
     ear = Listener(latch, lambda t: heard.append((t, latch.is_set())))
-    ear.transcribe = lambda audio, quick=False: next(replies)
+    ear.transcribe = lambda audio, quick=False: while_talking if quick else final
     tone = 0.1 * np.sin(np.arange(int(seconds * RATE)) * 0.2)
     sound = np.concatenate([np.zeros(RATE // 2), tone, np.zeros(RATE)]).astype(np.float32)
     for i in range(0, len(sound) - BLOCK, BLOCK):
@@ -22,22 +22,22 @@ def listen(texts, seconds=1.0):
 
 
 def test_command_is_passed_on():
-    latch, heard = listen(["go home"], 0.4)
+    latch, heard = listen("go home", 0.4)
     assert heard == [("go home", False)] and not latch.is_set()
 
 
 def test_stop_sets_the_latch_before_anything_else_sees_the_text():
-    _, heard = listen(["stop"], 0.4)
+    _, heard = listen("stop", 0.4)
     assert heard == [("stop", True)]
 
 
 def test_stop_is_caught_while_still_talking():
-    latch, heard = listen(["well then stop", "well then stop", "well then stop", "well then stop", "something else"], 2.0)
+    latch, heard = listen("something else", 2.0, while_talking="well then stop")
     assert latch.is_set() and latch.info.source == "voice"
 
 
 def test_silence_does_nothing():
-    latch, heard = listen([], 0.0)
+    latch, heard = listen("made-up words", 0.0)
     assert not heard and not latch.is_set()
 
 

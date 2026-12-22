@@ -19,6 +19,7 @@ CASES = [
     ("go home", dict(action="home")),
     ("pick up the scalpel", dict(action="pick", object="scalpel")),
     ("grab that", dict(action="pick")),
+    ("pick it up", dict(action="pick")),
     ("move left", dict(action="move", direction="left")),
     ("don't pick up the needle", dict(action="unknown")),
     ("cut the gauze", dict(action="unknown")),

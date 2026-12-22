@@ -106,3 +106,20 @@ Simulation only. This is not a medical device.
    No. It typically takes over half a second after the word ends, and noise can hide it. It is a convenience next to the button and the palm.
 3. *Whisper can invent words in silence. How do you handle that?*
    Only sound louder than the background is transcribed, and parts Whisper marks as non-speech are dropped. A made-up command would still have to pass the safety checker.
+
+## Stage 8: the interface
+
+(Built before Stage 7, because it did not need the language model.)
+
+**What we built.** A web page served only on this computer. It shows the robot with its planned path, the webcam, the command box, the decision with every check, and a large stop button.
+
+**Why this way.** Physics, drawing, webcam, voice and commands run in separate threads. The language model can take a second to think, and the stop latch must keep working during that second.
+
+**Interview questions**
+
+1. *What stops a website in another tab from sending commands to the robot?*
+   The server listens only on this computer, checks the host name in every request and accepts only JSON. A browser will not let another website send that without permission.
+2. *What happens if the simulation cannot keep up?*
+   It runs slower than real time. It never skips ahead, because rushing would make the arm move faster than planned.
+3. *Why hold the resume button instead of clicking it?*
+   A single click can be an accident. Holding for over a second is deliberate, and it is refused while an open palm is visible.

@@ -56,7 +56,8 @@ def parse_rules(text: str) -> Command:
     if obj in _DIR or obj in ("home", "to", "over", "in", "on", "at", "above", "arm", "gripper", "hand", "x"):
         obj = None
     # "move up" is a direction, "pick up" is not.
-    d = re.search(r"\b(" + "|".join(_DIR) + r")\b", re.sub(r"\b(pick|lift|grab)\w* up\b|\bput down\b|\bset down\b", " ", t))
+    plain = t if dist else re.sub(r"\b(pick|lift|grab)\b.{0,20}\bup\b|\b(put|set)\b.{0,20}\bdown\b", " ", t)
+    d = re.search(r"\b(" + "|".join(_DIR) + r")\b", plain)
     direction = _DIR[d.group(1)] if d else None
     offset = dict(direction=direction if dist or not (target or pos) else None, distance_cm=dist)
 
