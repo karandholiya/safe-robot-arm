@@ -210,3 +210,24 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
    Going down and gripping is the risky part. A pinch asks for "pick up this object", and that becomes a full plan that passes all five checks.
 3. *What happens if the hand disappears or opens?*
    If it disappears, the arm finishes moving to the last point and waits. An open palm stops the robot, ends live control, and needs a deliberate resume.
+
+## Stage 11: making hand control usable
+
+**What we built.** Aim lock, a label that says what a pinch will do, a guided practice, two more scenes, and stars.
+
+**What went wrong first.** A real user could not work out the hand control, and the robot kept stopping. Three causes:
+
+- *Tilt.* Distances were compared with the palm length in the picture. A hand leaning towards the camera looks short, so the thumb seemed far out. Hand size now also uses the width of the knuckles.
+- *One gesture with two meanings.* People let go by opening the whole hand, which was also the stop sign. For 0.7 seconds after a pinch, an open hand now first means "let go".
+- *Aiming at the arm, not the hand.* A pinch took what was under the gripper, which trails behind the hand. It now takes what you point at.
+
+**The trade-off.** While steering, a clear stop sign counts at once, but an unclear open hand must last half a second. That is a small delay in exchange for fewer false stops. Outside hand control nothing changed. People switch off a safety stop that fires by mistake, so false stops are a safety problem too.
+
+**Interview questions**
+
+1. *Why does stopping never cost a star?*
+   A score changes how people behave. If stopping cost points, players would hesitate to stop.
+2. *Does the aim lock weaken safety?*
+   No. It only changes the wished point. The safety filter and the five checks come after it.
+3. *How do you know the label is right?*
+   The label and the action come from the same function, so they cannot disagree.

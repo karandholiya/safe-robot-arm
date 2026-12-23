@@ -133,3 +133,35 @@ def test_a_failed_move_is_reported(web):
     m = c.get("/api/state", **H).json["message"]
     assert m["kind"] == "failed" and "gauze" in m["text"]
     c.post("/api/reset", json={}, **H)
+
+
+def test_the_label_says_exactly_what_a_grab_does_and_aim_locks_on(web):
+    s, c = web
+    c.post("/api/world", json={"key": "cave"}, **H)
+    c.post("/api/live", json={"mode": "mouse"}, **H)
+    x, y, *_ = s.robot.state().objects["ruby"]
+    c.post("/api/aim", json={"x": x + 0.02, "y": y - 0.01}, **H)             # a little beside it
+    pose = c.get("/api/pose", **H).json
+    assert pose["hint"] == "grab the ruby" and abs(pose["aim"][0] - x) < 1e-3
+    r = c.post("/api/grab", json={}, **H).json                               # no need to wait for the arm
+    assert r["command"]["action"] == "pick" and r["command"]["object"] == "ruby" and r["decision"] == "execute"
+    assert wait(lambda: s.robot.holding == "ruby" and not s.robot.busy)
+    c.post("/api/aim", json={"x": 0.17, "y": 0.25}, **H)
+    assert c.get("/api/pose", **H).json["hint"] == "put it on the altar"
+    c.post("/api/aim", json={"x": 0.30, "y": 0.26}, **H)
+    assert c.get("/api/pose", **H).json["hint"] == "put it in the chest"
+    c.post("/api/world", json={"key": "lab"}, **H)
+
+
+def test_mistakes_are_counted_but_a_stop_is_not_one(web):
+    s, c = web
+    c.post("/api/reset", json={}, **H)
+    slips = lambda: c.get("/api/state", **H).json["mission"]["slips"]
+    c.post("/api/stop", json={}, **H)
+    time.sleep(0.1)
+    c.post("/api/resume", json={"confirm": "RESUME"}, **H)
+    assert slips() == 0
+    c.post("/api/command", json={"text": "put the needle on the vessel"}, **H)
+    assert slips() == 1
+    c.post("/api/reset", json={}, **H)
+    assert slips() == 0

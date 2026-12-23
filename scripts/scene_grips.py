@@ -18,7 +18,7 @@ from safe_arm.pipeline import Pipeline
 from safe_arm.robot import Robot
 from safe_arm.worlds import WORLDS
 
-SCENES = ("theatre", "space", "tower")
+SCENES = ("theatre", "space", "tower", "sushi", "cave")
 
 
 def trial(job):

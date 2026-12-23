@@ -61,7 +61,7 @@ export class Stage {
   }
   shape(g) {
     const [a, b, c] = g.size;
-    if (g.kind === 'box') return new RoundedBoxGeometry(a * 2, b * 2, c * 2, 4, Math.min(a, b, c) * (g.name === 'gauze_pad' ? 0.75 : g.name.endsWith('_cube') ? 0.16 : 0.32));
+    if (g.kind === 'box') return new RoundedBoxGeometry(a * 2, b * 2, c * 2, 4, Math.min(a, b, c) * (g.name === 'gauze_pad' || g.name === 'roll_body' ? 0.75 : g.name.endsWith('_cube') ? 0.16 : 0.32));
     if (g.kind === 'capsule') return new THREE.CapsuleGeometry(a, b * 2, 12, 36).rotateX(Math.PI / 2);
     const e = Math.min(a, b) * 0.16, pts = [[0, -b], [a - e, -b]];
     for (let i = 1; i <= 5; i++) { const t = i / 5 * Math.PI / 2; pts.push([a - e + e * Math.sin(t), -b + e - e * Math.cos(t)]); }
@@ -137,6 +137,7 @@ export class Stage {
     const p = use.point, near = use.object.userData.part === 'table' && Object.entries(this.info.spots).find(([, s]) => Math.hypot(s[0] - p.x, s[1] - p.y) < 0.045);
     return {part: near ? near[0] : use.object.userData.part, x: Math.round(p.x * 100), y: Math.round(p.y * 100), px: e.clientX - b.left, py: e.clientY - b.top};
   }
+  screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.cam); return [(v.x + 1) / 2 * this.box.clientWidth, (1 - v.y) / 2 * this.box.clientHeight]; }
   reachable(h) { const r = Math.hypot(h.x, h.y) / 100, [a, b] = this.info.reach; return r >= a && r <= b && Math.abs(h.y) / 100 <= this.info.y_max && h.x >= 0; }
   hover(e) {
     if (e.buttons || !this.info) return; const h = this.hit(e); this.r.domElement.style.cursor = !h || h.part === 'arm' ? 'grab' : 'pointer';
@@ -155,7 +156,7 @@ export class Stage {
       const live = b.live !== 'off'; this.aim.visible = live && !!b.aim; if (b.aim) this.aim.position.lerp(v.set(b.aim[0], b.aim[1], 0.0016), 0.4);
       this.drop.visible = live && !b.busy; if (this.drop.visible) { const z = b.tcp[2] - 0.01; this.drop.scale.z = Math.max(0.01, z); this.drop.position.set(b.tcp[0], b.tcp[1], z / 2); }
       this.reach.visible = live || !!this.mode; if (b.blocked && live) this.flash = Math.max(this.flash, now - 900);
-      if (live && !b.holding && !b.busy) { let best = 0.07, n = null; for (const o of this.info.objects) { const p = this.bodies[this.names.indexOf(o)].position, d = Math.hypot(p.x - b.tcp[0], p.y - b.tcp[1]); if (d < best) { best = d; n = o; } } this.near = n; } else this.near = null;
+      if (live && !b.holding && !b.busy) { const [ax, ay] = b.aim || b.tcp; let best = 0.05, n = null; for (const o of this.info.objects) { const p = this.bodies[this.names.indexOf(o)].position, d = Math.hypot(p.x - ax, p.y - ay); if (d < best) { best = d; n = o; } } this.near = n; } else this.near = null;
     }
     const mark = this.mode || this.near, o = mark && this.bodies[this.names?.indexOf(mark)]; this.halo.visible = !!o; if (o) this.halo.position.set(o.position.x, o.position.y, Math.max(0.0016, o.position.z - 0.02));
     for (const line of [...this.trail.children]) { const left = this.trailEnd - now; line.material.opacity = line.userData.o * Math.min(1, Math.max(0, left / 700)); if (left <= 0) { this.setPath(null); break; } }

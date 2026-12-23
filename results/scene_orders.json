@@ -3,22 +3,56 @@
   "theatre": {
    "orders": 24,
    "completed": 24,
-   "closest_mm": 22.3
+   "closest_mm": 22.3,
+   "robot_seconds": [
+    76.5,
+    77.8
+   ]
   },
   "space": {
    "orders": 6,
    "completed": 6,
-   "closest_mm": 21.6
+   "closest_mm": 21.6,
+   "robot_seconds": [
+    47.1,
+    56.2
+   ]
   },
   "tower": {
    "orders": 24,
    "completed": 24,
-   "closest_mm": 20.9
+   "closest_mm": 20.9,
+   "robot_seconds": [
+    17.5,
+    27.0
+   ]
+  },
+  "sushi": {
+   "orders": 24,
+   "completed": 24,
+   "closest_mm": 39.2,
+   "robot_seconds": [
+    72.0,
+    73.6
+   ]
+  },
+  "cave": {
+   "orders": 24,
+   "completed": 24,
+   "closest_mm": 39.2,
+   "robot_seconds": [
+    74.7,
+    75.5
+   ]
   },
   "lab": {
    "orders": 2,
    "completed": 2,
-   "closest_mm": 22.3
+   "closest_mm": 22.3,
+   "robot_seconds": [
+    36.8,
+    37.6
+   ]
   }
  },
  "failures": []

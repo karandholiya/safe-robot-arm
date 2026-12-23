@@ -402,5 +402,5 @@ class SafetyChecker:
         if goal[0] == "place":
             x, y = goal[2]
             spot = next((n for n, p in self.scene.world.spots.items() if p == (x, y)), None)
-            what = f"Putting the {goal[1]} " + ("in the tray" if goal[3] else f"on the {goal[5]}" if goal[5] else f"in the {spot}" if spot == "socket" else f"on the {spot}" if spot else f"at x {x*100:.0f}, y {y*100:.0f} cm")
+            what = f"Putting the {goal[1]} " + ("in the tray" if goal[3] else f"on the {goal[5]}" if goal[5] else self.scene.world.place(spot) if spot else f"at x {x*100:.0f}, y {y*100:.0f} cm")
         return f"{what}. The whole path stays at least {gap*100:.1f} cm from the vessel zone."

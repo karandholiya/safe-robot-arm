@@ -34,6 +34,7 @@ from .words import is_stop, sounds_like_command
 from .worlds import LAB, TRAY_BOX, WORLDS, Mission, World
 
 PORT = 8765
+HAND_PULL, MOUSE_PULL = 0.055, 0.030            # metres
 WEB = Path(__file__).resolve().parent / "web"
 
 
@@ -55,6 +56,7 @@ class System:
         self.thinking = False
         self.path_id, self.path = 0, dict(id=0, ok=True, points=[])
         self.realtime = 1.0
+        self._locked: str | None = None           # what the aim is locked onto
         self._one = threading.Lock()              # one command at a time
         self._spoken: queue.Queue = queue.Queue(maxsize=3)
         self._outcome_seen = None
@@ -97,6 +99,8 @@ class System:
             pts = [fk(q).round(4).tolist() for m in plan.moves for q in m.q[::2]]
             self.path = dict(id=self.path_id + 1, ok=result.decision.plan is not None, points=pts)
             self.path_id += 1
+        if d["decision"] == "refuse" and via != "demo":
+            self.mission.slip()
         self.note(d["decision"], f"\u201c{d['text']}\u201d \u2014 {d['reason']}")
         return d
 
@@ -151,6 +155,7 @@ class System:
                 if out.status != "stopped":
                     self.note(out.status, out.reason or "Finished the motion.")
                 if out.status == "failed":
+                    self.mission.slip()
                     self._say(out.reason + " Please try again.", "failed")
             clock += dt * batch
             wait = clock - time.perf_counter()
@@ -172,7 +177,7 @@ class System:
                  for g in range(m.ngeom) if int(m.geom_type[g]) in kinds]
         return dict(bodies=[m.body(b).name for b in range(m.nbody)], geoms=geoms, reach=[C.R_MIN, C.R_MAX], y_max=C.Y_ABS_MAX,
                     world=self.world_id, key=self.world.key, objects=list(self.world.objects), spots=self.world.spots,
-                    stack=self.world.stack, tray=self.world.tell("tray"), zone=self.world.tell("vessel zone"),
+                    stack=self.world.stack, tray=self.world.tell("tray"), places={n: self.world.place(n) for n in ("tray", *self.world.spots)}, zone=self.world.tell("vessel zone"),
                     tray_box=TRAY_BOX)
 
     def pose(self) -> dict:
@@ -186,16 +191,17 @@ class System:
             progress = (rb._index + 1) / (len(rb.plan.steps) + 1) if busy else 0
             gap, live = rb.vessel_now, rb.live
             aim = live.target if live else None
+            hint = self._choice()[1] if live and not busy else ""
         return dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
-                    live=self.live_mode if live else "off", aim=aim, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
+                    live=self.live_mode if live else "off", aim=aim, hint=hint, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
                     demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:
         st, w = self.robot.state(), self.world
         if st.holding:
-            return [w.tell("Put it in the tray"), *[f"Put it {'in' if s == 'socket' else 'on'} the {s}" for s in w.spots], "Go home"]
+            return [w.tell("Put it in the tray"), *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
         return [*w.ideas, "Go home"]
 
     # ---- scenes and missions ----
@@ -265,7 +271,19 @@ class System:
     def aim(self, x: float, y: float) -> None:
         live = self.robot.live
         if live:
-            live.target = clamp_target(x, y)
+            live.target = clamp_target(*self._pull(x, y, HAND_PULL if self.live_mode == "hand" else MOUSE_PULL))
+
+    def _pull(self, x: float, y: float, radius: float) -> tuple[float, float]:
+        """Aim help: near something useful, the aim locks onto its centre. The safety filter comes after this."""
+        st, w = self.robot.state(), self.world
+        if not st.holding:
+            places = {o: p[:2] for o, p in st.objects.items()}
+        else:
+            places = dict(w.spots) | ({o: p[:2] for o, p in st.objects.items() if o != st.holding} if w.stack else {})
+        far = {n: math.hypot(p[0] - x, p[1] - y) - (0.015 if n == self._locked else 0) for n, p in places.items()}
+        best = min(far, key=far.get, default=None)
+        self._locked = best if best is not None and far[best] < radius else None
+        return places[self._locked] if self._locked else (x, y)
 
     def _hands(self, hands, width, height, palm) -> None:
         """Called by the camera thread for every picture, so it must stay quick."""
@@ -295,23 +313,29 @@ class System:
         st, w = self.robot.state(), self.world
         if self.robot.live is None or self.robot.busy or (event == "grab" and st.holding) or (event == "release" and not st.holding):
             return {}
-        x, y, _ = st.pose.xyz
+        action, _ = self._choice()
+        return self.act(action) if action else self._say("Nothing to grab here. Aim at an object first.")
+
+    def _choice(self) -> tuple[dict | None, str]:
+        """What a grab or a release would do now, and the words for it. The page shows exactly this."""
+        st, w, live = self.robot.state(), self.world, self.robot.live
+        x, y = live.target if live and live.target else st.pose.xyz[:2]         # where you aim, not where the arm has got to
         if not st.holding:
             near = sorted((round(math.hypot(p[0] - x, p[1] - y), 2), -p[2], o) for o, p in st.objects.items())
-            if near[0][0] > 0.07:
-                return self._say("Nothing to grab here. Move above an object first.")
-            return self.act(dict(action="pick", object=near[0][2]))
+            if near[0][0] > 0.05:
+                return None, ""
+            return dict(action="pick", object=near[0][2]), f"grab the {near[0][2]}"
         base = dict(action="pick_and_place", object=st.holding)
         rest = sorted((math.hypot(p[0] - x, p[1] - y), -p[2], o) for o, p in st.objects.items() if o != st.holding)
         spot = min(((math.hypot(sx - x, sy - y), n) for n, (sx, sy) in w.spots.items()), default=(9, ""))
         if w.stack and rest[0][0] < 0.045:
-            under = [r for r in rest if r[0] < rest[0][0] + 0.02]
-            return self.act(base | dict(target=min(under, key=lambda r: r[1])[2]))
+            under = min((r for r in rest if r[0] < rest[0][0] + 0.02), key=lambda r: r[1])[2]
+            return base | dict(target=under), f"put it on the {under}"
         if spot[0] < 0.06:
-            return self.act(base | dict(target=spot[1]))
+            return base | dict(target=spot[1]), f"put it {w.place(spot[1])}"
         if TRAY_BOX[0] - 0.05 < x < TRAY_BOX[1] + 0.05 and TRAY_BOX[2] - 0.05 < y < TRAY_BOX[3] + 0.05:
-            return self.act(base | dict(target="tray"))
-        return self.act(base | dict(position_cm=dict(x=round(x * 100), y=round(y * 100))))
+            return base | dict(target="tray"), f"put it {w.place('tray')}"
+        return base | dict(position_cm=dict(x=round(x * 100), y=round(y * 100))), "put it down here"
 
     def _say(self, text: str, kind: str = "hint") -> dict:
         self.message = dict(text=text, kind=kind, at=time.time())
@@ -334,7 +358,7 @@ class System:
                        available=(WHISPER / "model.bin").exists()),
             suggest=self.suggestions(), message=self.message,
             world=dict(key=self.world.key, title=self.world.title, brief=self.world.brief),
-            worlds=[dict(key=w.key, title=w.title) for w in WORLDS.values()],
+            worlds=[dict(key=w.key, title=w.title, short=w.key.capitalize()) for w in WORLDS.values()],
             mission=self.mission.as_dict(rb.steps * rb.scene.model.opt.timestep), last=self.last, log=list(self.log)[:12])
 
 

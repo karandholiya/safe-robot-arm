@@ -22,7 +22,7 @@ function hover(h) {
   const tip = $('tip'), c = carried(), isObj = h && info?.objects.includes(h.part); let t = null;
   if (h && ready()) {
     if (h.part === 'vessel') t = `${cap(info.zone)}. The robot keeps 1.5 cm away.`; else if (h.part === 'arm') t = null;
-    else if (c) t = h.part === 'table' ? stage.reachable(h) ? `Put the ${c} here` : 'Out of reach' : isObj ? info.stack ? `Put the ${c} on the ${h.part}` : cap(h.part) : `Put the ${c} in the ${h.part === 'tray' ? info.tray : h.part}`;
+    else if (c) t = h.part === 'table' ? stage.reachable(h) ? `Put the ${c} here` : 'Out of reach' : isObj ? info.stack ? `Put the ${c} on the ${h.part}` : cap(h.part) : `Put the ${c} ${info.places[h.part] || 'here'}`;
     else if (isObj) t = `${cap(h.part)}. Click to choose it.`; else if (h.part === 'tray') t = cap(info.tray);
   }
   tip.hidden = !t; if (t) { tip.textContent = t; tip.style.left = Math.min(h.px, innerWidth - tip.offsetWidth - 24) + 'px'; tip.style.top = h.py + 'px'; }
@@ -70,7 +70,26 @@ $('reset').onclick = $('again').onclick = () => fresh(() => call('/api/reset', {
 async function open(key) { if (switching) return; liveMode = 'off'; switching = true; try { await fresh(() => call('/api/world', {key})); } finally { switching = false; } }
 $('next').onclick = () => { const w = state.worlds; open(w[(w.findIndex(x => x.key === state.world.key) + 1) % w.length].key); };
 for (const b of $('modes').children) b.onclick = async () => { const m = b.dataset.m, wasHand = pose?.live === 'hand'; selected = null; liveMode = m; const r = await call('/api/live', {mode: m}); if (!r.ok) return say('refuse', 'Not now.', r.message); if (wasHand && m !== 'hand') call('/api/camera', {on: false}); introduce(m); };
-function introduce(m) { say('', {off: 'Ready.', hand: 'Show your hand.', mouse: 'You have control.'}[m], {off: 'Type, speak, or click an object.', hand: 'Keep your thumb near your finger, ready to pinch. A hand spread wide stops the robot.', mouse: 'Move over the table. The robot follows and keeps out of the red zone.'}[m]); }
+function introduce(m) { say('', {off: 'Ready.', hand: 'Your hand is in control.', mouse: 'You have control.'}[m], {off: 'Type, speak, or click an object.', hand: 'Follow the instructions below.', mouse: 'Move over the table. The robot follows and keeps out of the red zone.'}[m]); }
+// ---- hand control explains itself: one instruction at a time, and a first practice ----
+const STEPS = ['Show hand', 'Move', 'Pinch', 'Let go', 'Stop'];
+let practice = store.get('taught') === '1' ? 9 : 0, coachKey = '', praise = false;
+$('cBtn').onclick = () => { practice = practice < 5 ? 9 : 0; store.set('taught', practice === 9 ? '1' : '0'); };
+function coach(p) {
+  const on = p.live === 'hand'; if (document.body.classList.toggle('byhand', on) !== ($('pip').parentNode === $('coach'))) on ? $('coach').prepend($('pip')) : $('tip').before($('pip'));
+  if (p.live !== 'hand') { if (practice === 4 && p.stopped && liveMode === 'hand' && p.stop_source === 'open palm') { practice = 9; store.set('taught', '1'); SOUND.win(); praise = true; } if (praise) { praise = p.stopped; $('haltTitle').textContent = 'Practice complete. That is how you stop.'; } return; }
+  const obj = p.hint?.startsWith('grab') ? p.hint.slice(5) : '';
+  if (practice === 0 && p.hand) step(); else if (practice === 1 && obj) step(); else if (practice === 2 && p.holding) step(); else if (practice === 3 && !p.holding && !p.busy) step();
+  const [pic, head, text] = !p.hand && !p.busy ? ['🤏', 'Show one hand to the camera', 'Hold it inside the white box in the camera picture.']
+    : p.busy ? ['⏳', p.holding || /close|lower|open/.test(p.step) ? 'The robot is working' : 'The robot is moving', 'Relax your hand and wait. It will follow you again in a moment.']
+    : practice === 4 ? ['🖐️', 'Last one: spread your hand wide', 'All five fingers apart. This stops the robot at any time.']
+    : p.holding ? /down here/.test(p.hint) ? ['🤏', `Carry the ${p.holding} to its place`, 'Keep pinching and move your hand. The label on the table shows where it will go.'] : ['👐', `Open your fingers to ${p.hint}`, 'Just let go of the pinch.']
+    : obj ? ['👌', `Pinch to grab ${obj}`, 'Touch your thumb with your first finger and hold for a moment.']
+    : ['✋', 'Move your hand to an object', 'Left and right moves sideways. Down brings the robot towards you.'].map((s, i) => i ? s : '🤏');
+  const key = pic + head + practice; if (key === coachKey) return; coachKey = key; $('cPic').textContent = pic; $('cHead').textContent = head; $('cText').textContent = text;
+  $('cSteps').hidden = practice > 4; $('cSteps').replaceChildren(...STEPS.map((s, i) => { const li = document.createElement('li'); li.textContent = s; li.className = i < practice ? 'ok' : i === practice ? 'at' : ''; return li; })); $('cBtn').textContent = practice > 4 ? 'Practise' : 'Skip practice';
+}
+function step() { practice++; SOUND.goal(); }
 const side = on => { $('side').hidden = !on; $('whyBtn').setAttribute('aria-expanded', on); }; $('whyBtn').onclick = () => side($('side').hidden); $('closeSide').onclick = () => side(false);
 
 // ---- live data: every loop retries for ever, so the page always recovers ----
@@ -100,17 +119,21 @@ function status() {
   $('demo').disabled = p.stopped || p.demo || p.busy; $('demo').textContent = p.demo ? 'Demo running' : 'Watch demo';
   $('side').style.bottom = innerHeight - $('dock').getBoundingClientRect().top + 8 + 'px';      // never over the Stop button
   if (stage) { stage.mode = ok ? carried() : null; stage.setPilot(L); const top = innerWidth > 860 ? 70 : 108; stage.setInset(top, innerHeight - $('dock').getBoundingClientRect().top + 6, innerWidth > 1100 ? 120 : 90); }
+  coach(p);
+  const showHint = L && !p.stopped && p.hint && p.aim && stage && (p.live === 'mouse' || p.hand); $('hint').hidden = !showHint;
+  if (showHint) { $('hint').textContent = `${p.live === 'mouse' ? 'Click' : p.holding ? 'Open your fingers' : 'Pinch'} to ${p.hint}`; const [x, y] = stage.screen(p.aim[0], p.aim[1], 0.02), w = $('hint').offsetWidth; $('hint').style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))}px,${y + 26}px)`; }
   $('pip').classList.toggle('on', p.palm); $('pip').classList.toggle('seen', p.hand && p.live === 'hand' && !p.palm);
 }
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.800l2.800 5.900 6.400.8-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.8z"/></svg>', stars = k => +store.get('stars-' + k) || 0;
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function mission(s) {
-  const m = s.mission, key = 'best-' + s.world.key; $('mTitle').textContent = s.world.title; $('mBrief').textContent = s.world.brief; $('clock').textContent = time(m.seconds);
+  const m = s.mission, key = 'best-' + s.world.key; $('mTitle').textContent = s.world.title; $('mBrief').textContent = s.world.brief; $('clock').textContent = `${time(m.seconds)} / ${time(m.par)}`; $('clock').title = 'Your time, and the time for a star';
   const done = m.goals.map(g => g.done), sig = done.join(); if ($('goals').children.length !== done.length || $('goals').dataset.k !== s.world.key) { $('goals').dataset.k = s.world.key; $('goals').replaceChildren(...m.goals.map(g => { const li = document.createElement('li'); li.append(document.createElement('i'), g.text); return li; })); }
   [...$('goals').children].forEach((li, i) => li.classList.toggle('ok', done[i]));
   if (wasDone && wasDone.key === s.world.key && sig !== wasDone.sig && done.filter(Boolean).length > wasDone.n) SOUND.goal();
   if (m.complete && wasDone && !wasDone.complete && wasDone.key === s.world.key) {
-    let best = parseFloat(store.get(key)), text = `${time(m.seconds)}. Closest to the ${info.zone}: ${m.closest_cm.toFixed(1)} cm.`;
-    if (!demoRan) { if (!best || m.seconds < best) { store.set(key, m.seconds); if (best) text = `New best time! ${text}`; } } $('winText').textContent = text; $('win').hidden = false; stage?.party(); setTimeout(SOUND.win, 250); }
+    let best = parseFloat(store.get(key)), got = m.stars.filter(Boolean).length, text = `${time(m.seconds)}. Closest to the ${info.zone}: ${m.closest_cm.toFixed(1)} cm.`;
+    if (!demoRan) { if (got > stars(s.world.key)) { store.set('stars-' + s.world.key, got); $('worlds').dataset.k = ''; } if (!best || m.seconds < best) { store.set(key, m.seconds); if (best) text = `New best time! ${text}`; } } $('stars').hidden = demoRan; $('stars').replaceChildren(...['Finished', `Under ${time(m.par)}`, m.slips ? `${m.slips} mistake${m.slips > 1 ? 's' : ''}` : 'No mistakes'].map((t, i) => { const li = document.createElement('li'); li.className = m.stars[i] ? 'on' : ''; li.innerHTML = STAR; li.append(t); return li; })); $('winText').textContent = text; $('win').hidden = false; stage?.party(); setTimeout(SOUND.win, 250); }
   wasDone = {key: s.world.key, sig, n: done.filter(Boolean).length, complete: m.complete}; const b = parseFloat(store.get(key)); $('best').textContent = b ? `Best ${time(b)}` : '';
 }
 let demoRan = false;
@@ -120,11 +143,11 @@ async function stateLoop() {
       const s = state = await call('/api/state'); if (pose?.demo) demoRan = true; else if (s.mission.seconds === 0) demoRan = false;
       if (!switching) { if (!sending) { if (s.last) answer(s.last, shown === undefined && !pose?.busy); else if (shown === undefined) { shown = null; hello(); } } mission(s); }
       if (s.message && s.message.at !== lastMsg) { if (lastMsg) { const bad = s.message.kind === 'failed'; say(bad ? 'refuse' : 'ask', bad ? 'That did not work.' : 'Not yet.', s.message.text); if (bad) SOUND.refuse(); } lastMsg = s.message.at; } else if (!s.message) lastMsg = 1;
-      const wk = s.world.key; if ($('worlds').dataset.k !== wk) { $('worlds').dataset.k = wk; $('worlds').replaceChildren(...s.worlds.map(w => { const b = document.createElement('button'); b.type = 'button'; b.textContent = w.title; b.setAttribute('aria-current', w.key === wk); b.onclick = () => w.key !== state.world.key && open(w.key); return b; })); }
+      const wk = s.world.key; if ($('worlds').dataset.k !== wk) { $('worlds').dataset.k = wk; $('worlds').replaceChildren(...s.worlds.map(w => { const b = document.createElement('button'); b.type = 'button'; const n = stars(w.key), e = document.createElement('em'); b.textContent = w.short; b.title = w.title; e.textContent = n ? '★'.repeat(n) : ''; e.setAttribute('aria-label', n ? `${n} of 3 stars` : ''); b.append(e); b.setAttribute('aria-current', w.key === wk); b.onclick = () => w.key !== state.world.key && open(w.key); return b; })); }
       const key = s.suggest.join('|'); if (key !== chipKey) { chipKey = key; $('chips').replaceChildren(...s.suggest.map(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => send(t); return b; })); }
       const v = s.voice, on = v.status === 'listening' || v.status === 'starting'; $('mic').setAttribute('aria-pressed', on); $('mic').disabled = !v.available; $('mic').style.setProperty('--lv', on ? Math.min(12, 2 + v.level * 260) : 0); $('mic').title = !v.available ? 'The speech model is not installed' : v.status.startsWith('fault') ? 'Microphone problem: ' + v.status : on ? 'Listening. Click to turn off.' : 'Voice commands';
       camOn = s.camera.status !== 'off'; $('palm').checked = camOn; $('palm').disabled = !s.camera.available; $('pip').hidden = !camOn;
-      $('camText').textContent = s.camera.palm ? 'Open palm: stop' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? pose.pinched ? 'Pinched' : 'Following your hand' : 'Show your hand' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status;
+      $('camText').textContent = s.camera.palm ? 'Stop sign seen' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? pose.pinched ? 'Pinched' : 'Following your hand' : 'No hand in the picture' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status;
       if (!$('side').hidden) $('log').replaceChildren(...s.log.slice(0, 10).map(e => { const li = document.createElement('li'), t = document.createElement('time'), x = document.createElement('span'); t.textContent = new Date(e.at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false}); x.textContent = e.text; li.append(t, x); return li; }));
     } catch (e) { await wait(500); }
     await wait(200);

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from safe_arm import config as C
-from safe_arm.palm import HAND_MODEL, PalmDetector, PalmWatcher, is_open_palm, is_spread_palm
+from safe_arm.palm import HAND_MODEL, PalmDetector, PalmWatcher, SteeringStop, is_clear_stop, is_open_palm, is_spread_palm
 from safe_arm.stop import StopLatch
 
 
@@ -107,3 +107,42 @@ def test_real_hand_model_runs_and_sees_no_hand_in_noise():
     img = np.random.default_rng(0).integers(0, 255, (480, 640, 3), np.uint8)
     assert det(img) == (False, [])
     det.close()
+
+
+def tilted(p, by):
+    """The same hand leaning towards the camera: shorter in the picture, and depth is not seen."""
+    y0 = p[0][1]
+    return [(x, y0 + (y - y0) * by, 0.0) for x, y, _ in p]
+
+
+def run(frames, dt=0.05):
+    rule = SteeringStop()
+    return [rule.update([h], i * dt) for i, h in enumerate(frames)]
+
+
+def test_a_clear_stop_sign_counts_at_once_while_steering():
+    assert is_clear_stop(hand())
+    assert run([hand()] * 3) == [True] * 3
+
+
+def test_a_tilted_hand_is_not_an_instant_stop():
+    old = lambda p: is_open_palm(p) and np.linalg.norm(np.subtract(p[4], p[8])) > 0.95 * np.linalg.norm(np.subtract(p[0], p[9]))
+    leaning = [tilted(hand(), by) for by in (0.3, 0.4, 0.5)]
+    assert any(old(p) for p in leaning)                       # the old rule stopped the robot here
+    assert not any(is_clear_stop(p) for p in leaning)
+
+
+def test_letting_go_with_the_whole_hand_is_not_a_stop_but_keeping_it_open_is():
+    pinch = hand()
+    pinch[4] = pinch[8]
+    out = run([pinch] * 5 + [hand()] * 20)
+    assert not any(out[:14]) and all(out[16:])                # 0.5 s of open hand
+
+
+def test_an_unclear_open_hand_still_stops_after_half_a_second():
+    p = hand()
+    for tip in (8, 12, 16, 20):                               # fingers held together
+        p[tip][0] = p[tip - 3][0]
+    assert is_spread_palm(p) and not is_clear_stop(p)
+    out = run([p] * 14)
+    assert not any(out[:9]) and all(out[11:])

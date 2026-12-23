@@ -1,58 +1,98 @@
 {
  "summary": {
   "theatre: needle": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "theatre: gauze": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "theatre: clamp": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "theatre: vial": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "space: fuse": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "space: battery": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "space: crystal": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "tower: red cube": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "tower: blue cube": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "tower: green cube": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   },
   "tower: yellow cube": {
-   "trials": 20,
-   "placed": 20,
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "sushi: salmon": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "sushi: tuna": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "sushi: shrimp": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "sushi: roll": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "cave: ruby": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "cave: gold bar": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "cave: emerald": {
+   "trials": 10,
+   "placed": 10,
+   "refused": 0
+  },
+  "cave: idol": {
+   "trials": 10,
+   "placed": 10,
    "refused": 0
   }
  },

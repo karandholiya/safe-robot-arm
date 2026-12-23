@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import math
 
-LEFT, RIGHT, TOP, BOTTOM = 0.18, 0.82, 0.22, 0.80     # part of the picture that covers the whole table
+from .palm import AREA, hand_size
+
+LEFT, RIGHT, TOP, BOTTOM = AREA     # part of the picture that covers the whole table
 X_NEAR, X_FAR, Y_HALF = 0.10, 0.50, 0.40
 CLOSE, OPEN = 0.32, 0.50       # thumb tip to index tip, compared with the size of the hand
 CONFIRM = 3                    # pictures in a row
-SMOOTH = 0.45
+CALM, QUICK = 0.20, 0.80      # smoothing: strong for a still hand, weak for a fast one
 
 
 def pinch(p) -> float:
-    return math.dist(p[4], p[8]) / max(math.dist(p[0], p[9]), 1e-6)
+    return math.dist(p[4], p[8]) / hand_size(p)
 
 
 class HandPilot:
@@ -31,14 +33,15 @@ class HandPilot:
         if not hands or palm:
             self.point, self._count = None, 0
             return None, None
-        p = max(hands, key=lambda h: math.dist(h[0], h[9]))         # the nearest hand
+        p = max(hands, key=hand_size)         # the nearest hand
         # The knuckle hardly moves during a pinch, so grabbing does not shift the aim.
         u, v = 1 - p[5][0] / width, p[5][1] / height                 # mirrored, like a mirror
         y = ((u - LEFT) / (RIGHT - LEFT) * 2 - 1) * Y_HALF
         x = X_NEAR + (v - TOP) / (BOTTOM - TOP) * (X_FAR - X_NEAR)
         x, y = max(X_NEAR, min(X_FAR, x)), max(-Y_HALF, min(Y_HALF, y))
         if self.point:
-            x, y = (a + SMOOTH * (b - a) for a, b in zip(self.point, (x, y)))
+            k = 0.0 if self._count else min(QUICK, CALM + 8 * math.dist(self.point, (x, y)))      # hold the aim during a pinch
+            x, y = (a + k * (b - a) for a, b in zip(self.point, (x, y)))
         self.point = (x, y)
 
         gap, event = pinch(p), None

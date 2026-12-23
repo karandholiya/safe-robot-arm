@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from safe_arm.hand import CONFIRM, HandPilot
@@ -8,6 +10,7 @@ def hand(u=0.5, v=0.5, gap=0.8, size=100, w=640, h=480):
     p = np.zeros((21, 3))
     x, y = (1 - u) * w, v * h
     p[5], p[9], p[0] = (x, y, 0), (x + 10, y, 0), (x + 10, y + size, 0)
+    p[17] = x + 60, y, 0
     p[8], p[4] = (x, y - 40, 0), (x + gap * size, y - 40, 0)
     return p.tolist()
 
@@ -111,3 +114,24 @@ def test_opening_a_pinch_is_not_a_stop_but_a_spread_hand_is():
     assert clash                                                  # the old rule stopped the robot here
     assert not any(is_spread_palm(fingers_up(g)) for g in np.arange(0.1, 0.94, 0.05))
     assert all(is_spread_palm(fingers_up(g)) for g in (1.0, 1.2, 1.4))
+
+
+def test_a_still_hand_is_steady_and_a_fast_hand_is_followed_quickly():
+    rng, p = np.random.default_rng(1), HandPilot()
+    raw, out = [], []
+    for _ in range(200):                                                  # a still hand with camera noise
+        du, dv = rng.normal(0, 0.004, 2)
+        out.append(p.update([hand(u=0.5 + du, v=0.5 + dv)], 640, 480, False)[0])
+        raw.append(du / 0.64 * 0.8)
+    assert np.std([y for _, y in out[20:]]) < 0.6 * np.std(raw)
+    for _ in range(4):
+        far = p.update([hand(u=0.75)], 640, 480, False)[0]
+    assert far[1] > 0.28                                                  # 0.31 is the goal, after four pictures
+
+
+def test_the_aim_does_not_move_during_a_pinch():
+    p = HandPilot()
+    play(p)
+    before = p.point
+    p.update([hand(gap=0.1)], 640, 480, False)
+    assert math.dist(p.update([hand(u=0.53, gap=0.1)], 640, 480, False)[0], before) < 0.004

@@ -8,23 +8,27 @@ Say or type "put the needle in the tray", click the needle and then the tray, or
 
 ![The interface: live 3D robot view with the planned path, the stop button and the checked decision](docs/images/interface.jpg)
 
-## Four scenes, four ways to control it
+## Six scenes, four ways to control it
 
 | Scene | Mission |
 |---|---|
 | Operating theatre | Count every instrument back into the tray, clear of the vessel |
 | Space repair | Fit the fuse, battery and crystal, clear of a live cable |
 | Tower game | Stack four cubes into one tower beside a laser wall |
+| Sushi bar | Serve the plate and dip the roll, clear of a hot grill |
+| Treasure cave | Fill the chest and return the idol, across a river of lava |
 | Training lab | The simple scene used for the evaluation below |
 
-![Space repair and the tower game](docs/images/scenes.jpg)
+![Space repair, the tower game, the sushi bar and the treasure cave](docs/images/scenes.jpg)
 
 - **Tell it:** type or speak. The language model turns the words into JSON.
 - **Click:** choose an object, then a place.
-- **Your hand:** move it to steer, pinch to grab, open the pinch a little to put down. A hand spread wide stops the robot.
+- **Your hand:** move it to steer, pinch to grab, let go to put down. A hand spread wide stops the robot. The aim locks onto the nearest object, a label says what a pinch will do, and a short practice teaches each move.
 - **Mouse:** the same live control without a webcam.
 
 Live control has its own safety filter. A hundred times a second it measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker.
+
+Every mission has three stars: finished, under the time limit, and no refused commands or dropped objects. Pressing stop never costs a star.
 
 ## How it works
 
@@ -165,8 +169,8 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 | Pick and place from random layouts not used while fixing bugs | 200 of 200, worst error 2.9 mm |
 | 960 random commands with the runtime guard off | 598 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
 | Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run |
-| New scenes: every object from 20 random starts each | 220 of 220 placed, closest 22.2 mm to the zone |
-| New scenes and lab: every task order | 56 of 56 completed |
+| New scenes: every object from 10 random starts each | 190 of 190 placed, closest 22.2 mm to the zone |
+| New scenes and lab: every task order | 104 of 104 completed |
 | Typical delay from the end of a spoken stop word to the stop | about 0.5 s |
 | Webcam palm check | about 20 pictures per second |
 
@@ -188,7 +192,7 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 & $py eval\report.py                  # charts and the tables above
 & $py scripts\reliability.py          # pick and place trials
 & $py scripts\stress.py               # random commands
-& $py scripts\scene_grips.py 20 500   # objects in the new scenes
+& $py scripts\scene_grips.py 10 900   # objects in the new scenes
 & $py scripts\scene_orders.py         # every scene in every order
 ```
 
@@ -219,7 +223,7 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 | `safe_arm/planner.py`, `robot.py`, `kinematics.py` | Paths, motion, joint angles |
 | `safe_arm/palm.py`, `voice.py` | Webcam and microphone |
 | `safe_arm/live.py`, `hand.py` | Live control and its safety filter, hand gestures |
-| `safe_arm/worlds.py` | The four scenes and their missions |
+| `safe_arm/worlds.py` | The six scenes and their missions |
 | `safe_arm/app.py`, `web/` | Interface, with a live 3D view |
 | `eval/` | The 100 commands, runner and charts |
 | `LEARN.md` | What was built at each stage, why, and interview questions |

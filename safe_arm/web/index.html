@@ -27,8 +27,9 @@
 </section>
 <div id="pip" class="glass" hidden><img id="cam" alt="Webcam view with hand points"><span id="camText"></span></div>
 <div id="tip" hidden></div>
+<div id="hint" hidden></div>
 <div id="halt" class="glass" role="alert" hidden><strong id="haltTitle">Stopped</strong><span id="haltText"></span><button id="resume" type="button"><i></i><span>Hold to resume</span></button></div>
-<div id="win" class="glass" role="status" hidden><strong>Mission complete</strong><span id="winText"></span><div><button id="again" type="button">Play again</button><button id="next" type="button">Next scene</button></div></div>
+<div id="win" class="glass" role="status" hidden><strong>Mission complete</strong><ul id="stars"></ul><span id="winText"></span><div><button id="again" type="button">Play again</button><button id="next" type="button">Next scene</button></div></div>
 <footer id="dock">
   <div id="verdict" class="glass" aria-live="polite"><div><p id="said"></p><p id="line"><b id="kind"></b> <span id="reason"></span></p></div><button id="whyBtn" type="button" aria-expanded="false">Details</button></div>
   <div id="bar" class="glass">
@@ -44,7 +45,7 @@
       <input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Tell the robot what to do"><button id="send" type="submit">Send</button>
     </form>
     <div id="chips" data-for="off"></div>
-    <ol class="how" data-for="hand" hidden><li><b>Move</b>The robot follows your hand</li><li><b>Pinch</b>Thumb and finger together to grab</li><li><b>Let go</b>Open the pinch a little</li><li class="red"><b>Spread hand</b>Stops the robot</li></ol>
+    <div id="coach" data-for="hand" hidden><div aria-live="polite"><span id="cPic" aria-hidden="true"></span><b id="cHead"></b><p id="cText"></p></div><ol id="cSteps" aria-label="Practice"></ol><button id="cBtn" type="button"></button></div>
     <ol class="how" data-for="mouse" hidden><li><b>Move</b>The gripper follows your pointer</li><li><b>Click</b>Grab what is below it</li><li><b>Click again</b>Put it down there</li><li class="red"><b>Esc</b>Stops the robot</li></ol>
   </div>
 </footer>
