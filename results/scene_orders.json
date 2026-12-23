@@ -1,0 +1,25 @@
+{
+ "summary": {
+  "theatre": {
+   "orders": 24,
+   "completed": 24,
+   "closest_mm": 22.3
+  },
+  "space": {
+   "orders": 6,
+   "completed": 6,
+   "closest_mm": 21.6
+  },
+  "tower": {
+   "orders": 24,
+   "completed": 24,
+   "closest_mm": 20.9
+  },
+  "lab": {
+   "orders": 2,
+   "completed": 2,
+   "closest_mm": 22.3
+  }
+ },
+ "failures": []
+}

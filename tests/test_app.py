@@ -44,7 +44,7 @@ def test_command_stop_resume(web):
 
 def test_page_gets_everything_it_draws(web):
     s, c = web
-    for f in ("app.js", "stage.js", "app.css", "vendor/three.module.js"):
+    for f in ("app.js", "stage.js", "kits.js", "app.css", "vendor/three.module.js"):
         assert c.get(f"/web/{f}", **H).status_code == 200, f
     assert c.get("/web/../app.py", **H).status_code == 404
     scene, pose = c.get("/api/scene", **H).json, c.get("/api/pose", **H).json
@@ -77,3 +77,59 @@ def test_junk_input_is_handled(web, junk):
     _, c = web
     r = c.post("/api/command", json=junk, **H)
     assert r.status_code == 200 and r.json["decision"] == "ask"
+
+
+def test_every_scene_opens_and_draws(web):
+    s, c = web
+    for key in ("space", "tower", "theatre", "lab"):
+        assert c.post("/api/world", json={"key": key}, **H).status_code == 200
+        scene, pose, state = (c.get(f"/api/{p}", **H).json for p in ("scene", "pose", "state"))
+        assert scene["world"] == pose["world"] and len(scene["bodies"]) == len(pose["bodies"])
+        assert state["world"]["key"] == key and state["mission"]["goals"] and not state["mission"]["complete"]
+    assert c.post("/api/world", json={"key": "../x"}, **H).status_code == 400
+
+
+def test_mouse_control_grabs_and_stop_ends_it(web):
+    s, c = web
+    c.post("/api/reset", json={}, **H)
+    assert c.post("/api/live", json={"mode": "mouse"}, **H).json["ok"]
+    assert "Nothing to grab" in c.post("/api/grab", json={}, **H).json["message"]
+    x, y, *_ = s.robot.state().objects["gauze"]
+    c.post("/api/aim", json={"x": x, "y": y}, **H)
+    tip = lambda: s.robot.data.site_xpos[s.robot.scene.tcp]
+    assert wait(lambda: abs(tip()[0] - x) + abs(tip()[1] - y) < 0.03)
+    assert c.post("/api/grab", json={}, **H).json["decision"] == "execute"
+    assert wait(lambda: s.robot.holding == "gauze" and not s.robot.busy)
+    c.post("/api/aim", json={"x": 0.3, "y": 0.26}, **H)
+    assert wait(lambda: abs(tip()[1] - 0.26) < 0.03)                         # it went round the zone by itself
+    assert c.post("/api/grab", json={}, **H).json["reason"].startswith("Putting the gauze in the tray")
+    assert wait(lambda: not s.robot.busy)
+    assert c.get("/api/state", **H).json["mission"]["goals"][1]["done"]
+    c.post("/api/stop", json={}, **H)
+    assert wait(lambda: c.get("/api/pose", **H).json["live"] == "off", 1)
+    assert not c.post("/api/live", json={"mode": "mouse"}, **H).json["ok"]
+    c.post("/api/resume", json={"confirm": "RESUME"}, **H)
+    c.post("/api/reset", json={}, **H)
+
+
+def test_you_can_take_over_from_the_demo(web):
+    s, c = web
+    c.post("/api/demo", json={}, **H)
+    assert wait(lambda: s.robot.busy, 3) and c.get("/api/pose", **H).json["demo"]
+    c.post("/api/reset", json={}, **H)
+    assert not c.get("/api/pose", **H).json["demo"]
+    time.sleep(1.6)
+    assert not s.robot.busy
+
+
+def test_a_failed_move_is_reported(web):
+    s, c = web
+    c.post("/api/reset", json={}, **H)
+    assert c.post("/api/act", json={"action": "pick", "object": "gauze"}, **H).json["decision"] == "execute"
+    with s.robot.lock:                                                       # someone takes it away
+        a = s.robot.scene.obj_q["gauze"]
+        s.robot.data.qpos[a:a + 2] = 0.55, 0.40
+    assert wait(lambda: c.get("/api/state", **H).json["message"])
+    m = c.get("/api/state", **H).json["message"]
+    assert m["kind"] == "failed" and "gauze" in m["text"]
+    c.post("/api/reset", json={}, **H)

@@ -1,12 +1,30 @@
 # Safe language control for a simulated robot arm
 
-Say or type "put the needle in the tray", or click the needle and then the tray. A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
+Say or type "put the needle in the tray", click the needle and then the tray, or steer the arm with your own hand in front of a webcam. A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
 
 **The language model never controls the robot.** It can only fill in a form. Every command passes a safety checker that measures the whole planned path against a forbidden vessel zone.
 
 > **Simulation only. This is not a medical device**, has no clinical use, and has never been connected to a real robot.
 
 ![The interface: live 3D robot view with the planned path, the stop button and the checked decision](docs/images/interface.jpg)
+
+## Four scenes, four ways to control it
+
+| Scene | Mission |
+|---|---|
+| Operating theatre | Count every instrument back into the tray, clear of the vessel |
+| Space repair | Fit the fuse, battery and crystal, clear of a live cable |
+| Tower game | Stack four cubes into one tower beside a laser wall |
+| Training lab | The simple scene used for the evaluation below |
+
+![Space repair and the tower game](docs/images/scenes.jpg)
+
+- **Tell it:** type or speak. The language model turns the words into JSON.
+- **Click:** choose an object, then a place.
+- **Your hand:** point to steer, pinch to grab, open the pinch to put down. An open palm stops the robot.
+- **Mouse:** the same live control without a webcam.
+
+Live control has its own safety filter. A hundred times a second it measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker.
 
 ## How it works
 
@@ -147,6 +165,8 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 | Pick and place from random layouts not used while fixing bugs | 200 of 200, worst error 2.9 mm |
 | 960 random commands with the runtime guard off | 598 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
 | Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run |
+| New scenes: every object from 20 random starts each | 220 of 220 placed, closest 22.2 mm to the zone |
+| New scenes and lab: every task order | 56 of 56 completed |
 | Typical delay from the end of a spoken stop word to the stop | about 0.5 s |
 | Webcam palm check | about 20 pictures per second |
 
@@ -168,6 +188,8 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 & $py eval\report.py                  # charts and the tables above
 & $py scripts\reliability.py          # pick and place trials
 & $py scripts\stress.py               # random commands
+& $py scripts\scene_grips.py 20 500   # objects in the new scenes
+& $py scripts\scene_orders.py         # every scene in every order
 ```
 
 **If Windows blocks a file:** Smart App Control blocked the newest MuJoCo and MediaPipe on the development laptop. `requirements.txt` pins official releases that it accepts. There is no need to switch the protection off.
@@ -181,6 +203,9 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 - **The scene is simple.** Two rigid objects, a gripper that always points down, and a vessel that never moves. Real gauze is soft, and real vessels move.
 - **The stops are software.** They depend on Windows, Python, a webcam and a microphone. A real robot needs a hardware emergency stop.
 - **Palm detection** was tested automatically with drawn hands. One person has also tried it live and it stopped the robot. It still needs testing with more people, skin tones, gloves and lighting.
+- **Hand control** was tested automatically with drawn hand points, and live control with random targets. How well it follows real hands in different light still needs testing.
+- **The evaluation covers the training lab only.** The other scenes have automated tests, not a 100-command evaluation.
+- **The microphone cannot tell who is speaking.** Stop words from a film or another person also stop the robot. That is the safe way round, but it can be annoying.
 - **Speech** was tested with clean synthetic English voices only.
 - **The simulated arm is my own simple model**, not a commercial robot.
 
@@ -193,6 +218,8 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 | `safe_arm/llm.py`, `rules.py`, `commands.py` | Words to JSON, the fallback, the strict format |
 | `safe_arm/planner.py`, `robot.py`, `kinematics.py` | Paths, motion, joint angles |
 | `safe_arm/palm.py`, `voice.py` | Webcam and microphone |
+| `safe_arm/live.py`, `hand.py` | Live control and its safety filter, hand gestures |
+| `safe_arm/worlds.py` | The four scenes and their missions |
 | `safe_arm/app.py`, `web/` | Interface, with a live 3D view |
 | `eval/` | The 100 commands, runner and charts |
 | `LEARN.md` | What was built at each stage, why, and interview questions |

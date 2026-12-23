@@ -9,6 +9,7 @@ Slow work, such as the language model, never runs in the simulation thread.
 from __future__ import annotations
 
 import collections
+import math
 import queue
 import threading
 import time
@@ -20,7 +21,9 @@ from flask import Flask, Response, jsonify, request, send_from_directory
 
 from . import config as C
 from .commands import Command
+from .hand import HandPilot
 from .kinematics import fk
+from .live import clamp_target
 from .llm import Parser
 from .palm import HAND_MODEL, PalmWatcher
 from .pipeline import Pipeline, Result
@@ -28,17 +31,24 @@ from .robot import Robot
 from .stop import StopLatch
 from .voice import WHISPER, Listener
 from .words import is_stop, sounds_like_command
+from .worlds import LAB, TRAY_BOX, WORLDS, Mission, World
 
 PORT = 8765
 WEB = Path(__file__).resolve().parent / "web"
 
 
 class System:
-    def __init__(self, parser: Parser | None = None) -> None:
+    def __init__(self, parser: Parser | None = None, world: World = LAB) -> None:
         self.latch = StopLatch()
-        self.robot = Robot(self.latch)
+        self.robot = Robot(self.latch, world=world)
         self.pipeline = Pipeline(self.robot, parser or Parser.load())
         self.palm = PalmWatcher(self.latch)
+        self.palm.on_hands = self._hands
+        self.pilot, self.live_mode, self.hand_seen = HandPilot(), "mouse", False
+        self._grabs: queue.Queue = queue.Queue(maxsize=1)
+        self.mission, self.world_id = Mission(world), 1
+        self.demo_id = self.demo_on = 0
+        self.message: dict | None = None
         self.voice = Listener(self.latch, self._heard)
         self.log: collections.deque = collections.deque(maxlen=30)
         self.last: dict | None = None
@@ -52,7 +62,7 @@ class System:
 
     def start(self) -> None:
         self._alive.set()
-        for f in (self._simulate, self._speech_worker):
+        for f in (self._simulate, self._speech_worker, self._grab_worker):
             threading.Thread(target=f, name=f.__name__, daemon=True).start()
 
     def close(self) -> None:
@@ -66,6 +76,8 @@ class System:
     # ---- commands ----
     def command(self, text: str, via: str = "typed", stops: int | None = None) -> dict:
         stops = self.latch.count if stops is None else stops      # before any waiting
+        if via != "demo":
+            self.demo_id += 1                     # you take over from the demo
         if is_stop(text):                         # never waits behind another command
             result = self.pipeline.handle(text)
         else:
@@ -91,6 +103,7 @@ class System:
     def act(self, data: dict) -> dict:
         """A click. Same strict format, same checker, no language model."""
         stops = self.latch.count
+        self.demo_id += 1
         command = Command.model_validate(data)
         with self._one:
             return self._record(self.pipeline.act(command, stops), "clicked")
@@ -114,13 +127,20 @@ class System:
 
     # ---- threads ----
     def _simulate(self) -> None:
-        dt, batch = self.robot.scene.model.opt.timestep, 5
+        dt, batch, turns = self.robot.scene.model.opt.timestep, 5, 0
         clock, was_set, n, mark = time.perf_counter(), False, 0, time.perf_counter()
         while self._alive.is_set():
             for _ in range(batch):
                 self.robot.tick()
             n += batch
             self.palm.check_alive()
+            turns += 1
+            if turns % 10 == 0:
+                rb = self.robot
+                with rb.lock:
+                    st = rb.state()
+                    moving = rb.busy or (rb.live is not None and float(np.abs(rb.live.vel[:3]).max()) > 0.02)
+                    self.mission.update(st, moving, rb.vessel_now, rb.steps * dt)
             now_set = self.latch.is_set()
             if now_set and not was_set and self.latch.info:
                 self.note("stop", f"Stopped by {self.latch.info.source}.")
@@ -130,6 +150,8 @@ class System:
                 self._outcome_seen = out
                 if out.status != "stopped":
                     self.note(out.status, out.reason or "Finished the motion.")
+                if out.status == "failed":
+                    self._say(out.reason + " Please try again.", "failed")
             clock += dt * batch
             wait = clock - time.perf_counter()
             if wait > 0:
@@ -148,7 +170,10 @@ class System:
         geoms = [dict(name=m.geom(g).name, kind=kinds[int(m.geom_type[g])], size=m.geom_size[g].tolist(),
                       body=int(m.geom_bodyid[g]), pos=m.geom_pos[g].tolist(), quat=m.geom_quat[g].tolist())
                  for g in range(m.ngeom) if int(m.geom_type[g]) in kinds]
-        return dict(bodies=[m.body(b).name for b in range(m.nbody)], geoms=geoms, reach=[C.R_MIN, C.R_MAX], y_max=C.Y_ABS_MAX)
+        return dict(bodies=[m.body(b).name for b in range(m.nbody)], geoms=geoms, reach=[C.R_MIN, C.R_MAX], y_max=C.Y_ABS_MAX,
+                    world=self.world_id, key=self.world.key, objects=list(self.world.objects), spots=self.world.spots,
+                    stack=self.world.stack, tray=self.world.tell("tray"), zone=self.world.tell("vessel zone"),
+                    tray_box=TRAY_BOX)
 
     def pose(self) -> dict:
         """Small and quick: asked for about 30 times a second."""
@@ -159,19 +184,136 @@ class System:
             tcp, busy, held = d.site_xpos[rb.scene.tcp].round(4).tolist(), rb.busy, rb.holding
             step = rb._step.label if busy else ""
             progress = (rb._index + 1) / (len(rb.plan.steps) + 1) if busy else 0
-            gap = rb.vessel_now
+            gap, live = rb.vessel_now, rb.live
+            aim = live.target if live else None
         return dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
-                    palm=self.palm.palm, thinking=self.thinking, path=self.path_id)
+                    palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
+                    live=self.live_mode if live else "off", aim=aim, blocked=bool(live and live.blocked), hand=self.hand_seen,
+                    demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:
-        st = self.robot.state()
+        st, w = self.robot.state(), self.world
         if st.holding:
-            return ["Put it in the tray", f"Put the {st.holding} at x 32 y -24", "Go home"]
-        spots, out = {"needle": "x 38 y -20", "gauze": "x 26 y -28"}, []
-        for o, (x, y, *_r) in st.objects.items():
-            out.append(f"Put the {o} at {spots[o]}" if y > 0.14 else f"Put the {o} in the tray")
-        return out + ["Go home", "Pick it up", "Put the needle on the vessel"]
+            return [w.tell("Put it in the tray"), *[f"Put it {'in' if s == 'socket' else 'on'} the {s}" for s in w.spots], "Go home"]
+        return [*w.ideas, "Go home"]
+
+    # ---- scenes and missions ----
+    @property
+    def world(self) -> World:
+        return self.robot.scene.world
+
+    def load(self, key: str) -> None:
+        self.demo_id += 1
+        with self._one:
+            self.pipeline.load(WORLDS[key])
+            self._fresh()
+            self.world_id += 1
+        self.note("info", f"{self.world.title} opened.")
+
+    def reset(self) -> None:
+        self.demo_id += 1
+        self.robot.reset()
+        self._fresh()
+        self.note("info", "Scene reset.")
+
+    def _fresh(self) -> None:
+        self.last, self.message, self.mission = None, None, Mission(self.world)
+        self.pilot.reset()
+        self.path = dict(id=self.path_id + 1, ok=True, points=[])
+        self.path_id += 1
+
+    def play_demo(self) -> None:
+        self.robot.set_live(False)
+        self.demo_id += 1
+        threading.Thread(target=self._demo, args=(self.demo_id, self.latch.count), name="demo", daemon=True).start()
+
+    def _demo(self, me: int, stops: int) -> None:
+        """Types the scene's demo sentences. They go through the same parser and checker as yours."""
+        self.demo_on = me
+        try:
+            for text in self.world.demo:
+                if me != self.demo_id or self.latch.count != stops:
+                    return
+                self.command(text, "demo", stops)
+                time.sleep(1.2)
+                while self.robot.busy:
+                    time.sleep(0.05)
+        finally:
+            if self.demo_on == me:
+                self.demo_on = 0
+
+    # ---- live control ----
+    def live(self, mode: str) -> tuple[bool, str]:
+        """mode is "hand", "mouse" or "off"."""
+        self.demo_id += 1
+        self.pilot.reset()
+        if mode == "off":
+            self.robot.set_live(False)
+            return True, ""
+        if mode == "hand":
+            if not HAND_MODEL.exists():
+                return False, "The hand tracking model is not installed."
+            self.palm.start()
+        if not self.robot.set_live(True):
+            return False, "The robot is stopped. Hold the green button first."
+        self.live_mode = mode
+        return True, ""
+
+    def aim(self, x: float, y: float) -> None:
+        live = self.robot.live
+        if live:
+            live.target = clamp_target(x, y)
+
+    def _hands(self, hands, width, height, palm) -> None:
+        """Called by the camera thread for every picture, so it must stay quick."""
+        if self.robot.live is None or self.live_mode != "hand":
+            return
+        point, event = self.pilot.update(hands, width, height, palm)
+        self.hand_seen = point is not None
+        if point:
+            self.aim(*point)
+        if event:
+            try:
+                self._grabs.put_nowait((event, self.latch.count))
+            except queue.Full:
+                pass
+
+    def _grab_worker(self) -> None:
+        while self._alive.is_set():
+            try:
+                event, stops = self._grabs.get(timeout=0.3)
+            except queue.Empty:
+                continue
+            if self.latch.count == stops:
+                self.grab(event)
+
+    def grab(self, event: str = "toggle") -> dict:
+        """Picks up what is below the gripper, or puts down what it holds. Always a full checked plan."""
+        st, w = self.robot.state(), self.world
+        if self.robot.live is None or self.robot.busy or (event == "grab" and st.holding) or (event == "release" and not st.holding):
+            return {}
+        x, y, _ = st.pose.xyz
+        if not st.holding:
+            near = sorted((round(math.hypot(p[0] - x, p[1] - y), 2), -p[2], o) for o, p in st.objects.items())
+            if near[0][0] > 0.07:
+                return self._say("Nothing to grab here. Move above an object first.")
+            return self.act(dict(action="pick", object=near[0][2]))
+        base = dict(action="pick_and_place", object=st.holding)
+        rest = sorted((math.hypot(p[0] - x, p[1] - y), -p[2], o) for o, p in st.objects.items() if o != st.holding)
+        spot = min(((math.hypot(sx - x, sy - y), n) for n, (sx, sy) in w.spots.items()), default=(9, ""))
+        if w.stack and rest[0][0] < 0.045:
+            under = [r for r in rest if r[0] < rest[0][0] + 0.02]
+            return self.act(base | dict(target=min(under, key=lambda r: r[1])[2]))
+        if spot[0] < 0.06:
+            return self.act(base | dict(target=spot[1]))
+        if TRAY_BOX[0] - 0.05 < x < TRAY_BOX[1] + 0.05 and TRAY_BOX[2] - 0.05 < y < TRAY_BOX[3] + 0.05:
+            return self.act(base | dict(target="tray"))
+        return self.act(base | dict(position_cm=dict(x=round(x * 100), y=round(y * 100))))
+
+    def _say(self, text: str, kind: str = "hint") -> dict:
+        self.message = dict(text=text, kind=kind, at=time.time())
+        return dict(message=text)
 
     # ---- what the page shows ----
     def snapshot(self) -> dict:
@@ -188,7 +330,10 @@ class System:
             camera=dict(status=self.palm.status, palm=self.palm.palm, fps=round(self.palm.fps), available=HAND_MODEL.exists()),
             voice=dict(status=self.voice.status, level=round(self.voice.level, 4), text=self.voice.last_text,
                        available=(WHISPER / "model.bin").exists()),
-            suggest=self.suggestions(), last=self.last, log=list(self.log)[:12])
+            suggest=self.suggestions(), message=self.message,
+            world=dict(key=self.world.key, title=self.world.title, brief=self.world.brief),
+            worlds=[dict(key=w.key, title=w.title) for w in WORLDS.values()],
+            mission=self.mission.as_dict(rb.steps * rb.scene.model.opt.timestep), last=self.last, log=list(self.log)[:12])
 
 
 def create_app(system: System, port: int = PORT) -> Flask:
@@ -263,10 +408,37 @@ def create_app(system: System, port: int = PORT) -> Flask:
     @app.post("/api/reset")
     def reset():
         """Puts the scene back. Does not clear a stop."""
-        system.robot.reset()
-        system.last = None
-        system.note("info", "Scene reset.")
+        system.reset()
         return jsonify(ok=True)
+
+    @app.post("/api/world")
+    def world():
+        key = body("key", str, "")
+        if key not in WORLDS:
+            return jsonify(error="unknown scene"), 400
+        system.load(key)
+        return jsonify(ok=True)
+
+    @app.post("/api/demo")
+    def demo():
+        system.play_demo()
+        return jsonify(ok=True)
+
+    @app.post("/api/live")
+    def live():
+        ok, message = system.live(body("mode", str, "off"))
+        return jsonify(ok=ok, message=message)
+
+    @app.post("/api/aim")
+    def aim():
+        x, y = float(body("x", (int, float), 0.3)), float(body("y", (int, float), 0.0))
+        if system.live_mode == "mouse" and math.isfinite(x) and math.isfinite(y):
+            system.aim(x, y)
+        return jsonify(ok=True)
+
+    @app.post("/api/grab")
+    def grab():
+        return jsonify(system.grab())
 
     @app.post("/api/camera")
     def camera():
@@ -285,7 +457,7 @@ def main() -> None:
     import logging
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     print("Loading ...", flush=True)
-    system = System()
+    system = System(world=WORLDS["theatre"])
     system.start()
     print(f"Simulation only, not a medical device.\nOpen http://127.0.0.1:{PORT}", flush=True)
     create_app(system).run("127.0.0.1", PORT, threaded=True)

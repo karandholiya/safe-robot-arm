@@ -23,7 +23,7 @@ def sentence(c: Command) -> str:
     if c.action == "pick":
         return f"pick up the {c.object}"
     if c.action in ("place", "pick_and_place"):
-        return f"put the {c.object} {where}"
+        return f"put the {c.object} {where}" if c.object else f"put it {where}"
     if c.action == "move":
         return f"move above the {c.target}" if c.target else f"move to x {p.x:g} y {p.y:g}" if p else "move"
     return "go home" if c.action == "home" else c.action
@@ -53,6 +53,10 @@ class Pipeline:
         self.robot, self.parser = robot, parser
         self.checker = SafetyChecker(robot.scene)
 
+    def load(self, world) -> None:
+        self.robot.load(world)
+        self.checker = SafetyChecker(self.robot.scene)
+
     def handle(self, text: str, start: bool = True, stops: int | None = None) -> Result:
         """stops is the stop count when the command was given (default: now)."""
         stops = self.robot.latch.count if stops is None else stops
@@ -71,6 +75,16 @@ class Pipeline:
         return self._decide_and_start(sentence(command), Parsed(command, "click", "", "", 0.0), True, stops)
 
     def _decide_and_start(self, text: str, parsed: Parsed, start: bool, stops: int) -> Result:
+        live = self.robot.live
+        if live:
+            live.paused = True                  # the plan must start where the arm really is
+        try:
+            return self._decide(text, parsed, start, stops)
+        finally:
+            if live:
+                live.paused = False
+
+    def _decide(self, text: str, parsed: Parsed, start: bool, stops: int) -> Result:
         t0 = time.perf_counter()
         decision = self.decide(text, parsed.command)
         if decision.kind == "execute" and self.robot.latch.count != stops:

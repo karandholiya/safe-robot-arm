@@ -189,3 +189,22 @@ Simulation only. This is not a medical device.
 
 1. *Tell me about a bug your tests missed.*
    My tests checked that nothing runs while stopped, and that a stopped motion does not continue. They missed a command that was still being understood across a stop and a resume. It is a race condition. I found it by using the real app, then wrote a test that reproduces it.
+
+## Stage 10: scenes, missions and hand control
+
+**What we built.** Three new scenes with missions, a tower game with stacking, a demo that plays itself, and live control with a hand or the mouse, in a dark 3D control room.
+
+**Why this way.** The arm, the table, the tray and the forbidden zone are the same in every scene. Only the objects, names and goals change, so one safety checker covers them all. The training lab was left exactly as it was, because the evaluation was measured there. Its stress test still gives the same result.
+
+**What went wrong first.** Live control crept into the forbidden zone, half a millimetre per step. The rule "never get more than 0.5 mm closer" is harmless once, but not a hundred times a second. The test caught it because it ran without the backup guard. Now a step inside the margin may never reduce the distance at all.
+
+The round fuse and vial slipped out of the flat fingers. The fuse passed its first tests and failed 3 of 12 times from slightly different starts. Both have flat sides now, and new random starts gave 20 of 20.
+
+**Interview questions**
+
+1. *A hand gives no command to check. How is live control safe?*
+   The hand only gives a point to aim at. Each small step towards it is tried on a private copy of the arm first, and the distance of the whole arm to the zone is measured. Unsafe steps are not made.
+2. *Why does a pinch not simply close the gripper?*
+   Going down and gripping is the risky part. A pinch asks for "pick up this object", and that becomes a full plan that passes all five checks.
+3. *What happens if the hand disappears or opens?*
+   If it disappears, the arm finishes moving to the last point and waits. An open palm stops the robot, ends live control, and needs a deliberate resume.

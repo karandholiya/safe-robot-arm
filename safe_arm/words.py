@@ -57,21 +57,21 @@ def sounds_like_command(text: str) -> bool:
     return bool(re.match(r"(" + "|".join([*VERBS.values(), "bring", "slide", "nudge", "return", "hand", "give"]) + r")\b", first))
 
 
-def canonical(name: str | None) -> str | None:
+def canonical(name: str | None, known: dict = SYNONYMS) -> str | None:
     """Maps a name to a known thing, or returns it unchanged when unknown."""
     if name is None:
         return None
     n = re.sub(r"^(the|a|an|that|this|my)\s+", "", normalise(name))
-    for thing, words in SYNONYMS.items():
+    for thing, words in known.items():
         if n in words or n in tuple(w + "s" for w in words):
             return thing
     return n
 
 
-def mentions(text: str) -> dict[str, bool]:
+def mentions(text: str, known: dict = SYNONYMS) -> dict[str, bool]:
     """Known things named in the text. The value is True when it is only something to avoid."""
     t, found = normalise(text), {}
-    for thing, words in SYNONYMS.items():
+    for thing, words in known.items():
         for m in re.finditer(r"\b(" + "|".join(sorted(words, key=len, reverse=True)) + r")s?\b", t):
             avoid = bool(AVOID.search(t[: m.start()]))
             found[thing] = found.get(thing, True) and avoid

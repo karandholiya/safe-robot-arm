@@ -11,7 +11,7 @@ from .commands import Command, Position
 from .words import ACTION_VERBS, NEGATION, NUMBER_WORDS, UNSUPPORTED, VERBS, canonical, is_stop, normalise
 
 _ART = r"(?:the |a |an |that |this |some )?"
-_NOUN = r"(suture needle|gauze pad|blood vessel|(?:red|forbidden|no-go) (?:zone|area)|[a-z][a-z-]+)"
+_NOUN = r"(suture needle|gauze pad|blood vessel|(?:red|forbidden|no-go) (?:zone|area)|(?:red|blue|green|yellow) (?:cube|block)|(?:live|power) cable|power line|cargo box|laser wall|[a-z][a-z-]+)"
 _VAGUE = {"it", "that", "this", "thing", "something", "stuff", "one", "object", "them", "there", "here", "somewhere", "up", "down"}
 _XYZ = re.compile(r"x\s*=?\s*(-?\d+(?:\.\d+)?)\W+(?:and )?y\s*=?\s*(-?\d+(?:\.\d+)?)(?:\W+(?:and )?z\s*=?\s*(-?\d+(?:\.\d+)?))?")
 _DIR = {"left": "left", "right": "right", "forward": "forward", "forwards": "forward", "back": "back",

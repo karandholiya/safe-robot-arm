@@ -12,10 +12,12 @@ import mujoco
 import numpy as np
 
 from . import config as C
-from .kinematics import ik, to_cyl
+from .kinematics import fk, ik, to_cyl
+from .live import Live
 from .planner import Grip, Move, Plan, Pose, RobotState
-from .scene import OBJECTS, Scene
+from .scene import Scene
 from .stop import StopLatch
+from .worlds import LAB, World
 
 
 @dataclass
@@ -27,11 +29,19 @@ class Outcome:
 class Robot:
     MONITOR_EVERY = 5    # physics steps between distance measurements (10 ms)
 
-    def __init__(self, latch: StopLatch | None = None, guard: bool = True) -> None:
-        self.scene = Scene()
+    def __init__(self, latch: StopLatch | None = None, guard: bool = True, world: World = LAB) -> None:
         self.latch = latch or StopLatch()
         self.guard = guard
         self.lock = threading.RLock()
+        self.load(world)
+
+    def load(self, world: World) -> None:
+        """Changes the scene. Anything in progress is cancelled. A stop stays in force."""
+        with self.lock:
+            self._load(world)
+
+    def _load(self, world: World) -> None:
+        self.scene = Scene(world)
         # A position servo trails a moving target by (damping / stiffness) * speed.
         # Leading the command by that amount keeps the real path on the checked path.
         m, n = self.scene.model, len(self.scene.arm_v)
@@ -55,6 +65,7 @@ class Robot:
             self.steps = 0
             self._frozen = False
             self._carry: str | None = None
+            self.live: Live | None = None
             self.min_vessel = s.vessel_distance(self.data)
             self.vessel_now = self.min_vessel
             for _ in range(50):
@@ -73,23 +84,43 @@ class Robot:
     @property
     def holding(self) -> str | None:
         with self.lock:
-            return next((o for o in OBJECTS if self._touching(o)), None)
+            return next((o for o in self.scene.objects if self._touching(o)), None)
 
     def state(self) -> RobotState:
         with self.lock:
             q = self.cmd_q
-            x, y, z = self.data.site_xpos[self.scene.tcp]
+            # In live control the arm may still be moving, so a plan must start from the commanded pose.
+            x, y, z = fk(q) if self.live else self.data.site_xpos[self.scene.tcp]
             r, _ = to_cyl(x, y)
             objs = {}
-            for o in OBJECTS:
+            for o in self.scene.objects:
                 p, yaw = self.scene.object_pose(self.data, o)
                 objs[o] = (float(p[0]), float(p[1]), float(p[2]), yaw)
             return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4])),
-                              self.width_cmd, self.holding, objs)
+                              self.width_cmd, self.holding, objs, self.scene.objects, self.scene.world.stack)
 
     @property
     def busy(self) -> bool:
         return self.plan is not None
+
+    # ---- live control ----------------------------------------------------
+    def set_live(self, on: bool) -> bool:
+        with self.lock:
+            if on and self.latch.is_set():
+                return False
+            if on != (self.live is not None):
+                self.live, self._live_i = (Live(self.scene) if on else None), 0
+            return True
+
+    def _steer(self) -> None:
+        n = self.MONITOR_EVERY
+        if self._live_i % n == 0:
+            self._from = self.cmd_q
+            self._to = self.cmd_q if self.live.paused else self.live.step(
+                self.data.qpos, self.cmd_q, self.holding, {o: (*p[:3], y) for o in self.scene.objects
+                                                           for p, y in [self.scene.object_pose(self.data, o)]})
+        self._live_i += 1
+        self.cmd_q = self._from + (self._to - self._from) * ((self._live_i - 1) % n + 1) / n
 
     # ---- running a plan --------------------------------------------------
     def start(self, plan: Plan) -> bool:
@@ -97,6 +128,9 @@ class Robot:
             if self.latch.is_set() or self.plan is not None:
                 return False
             self.plan, self.outcome, self._index = plan, None, -1
+            self._live_i = 0
+            if self.live:
+                self.live.halt()
             self.min_vessel = self.scene.vessel_distance(self.data, self.holding)
             self._next()
             return True
@@ -157,7 +191,7 @@ class Robot:
                 if not self._frozen:
                     # Hold the measured position. The grip stays closed so nothing is dropped.
                     self.cmd_q = self.data.qpos[s.arm_q].copy()
-                    self._frozen = True
+                    self._frozen, self.live = True, None      # live control has to be switched on again
                     if self.plan is not None:
                         info = self.latch.info
                         self._finish("stopped", f"Stopped by {info.source if info else 'stop'}.")
@@ -165,15 +199,17 @@ class Robot:
                 self._frozen = False
                 if self.plan is not None:
                     self._follow()
-            speed = (self.cmd_q - before) / s.model.opt.timestep if self.plan is not None else 0.0
+                elif self.live is not None:
+                    self._steer()
+            speed = (self.cmd_q - before) / s.model.opt.timestep if self.plan is not None or self.live else 0.0
             self.data.ctrl[:5] = self.cmd_q + self._lead * speed
             self.data.ctrl[5:7] = self.width_cmd / 2
             mujoco.mj_step(s.model, self.data)
             self.steps += 1
             if self.steps % self.MONITOR_EVERY == 0:
-                self.vessel_now = s.vessel_distance(self.data, self._carry)
+                self.vessel_now = s.vessel_distance(self.data, self.holding if self.live else self._carry)
                 self.min_vessel = min(self.min_vessel, self.vessel_now)
-                if self.guard and self.plan is not None and self.vessel_now < C.GUARD_MARGIN:
+                if self.guard and (self.plan is not None or self.live) and self.vessel_now < C.GUARD_MARGIN:
                     self.latch.trigger("runtime guard", "the arm came too close to the vessel zone")
 
     def run(self, plan: Plan, max_seconds: float = 60.0, on_tick=None) -> Outcome:

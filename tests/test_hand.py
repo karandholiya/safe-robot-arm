@@ -1,0 +1,89 @@
+import numpy as np
+
+from safe_arm.hand import CONFIRM, HandPilot
+
+
+def hand(u=0.5, v=0.5, gap=0.8, size=100, w=640, h=480):
+    """u and v are where the user sees the hand (mirrored). gap is thumb to index in hand sizes."""
+    p = np.zeros((21, 3))
+    x, y = (1 - u) * w, v * h
+    p[5], p[9], p[0] = (x, y, 0), (x + 10, y, 0), (x + 10, y + size, 0)
+    p[8], p[4] = (x, y - 40, 0), (x + gap * size, y - 40, 0)
+    return p.tolist()
+
+
+def play(pilot, n=30, palm=False, **kw):
+    out = [pilot.update([hand(**kw)], 640, 480, palm) for _ in range(n)]
+    return out[-1][0], [e for _, e in out if e]
+
+
+def test_hand_position_covers_the_table():
+    p = HandPilot()
+    assert np.allclose(play(p)[0], (0.30, 0.0), atol=0.03)
+    assert play(p, u=0.9)[0][1] > 0.39                                    # right is right
+    assert play(p, u=0.1)[0][1] < -0.39
+    assert play(p, v=0.95)[0][0] > 0.49 and play(p, v=0.05)[0][0] < 0.11  # down is towards you
+
+
+def test_pinch_grabs_once_and_opening_releases_once():
+    p = HandPilot()
+    assert play(p)[1] == []
+    assert play(p, gap=0.1)[1] == ["grab"]
+    assert play(p, gap=0.4)[1] == []                                      # in between changes nothing
+    assert play(p, gap=0.8)[1] == ["release"]
+    assert play(p, n=CONFIRM - 1, gap=0.1)[1] == []                       # too short to count
+
+
+def test_nothing_happens_without_a_clear_hand():
+    p = HandPilot()
+    assert p.update([], 640, 480, False) == (None, None)
+    assert play(p, gap=0.1)[1] == []                                      # appearing with a pinch does not grab
+    assert play(p, palm=True, gap=0.8) == (None, [])                      # an open palm never steers
+
+
+def test_a_hand_in_front_of_the_camera_moves_the_robot_and_a_palm_stops_it():
+    """The whole chain, with a drawn hand in place of the webcam picture."""
+    import time
+
+    from safe_arm.app import System
+    from safe_arm.hand import BOTTOM, LEFT, RIGHT, TOP, X_FAR, X_NEAR, Y_HALF
+    from safe_arm.llm import Parser
+
+    class Camera:
+        def isOpened(self): return True
+        def read(self):
+            time.sleep(0.03)
+            return True, np.zeros((480, 640, 3), np.uint8)
+        def release(self): pass
+
+    def wait(cond, t=20):
+        end = time.time() + t
+        while time.time() < end and not cond():
+            time.sleep(0.01)
+        return cond()
+
+    seen = dict(hands=[], palm=False)
+    s = System(Parser(None))
+    s.palm._make_detector, s.palm._open_camera = (lambda: lambda rgb: (seen["palm"], seen["hands"])), lambda i: Camera()
+    show = lambda x, y, gap: seen.update(hands=[hand(LEFT + (y / Y_HALF + 1) / 2 * (RIGHT - LEFT),
+                                                     TOP + (x - X_NEAR) / (X_FAR - X_NEAR) * (BOTTOM - TOP), gap)])
+    tip = lambda: s.robot.data.site_xpos[s.robot.scene.tcp]
+    s.start()
+    try:
+        assert s.live("hand")[0]
+        x, y, *_ = s.robot.state().objects["gauze"]
+        show(x, y, 0.8)
+        assert wait(lambda: abs(tip()[0] - x) + abs(tip()[1] - y) < 0.03)
+        show(x, y, 0.1)
+        assert wait(lambda: s.robot.holding == "gauze" and not s.robot.busy)
+        show(0.30, 0.26, 0.1)
+        assert wait(lambda: abs(tip()[1] - 0.26) < 0.03)
+        show(0.30, 0.26, 0.8)
+        assert wait(lambda: s.mission.done[1])
+        show(0.38, -0.2, 0.8)
+        time.sleep(0.4)
+        seen["palm"] = True
+        assert wait(lambda: s.latch.is_set() and s.robot.live is None, 1)
+        assert s.latch.info.source == "open palm"
+    finally:
+        s.close()

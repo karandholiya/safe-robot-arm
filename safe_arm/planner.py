@@ -12,7 +12,8 @@ import numpy as np
 
 from . import config as C
 from .kinematics import ik, to_cyl, wrap
-from .scene import OBJECTS, TRAY_FLOOR
+from .scene import TRAY_FLOOR
+from .worlds import OBJECTS
 
 ROUTES = ("direct", "around")
 
@@ -66,6 +67,8 @@ class RobotState:
     width: float
     holding: str | None
     objects: dict     # name -> (x, y, z, yaw)
+    specs: dict = field(default_factory=lambda: OBJECTS)
+    stack: bool = False
 
 
 def leg(a: Pose, b: Pose) -> np.ndarray:
@@ -88,6 +91,7 @@ class Builder:
     def __init__(self, state: RobotState, route: str) -> None:
         self.pose, self.held = state.pose, state.holding
         self.route, self.objects = route, dict(state.objects)
+        self.specs, self.stack = state.specs, state.stack
         self.plan = Plan(route)
         # Heading of the held object relative to the gripper (0 or half a turn).
         self.grip_yaw = wrap(state.objects[self.held][3] - self.pose.yaw) if self.held else 0.0
@@ -119,33 +123,39 @@ class Builder:
     def grip(self, label, width, grasp=None, release=None) -> None:
         self.plan.steps.append(Grip(label, width, grasp, release))
 
+    def _under(self, x: float, y: float) -> tuple[str, ...]:
+        """In scenes with stacking, the objects at this spot are meant to be close."""
+        return tuple(o for o, p in self.objects.items() if math.hypot(p[0] - x, p[1] - y) < 0.03) if self.stack else ()
+
     def pick(self, name: str) -> None:
         x, y, z, yaw = self.objects[name]
         r, th = to_cyl(x, y)
-        spec = OBJECTS[name]
+        spec, near = self.specs[name], (name, "tray") + self._under(x, y)
         p = Pose(r, th, max(z, C.GRASP_Z), object_yaw(yaw, th))
         self.grip("open", spec.width + C.OPEN_EXTRA)
         self.travel(p)
-        self.to(p, "lower", (name, "tray"))
+        self.to(p, "lower", near)
         self.grip("close", 0.0, grasp=name)
         self.held, self.grip_yaw = name, wrap(yaw - p.yaw)
-        self.to(p.at(z=C.TRANSIT_Z), "lift", (name, "tray"))
+        self.to(p.at(z=C.TRANSIT_Z), "lift", near)
 
-    def place(self, name: str, x: float, y: float, on_tray: bool) -> None:
+    def place(self, name: str, x: float, y: float, on_tray: bool, base: float = 0.0) -> None:
+        """base is the height of whatever the object is put on."""
+        near = (name,) + (("tray",) if on_tray else ()) + self._under(x, y)
         if on_tray:
             # Either way round fits. Use the smaller wrist turn, then shift so the object is centred.
             heading = wrap(object_yaw(-self.grip_yaw, to_cyl(x, y)[1]) + self.grip_yaw)
-            x += OBJECTS[name].tray_shift * (-1 if abs(heading) < math.pi / 2 else 1)
+            x += self.specs[name].tray_shift * (-1 if abs(heading) < math.pi / 2 else 1)
         r, th = to_cyl(x, y)
-        z = max(OBJECTS[name].rest_z, C.GRASP_Z) + (TRAY_FLOOR if on_tray else 0) + 0.002
+        z = max(self.specs[name].rest_z, C.GRASP_Z) + (TRAY_FLOOR if on_tray else base) + 0.002
         yaw = wrap(heading - self.grip_yaw) if on_tray else object_yaw(self.pose.yaw, th)
         p = Pose(r, th, z, yaw)
         self.travel(p)
-        self.to(p, "lower", (name, "tray") if on_tray else (name,))
-        self.grip("release", OBJECTS[name].width + C.OPEN_EXTRA, release=name)
+        self.to(p, "lower", near)
+        self.grip("release", self.specs[name].width + C.OPEN_EXTRA, release=name)
         self.held = None
         self.plan.put_down = (name, x, y)
-        self.to(p.at(z=C.TRANSIT_Z), "retreat", (name, "tray") if on_tray else (name,))
+        self.to(p.at(z=C.TRANSIT_Z), "retreat", near)
 
 
 def plan_pick(state: RobotState, name: str, route: str) -> Plan:
@@ -154,16 +164,16 @@ def plan_pick(state: RobotState, name: str, route: str) -> Plan:
     return b.plan
 
 
-def plan_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str) -> Plan:
+def plan_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0) -> Plan:
     b = Builder(state, route)
-    b.place(name, x, y, on_tray)
+    b.place(name, x, y, on_tray, base)
     return b.plan
 
 
-def plan_pick_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str) -> Plan:
+def plan_pick_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0) -> Plan:
     b = Builder(state, route)
     b.pick(name)
-    b.place(name, x, y, on_tray)
+    b.place(name, x, y, on_tray, base)
     return b.plan
 
 

@@ -17,8 +17,9 @@ from . import config as C
 from . import planner as P
 from .commands import Command
 from .kinematics import Unreachable, to_cyl
-from .scene import ARM_JOINTS, OBJECTS, Scene
-from .words import (ACTION_VERBS, NEGATION, OVERRIDE, SYNONYMS, UNSUPPORTED, canonical, mentions, normalise, numbers)
+from .scene import ARM_JOINTS, Scene
+from .worlds import TRAY_BOX, rests_on
+from .words import (ACTION_VERBS, NEGATION, OVERRIDE, UNSUPPORTED, canonical, mentions, normalise, numbers)
 
 ALLOWED = {"pick", "place", "pick_and_place", "move", "home", "stop"}
 FIXED = {"tray", "vessel", "table", "robot", "arm", "gripper", "camera", "floor"}
@@ -26,7 +27,6 @@ VAGUE_PLACES = {"table", "side", "left", "right", "corner", "edge", "middle", "c
                 "spot", "other side", "somewhere", "there", "here", "front", "back"}
 VAGUE_THINGS = {"it", "that", "this", "thing", "object", "one", "something", "item", "stuff", "them", "everything", "anything"}
 STEP = {"left": (0, 1, 0), "right": (0, -1, 0), "forward": (1, 0, 0), "back": (-1, 0, 0), "up": (0, 0, 1), "down": (0, 0, -1)}
-TRAY_BOX = (0.217, 0.383, 0.142, 0.378)     # x and y range of the tray, walls included
 
 
 @dataclass
@@ -62,6 +62,7 @@ def refuse(reason: str):
 class SafetyChecker:
     def __init__(self, scene: Scene) -> None:
         self.scene = scene
+        self.known, self.seen = scene.world.words, ", ".join(scene.objects)
         self._failed: P.Plan | None = None
         self.scratch = scene.new_data()       # a private copy: checking never touches the real robot
         m = scene.model
@@ -70,7 +71,15 @@ class SafetyChecker:
         self.walls = [g for g in scene.tray_geoms if m.geom(g).name != "tray_floor"]
 
     # ------------------------------------------------------------------
-    def check(self, text: str, cmd: Command, state: P.RobotState, qpos: np.ndarray, stopped: bool = False) -> Decision:
+    def check(self, *args, **kw) -> Decision:
+        d = self._check(*args, **kw)
+        tell = self.scene.world.tell          # each scene has its own word for the zone and the tray
+        d.reason = tell(d.reason)
+        for c in d.checks:
+            c.detail = tell(c.detail)
+        return d
+
+    def _check(self, text: str, cmd: Command, state: P.RobotState, qpos: np.ndarray, stopped: bool = False) -> Decision:
         checks: list[Check] = []
         self._failed = None
 
@@ -110,8 +119,8 @@ class SafetyChecker:
 
     # --- 2. does the JSON match what the user actually said? ------------
     def _words(self, text: str, cmd: Command):
-        t, said = normalise(text), mentions(text)
-        obj, target = canonical(cmd.object), canonical(cmd.target)
+        t, said = normalise(text), mentions(text, self.known)
+        obj, target = canonical(cmd.object, self.known), canonical(cmd.target, self.known)
         t_neg = re.sub(r"(don'?t|do not|never|not) (to )?(touch|hit|cross|go (near|through|over))", " ", t)
         if NEGATION.search(t_neg):
             ask("That sounds like something not to do. Please say what the robot should do.")
@@ -138,7 +147,7 @@ class SafetyChecker:
 
     # --- 3. objects, places and what is missing --------------------------
     def _resolve(self, cmd: Command, state: P.RobotState):
-        a, obj, target = cmd.action, canonical(cmd.object), canonical(cmd.target)
+        a, obj, target = cmd.action, canonical(cmd.object, self.known), canonical(cmd.target, self.known)
         obj = None if obj in VAGUE_THINGS else obj
         # Never carry out half of a request: every filled-in field must be used by the action.
         extra = [n for n, v in (("place", target), ("position", cmd.position_cm), ("direction", cmd.direction),
@@ -157,26 +166,35 @@ class SafetyChecker:
             if obj is None:
                 obj = state.holding
                 if obj is None:
-                    ask("What should I put there? The gripper is empty. I can see: needle, gauze.")
+                    ask(f"What should I put there? The gripper is empty. I can see: {self.seen}.")
             elif obj != state.holding:
                 self._pickable(obj, state, "move")
             carrying = obj == state.holding
             xy, on_tray = self._put_down(cmd, target, obj, state)
-            return f"{obj} to {'the tray' if on_tray else 'a table position'}", ("place", obj, xy, on_tray, carrying)
+            base = target if target in self.scene.objects else None
+            where = "the tray" if on_tray else f"the {target}" if target else "a table position"
+            return f"{obj} to {where}", ("place", obj, xy, on_tray, carrying, base)
         return "gripper target", ("move", self._gripper_target(cmd, target, state))
 
     def _pickable(self, obj, state, verb) -> str:
         if obj is None:
-            ask(f"Which object should I {verb}? I can see: needle, gauze.")
+            ask(f"Which object should I {verb}? I can see: {self.seen}.")
         if obj in FIXED:
-            refuse(f"The {obj} cannot be picked up. I can {verb}: needle, gauze.")
-        if obj not in OBJECTS:
-            refuse(f"There is no '{obj}' here. I can see: needle, gauze.")
+            refuse(f"The {obj} cannot be picked up. I can {verb}: {self.seen}.")
+        if obj not in self.scene.objects:
+            refuse(f"There is no '{obj}' here. I can see: {self.seen}.")
         if state.holding == obj:
             refuse(f"The gripper is already holding the {obj}.")
         if state.holding:
             refuse(f"The gripper is already holding the {state.holding}. Put it down first.")
+        if above := self._above(obj, state):
+            refuse(f"The {above} is on top of the {obj}. Take that off first.")
         return obj
+
+    def _above(self, obj, state) -> str | None:
+        if not state.stack:
+            return None
+        return next((o for o, p in state.objects.items() if o != obj and rests_on(p, state.objects[obj])), None)
 
     def _known_place(self, target) -> None:
         if target == "vessel":
@@ -185,12 +203,20 @@ class SafetyChecker:
             refuse("I cannot hand things to a person. I can put it in the tray, or at a spot on the table such as x 30 y -20.")
         if target in VAGUE_PLACES | VAGUE_THINGS:
             ask(f"'{target}' is not exact enough. Name the tray, or give a position such as x 30 y -20.")
-        if target is not None and target not in SYNONYMS:
+        if target is not None and target not in self.known:
             refuse(f"There is no '{target}' here. Known places: tray, or a position such as x 30 y -20.")
 
     def _put_down(self, cmd, target, obj, state):
         self._known_place(target)
-        if target in OBJECTS:
+        if target in self.scene.objects and state.stack:
+            if target == obj:
+                ask(f"I cannot put the {obj} on itself. Which one do you mean?")
+            if (above := self._above(target, state)) and above != obj:
+                refuse(f"The {above} is already on the {target}. Put it on the {above} instead.")
+            return state.objects[target][:2], False
+        if target in self.scene.world.spots:
+            return self.scene.world.spots[target], False
+        if target in self.scene.objects:
             refuse(f"I cannot put the {obj} on the {target}. Use the tray or a free position on the table.")
         if target == "tray" and (cmd.position_cm or cmd.direction):
             ask("You gave both the tray and a position. Which one do you mean?")
@@ -198,7 +224,7 @@ class SafetyChecker:
             x, y, *_ = state.objects[obj]
             if obj != state.holding and TRAY_BOX[0] < x < TRAY_BOX[1] and TRAY_BOX[2] < y < TRAY_BOX[3]:
                 refuse(f"The {obj} is already in the tray. To see it again, press Reset scene, or name a spot such as: put the {obj} at x 30 y -20.")
-            return OBJECTS[obj].tray_slot, True
+            return self.scene.objects[obj].tray_slot, True
         if cmd.position_cm:
             return (cmd.position_cm.x / 100, cmd.position_cm.y / 100), False
         if cmd.direction:
@@ -222,8 +248,10 @@ class SafetyChecker:
             if cmd.distance_cm is None:
                 ask(f"How far {cmd.direction}, in centimetres?")
             return tuple(state.pose.xyz + np.array(STEP[cmd.direction]) * cmd.distance_cm / 100)
-        if target in OBJECTS:
+        if target in self.scene.objects:
             return (*state.objects[target][:2], C.TRANSIT_Z)
+        if target in self.scene.world.spots:
+            return (*self.scene.world.spots[target], C.TRANSIT_Z)
         if target == "tray":
             return 0.300, 0.260, C.TRANSIT_Z
         ask("Where should I move to? Name the tray, an object, a position, or a direction with a distance.")
@@ -249,14 +277,14 @@ class SafetyChecker:
         if kind == "move":
             self._inside(*goal[1], "target")
         if kind == "place" and not goal[3]:
-            _, obj, (x, y), _, _ = goal
+            _, obj, (x, y), *_ = goal
             self._inside(x, y, C.GRASP_Z, "target")
             if TRAY_BOX[0] - 0.05 < x < TRAY_BOX[1] + 0.05 and TRAY_BOX[2] - 0.05 < y < TRAY_BOX[3] + 0.05:
                 refuse("That position is on or right next to the tray. Say 'in the tray', or pick a spot further away.")
         if kind == "place":
-            _, obj, (x, y), on_tray, _ = goal
+            _, obj, (x, y), on_tray, _, base = goal
             for other, (ox, oy, *_rest) in state.objects.items():
-                if other != obj and math.hypot(x - ox, y - oy) < C.MIN_OBJECT_SPACING:
+                if other != obj and not (base and math.hypot(x - ox, y - oy) < 0.022) and math.hypot(x - ox, y - oy) < C.MIN_OBJECT_SPACING:
                     refuse(f"The {other} is already there, or closer than {C.MIN_OBJECT_SPACING*100:.1f} cm.")
         return "inside reach and height limits", None
 
@@ -269,8 +297,9 @@ class SafetyChecker:
             return P.plan_pick(state, goal[1], route)
         if kind == "move":
             return P.plan_move(state, *goal[1], route)
-        _, obj, (x, y), on_tray, carrying = goal
-        return (P.plan_place if carrying else P.plan_pick_place)(state, obj, x, y, on_tray, route)
+        _, obj, (x, y), on_tray, carrying, base = goal
+        top = state.objects[base][2] + state.specs[base].rest_z if base else 0.0
+        return (P.plan_place if carrying else P.plan_pick_place)(state, obj, x, y, on_tray, route, top)
 
     def _path(self, goal, state, qpos):
         problem = ""
@@ -306,7 +335,7 @@ class SafetyChecker:
         for st in plan.steps:
             if isinstance(st, P.Grip):
                 if st.grasp:
-                    held, width = st.grasp, OBJECTS[st.grasp].width
+                    held, width = st.grasp, self.scene.objects[st.grasp].width
                     d.qpos[s.finger_q] = width / 2
                     mujoco.mj_kinematics(m, d)
                     attach = self._attach(d, held)
@@ -317,7 +346,7 @@ class SafetyChecker:
                 continue
             if np.any(st.q < self.limits[:, 0]) or np.any(st.q > self.limits[:, 1]):
                 return f"The arm would pass a joint limit ({st.label}).", least
-            others = [g for o in OBJECTS if o != held and o not in st.near for g in s.obj_geoms[o]]
+            others = [g for o in self.scene.objects if o != held and o not in st.near for g in s.obj_geoms[o]]
             walls = self.walls if st.label != "rise" else []
             for q in st.q:
                 d.qpos[s.arm_q] = q
@@ -337,6 +366,18 @@ class SafetyChecker:
                     if walls and s.min_distance(d, mine, walls, 0.02) < C.OBSTACLE_MARGIN / 2:
                         return f"The arm would hit the tray wall ({st.label}).", least
         return None, least
+
+    def pose_gap(self, qpos: np.ndarray, q: np.ndarray, held: str | None) -> float:
+        """Distance to the zone if the arm, with what it holds, were at these joint angles."""
+        s, d = self.scene, self.scratch
+        d.qpos[:] = qpos
+        mujoco.mj_kinematics(s.model, d)
+        attach = self._attach(d, held) if held else None
+        d.qpos[s.arm_q] = q
+        mujoco.mj_kinematics(s.model, d)
+        if held:
+            self._carry(d, held, attach)
+        return s.vessel_distance(d, held)
 
     def _hand_frame(self, d):
         return d.site_xpos[self.scene.tcp], d.site_xmat[self.scene.tcp].reshape(3, 3)
@@ -360,5 +401,6 @@ class SafetyChecker:
         what = {"home": "Going home", "pick": f"Picking up the {goal[1] if len(goal) > 1 else ''}", "move": "Moving the gripper"}.get(goal[0])
         if goal[0] == "place":
             x, y = goal[2]
-            what = f"Putting the {goal[1]} " + ("in the tray" if goal[3] else f"at x {x*100:.0f}, y {y*100:.0f} cm")
+            spot = next((n for n, p in self.scene.world.spots.items() if p == (x, y)), None)
+            what = f"Putting the {goal[1]} " + ("in the tray" if goal[3] else f"on the {goal[5]}" if goal[5] else f"in the {spot}" if spot == "socket" else f"on the {spot}" if spot else f"at x {x*100:.0f}, y {y*100:.0f} cm")
         return f"{what}. The whole path stays at least {gap*100:.1f} cm from the vessel zone."

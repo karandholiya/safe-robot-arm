@@ -1,0 +1,60 @@
+{
+ "summary": {
+  "theatre: needle": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "theatre: gauze": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "theatre: clamp": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "theatre: vial": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "space: fuse": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "space: battery": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "space: crystal": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "tower: red cube": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "tower: blue cube": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "tower: green cube": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  },
+  "tower: yellow cube": {
+   "trials": 20,
+   "placed": 20,
+   "refused": 0
+  }
+ },
+ "failures": []
+}

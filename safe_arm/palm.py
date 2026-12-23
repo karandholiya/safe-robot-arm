@@ -65,6 +65,7 @@ class PalmWatcher:
         self._jpeg: bytes | None = None
         self.status, self.fps, self.palm, self.last_frame = "off", 0.0, False, 0.0
         self.process_ms = 0.0
+        self.on_hands = None        # optional: receives every picture's hand points for live control
 
     @staticmethod
     def _webcam(index: int):
@@ -133,6 +134,8 @@ class PalmWatcher:
                 elif misses >= 5 and self.palm:
                     self.palm = False                         # the latch itself stays set
                     self.latch.set_active("open palm", False)
+                if self.on_hands:
+                    self.on_hands(hands, bgr.shape[1], bgr.shape[0], palm or self.palm)
                 self.process_ms = (time.perf_counter() - now) * 1000
                 self._draw(bgr, hands, palm)
         except Exception as e:

@@ -1,52 +1,51 @@
 """Loads the MuJoCo scene and gives names to the things in it."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import xml.etree.ElementTree as ET
 
 import mujoco
 import numpy as np
 
 from . import config as C
 from .boxes import box_distance
+from .worlds import LAB, OBJECTS, ObjectSpec, World  # noqa: F401  (OBJECTS is used by the evaluation)
 
 
-@dataclass(frozen=True)
-class ObjectSpec:
-    name: str
-    width: float                      # size between the fingers
-    rest_z: float                     # centre height when lying on the table
-    tray_slot: tuple[float, float]    # where it goes in the tray
-    geoms: tuple[str, ...]
-    tray_shift: float = 0.0           # keeps a lopsided object centred in the tray
-
-
-OBJECTS = {
-    "needle": ObjectSpec("needle", 0.014, 0.012, (0.300, 0.205), ("needle_hub", "needle_shaft"), 0.027),
-    "gauze": ObjectSpec("gauze", 0.040, 0.010, (0.300, 0.310), ("gauze_pad",)),
-}
 TRAY_GEOMS = ("tray_floor", "tray_w1", "tray_w2", "tray_w3", "tray_w4")
 TRAY_FLOOR = 0.004
 ARM_JOINTS = ("j1", "j2", "j3", "j4", "j5")
 MOVING_BODIES = ("turret", "upper", "fore", "wrist", "hand", "finger_l", "finger_r")
 
 
+def scene_xml(world: World) -> str:
+    """The same arm, table, tray and zone, with this scene's objects."""
+    root = ET.parse(C.SCENE_XML).getroot()
+    place = root.find("worldbody")
+    for b in [b for b in place.findall("body") if b.get("name") in OBJECTS]:
+        place.remove(b)
+    place.extend(ET.fromstring(f"<x>{world.bodies}</x>"))
+    return ET.tostring(root, encoding="unicode")
+
+
 class Scene:
     """Names, indices and geometry queries that work on any MjData."""
 
-    def __init__(self) -> None:
-        self.model = mujoco.MjModel.from_xml_path(str(C.SCENE_XML))
+    def __init__(self, world: World = LAB) -> None:
+        self.world, self.objects = world, world.objects
+        self.model = (mujoco.MjModel.from_xml_string(scene_xml(world)) if world.bodies
+                      else mujoco.MjModel.from_xml_path(str(C.SCENE_XML)))
         m = self.model
         self.arm_q = np.array([m.joint(j).qposadr[0] for j in ARM_JOINTS])
         self.arm_v = np.array([m.joint(j).dofadr[0] for j in ARM_JOINTS])
         self.finger_q = np.array([m.joint(j).qposadr[0] for j in ("fl", "fr")])
-        self.obj_q = {o: m.joint(f"{o}_free").qposadr[0] for o in OBJECTS}
+        self.obj_q = {o: m.joint(f"{o}_free").qposadr[0] for o in self.objects}
         self.tcp = m.site("tcp").id
         self.zone = m.geom("vessel_zone").id
         self.tube = m.geom("vessel_tube").id
         self.pads = (m.geom("pad_l").id, m.geom("pad_r").id)
         bodies = {m.body(b).id for b in MOVING_BODIES}
         self.robot_geoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] in bodies]
-        self.obj_geoms = {o: [m.geom(g).id for g in s.geoms] for o, s in OBJECTS.items()}
+        self.obj_geoms = {o: [m.geom(g).id for g in s.geoms] for o, s in self.objects.items()}
         self.tray_geoms = [m.geom(g).id for g in TRAY_GEOMS]
 
     def new_data(self) -> mujoco.MjData:
