@@ -3,7 +3,7 @@ import pytest
 from safe_arm.commands import parse_json
 from safe_arm.llm import MODEL, Parser
 from safe_arm.rules import parse_rules
-from safe_arm.words import is_stop, mentions, numbers
+from safe_arm.words import is_stop, mentions, numbers, sounds_like_command
 
 CASES = [
     ("Pick up the needle", dict(action="pick", object="needle")),
@@ -76,3 +76,11 @@ def test_words():
 def test_real_language_model():
     p = Parser.load().parse("pick up the needle")
     assert p.source == "language model" and p.command.action == "pick" and p.command.object == "needle"
+
+
+def test_talk_in_the_room_is_not_a_command():
+    for t in ("Pick up the needle.", "Please put the gauze in the tray", "Robot, go home.", "Could you move 5 cm left?", "I want you to grab the gauze"):
+        assert sounds_like_command(t), t
+    # The first four were really picked up by the microphone during the live test.
+    for t in ("Great place in the sahama.", "I think I have put a dish in the tray.", "Tonight!", "Mmm.", "What did he say about the needle"):
+        assert not sounds_like_command(t), t

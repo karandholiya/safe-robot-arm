@@ -4,144 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Safe language control for a simulated robot arm</title>
-<style>
-:root{--bg:#eef2f3;--card:#fff;--ink:#17252b;--soft:#566970;--line:#d3dcdf;--accent:#1d5c8a;--go:#1b7447;--ask:#8a5a00;--no:#b3261e}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
-header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:14px 20px 10px}
-h1{font-size:19px;margin:0;font-weight:600}
-header span{color:var(--soft);font-size:14px}
-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;padding:0 20px 20px;max-width:1360px}
-section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
-.stack{display:grid;gap:14px;align-content:start}
-.view{padding:0;overflow:hidden;position:relative}
-.view img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#c9d3d7}
-#banner{position:absolute;inset:0 0 auto 0;background:var(--no);color:#fff;padding:10px 14px;font-weight:600}
-.facts{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 14px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
-.facts b{color:var(--ink);font-weight:600}
-form{display:flex;gap:8px}
-input[type=text]{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1px solid #9fb0b6;border-radius:6px;color:var(--ink);background:#fff}
-button{font:inherit;font-weight:600;padding:10px 16px;border-radius:6px;border:1px solid #9fb0b6;background:#fff;color:var(--ink);cursor:pointer}
-button:hover:not(:disabled){background:#f1f5f6}
-button:disabled{opacity:.5;cursor:default}
-button.main{background:var(--accent);border-color:var(--accent);color:#fff}
-button.main:hover:not(:disabled){background:#174b71}
-:focus-visible{outline:3px solid #7db4dc;outline-offset:2px}
-.stopbar{display:flex;gap:8px}.stopbar button{flex:1}#form{margin-top:12px}#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#chips button{font-size:14px;font-weight:400;padding:6px 11px}summary{cursor:pointer;color:var(--soft);font-size:14px}#why ul{margin-top:8px}
-#stop{background:var(--no);border-color:var(--no);color:#fff;font-size:20px;padding:14px}
-#stop:hover{background:#8f1d17}
-#resume{position:relative;overflow:hidden;touch-action:none;user-select:none;background:var(--go);border-color:var(--go);color:#fff;padding:14px}#resume:hover:not(:disabled){background:#17663e}
-#resume i{position:absolute;inset:0 auto 0 0;width:0;background:#0d4a2b}
-#resume.held i{width:100%;transition:width 1.2s linear}
-#resume span{position:relative}
-.hint{font-size:13px;color:var(--soft);margin:8px 0 0}
-#kind{font-size:20px;font-weight:600;margin:0 0 4px}
-#kind.execute{color:var(--go)}#kind.ask{color:var(--ask)}#kind.refuse{color:var(--no)}
-#reason{margin:0 0 10px;overflow-wrap:anywhere}
-#checks{list-style:none;margin:0;padding:0;font-size:14px}
-#checks li{display:grid;grid-template-columns:20px 150px 1fr;gap:6px;padding:5px 0;border-top:1px solid var(--line)}
-#checks .y{color:var(--go)}#checks .n{color:var(--no)}
-pre{font:13px/1.4 Consolas,monospace;background:#f3f6f7;padding:8px 10px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
-h2{font-size:15px;font-weight:600;margin:0 0 8px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-#cam{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;margin-top:10px;background:#dfe6e8}
-#meter{height:6px;background:#dfe6e8;border-radius:3px;margin-top:10px;overflow:hidden}
-#meter i{display:block;height:100%;width:0;background:var(--accent)}
-#log{list-style:none;margin:0;padding:0;font-size:14px;max-height:190px;overflow:auto}
-#log li{padding:5px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#log li:first-child{border-top:0}
-#log time{color:var(--soft);margin-right:8px;font-variant-numeric:tabular-nums}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-[hidden]{display:none!important}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0 12px 16px}header{padding:12px}#checks li{grid-template-columns:20px 1fr}#checks li span:last-child{grid-column:2}}
-@media(max-width:520px){.pair{grid-template-columns:1fr}}
-</style>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/app.css">
+<script type="importmap">{"imports":{"three":"/web/vendor/three.module.js"}}</script>
 </head>
 <body>
-<header><h1>Safe language control for a simulated robot arm</h1><span>Simulation only. Not a medical device.</span></header>
-<main>
-  <div class="stack">
-    <section class="view">
-      <img src="/stream/robot" alt="Live view of the simulated robot arm, table, tray and red vessel zone">
-      <div id="banner" role="alert" hidden></div>
-      <div class="facts">
-        <span>State <b id="fState">–</b></span><span>Holding <b id="fHold">–</b></span>
-        <span>To vessel zone <b id="fGap">–</b> cm</span><span>Understands with <b id="fModel">–</b></span>
-      </div>
-    </section>
-    <section>
-      <div class="stopbar">
-        <button id="stop" type="button">Stop</button>
-        <button id="resume" type="button" hidden><i></i><span>Press and hold to resume</span></button>
-      </div>
-      <p id="stopHint" class="hint">Esc, an open palm, or saying "stop" also stop the robot.</p>
-      <form id="form"><input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Type a command"><button class="main" id="send">Send</button></form>
-      <div id="chips"></div>
-    </section>
-  </div>
-  <div class="stack">
-    <section aria-live="polite">
-      <p id="kind">Ready</p>
-      <p id="reason">Pick an example, type a command, or switch on voice.</p>
-      <details id="why" hidden><summary>Safety checks and JSON</summary><ul id="checks"></ul><pre id="json"></pre></details>
-    </section>
-    <div class="pair">
-      <section><div class="row"><h2>Palm stop</h2><button id="camBtn" type="button">Turn on</button></div>
-        <div id="camText" class="hint">Camera is off.</div><img id="cam" alt="Webcam view with hand points" hidden></section>
-      <section><div class="row"><h2>Voice</h2><button id="voiceBtn" type="button">Turn on</button></div>
-        <div id="voiceText" class="hint">Microphone is off.</div><div id="meter"><i></i></div></section>
+<div id="app">
+  <div id="stage" aria-label="3D view of the simulated robot. Click an object, then click where it should go.">
+    <header><h1>Safe robot arm</h1><p>Simulation only. Not a medical device.</p></header>
+    <div id="status"><i></i><span>Connecting</span></div>
+    <div id="tools">
+      <button id="viewBtn" type="button" title="Reset the camera view" aria-label="Reset the camera view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="reset" type="button">Reset scene</button>
     </div>
-    <section><div class="row"><h2>History</h2><button id="reset" type="button">Reset scene</button></div><ul id="log"><li>Nothing yet.</li></ul></section>
+    <div id="pip" hidden><img id="cam" alt="Webcam view with hand points"><span id="camText"></span></div>
+    <div id="tip" hidden></div>
+    <div id="menu" hidden></div>
+    <div id="guide" hidden></div>
+    <div id="halt" role="alert" hidden>
+      <strong id="haltTitle">Stopped</strong><span id="haltText"></span>
+      <button id="resume" type="button"><i></i><span>Hold to resume</span></button>
+    </div>
   </div>
-</main>
-<script>
-const $=id=>document.getElementById(id);
-const post=(u,b={})=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
-const names={execute:'Approved',ask:'Needs a clearer command',refuse:'Refused'};
-let sending=false,wasStopped=false,shown=null,camOn=false,voiceOn=false,lostSince=0;
-function decision(d){
-  const key=d?d.at:null; if(key===shown)return; shown=key;
-  $('checks').replaceChildren(); $('why').hidden=!d;
-  if(!d){$('kind').textContent='Ready';$('kind').className='';$('reason').textContent='Pick an example, type a command, or switch on voice.';return}
-  $('kind').textContent=d.source==='stop words'?'Stopped':names[d.decision]; $('kind').className=d.source==='stop words'?'refuse':d.decision; $('reason').textContent=d.reason;
-  for(const c of d.checks){const li=document.createElement('li');
-    const m=document.createElement('span');m.className=c.ok?'y':'n';m.textContent=c.ok?'✓':'✕';m.setAttribute('aria-label',c.ok?'passed':'failed');
-    const n=document.createElement('span');n.textContent=c.name;const t=document.createElement('span');t.textContent=c.detail;li.append(m,n,t);$('checks').append(li)}
-  $('json').textContent=`“${d.text}” (${d.via})\nJSON from ${d.source}: ${JSON.stringify(d.command)}`+(d.note?`\n${d.note}`:'')+`\nUnderstanding ${Math.round(d.parse_ms)} ms, checking ${Math.round(d.check_ms)} ms`;
-}
-async function poll(){
-  try{
-    const s=await (await fetch('/api/state')).json(); lostSince=0;
-    $('banner').hidden=!s.stopped; $('banner').textContent=s.camera.palm?'Stopped. Lower your hand first.':`Stopped by ${s.stop_source}. Press and hold the green button to resume.`;
-    $('resume').hidden=!s.stopped; $('stop').hidden=s.stopped; $('resume').disabled=s.camera.palm;
-    if(s.stopped!==wasStopped){wasStopped=s.stopped;$('stopHint').textContent=s.stopped?'Hold the green button for one second. A quick click is not enough, so nothing restarts by accident.':'Esc, an open palm, or saying "stop" also stop the robot.'}
-    for(const b of $('chips').children)b.disabled=s.stopped||s.busy||s.thinking;
-    $('fState').textContent=s.stopped?'stopped':s.thinking?'understanding':s.busy?s.step:'ready';
-    $('fHold').textContent=s.holding||'nothing';
-    $('fGap').textContent=s.vessel_cm.toFixed(1); $('fModel').textContent=s.model; $('send').disabled=s.thinking||s.stopped; $('text').placeholder=s.stopped?'Resume first':'Type a command';
-    if(!sending)decision(s.last);
-    const on=s.camera.status!=='off';
-    if(on!==camOn){camOn=on;$('camBtn').textContent=on?'Turn off':'Turn on';$('cam').hidden=!on;on?$('cam').src='/stream/camera?'+Date.now():$('cam').removeAttribute('src')}
-    $('camBtn').disabled=!s.camera.available;
-    $('camText').textContent=!s.camera.available?'The hand model is not installed.':!on?'Camera is off.':s.camera.palm?'Open palm seen. Stopped.':s.camera.status==='watching'?`Watching, ${s.camera.fps} pictures per second.`:s.camera.status;
-    voiceOn=s.voice.status!=='off'; $('voiceBtn').textContent=voiceOn?'Turn off':'Turn on'; $('voiceBtn').disabled=!s.voice.available;
-    $('voiceText').textContent=!s.voice.available?'The speech model is not installed.':!voiceOn?'Microphone is off.':s.voice.text?`Heard: ${s.voice.text}`:s.voice.status;
-    $('meter').firstElementChild.style.width=Math.min(100,s.voice.level*900)+'%';
-    if(s.log.length)$('log').replaceChildren(...s.log.map(e=>{const li=document.createElement('li'),t=document.createElement('time');t.textContent=new Date(e.at*1000).toLocaleTimeString();li.append(t,e.text);return li}));
-  }catch(e){lostSince=lostSince||Date.now(); if(Date.now()-lostSince>1000){$('banner').hidden=false;$('banner').textContent='Lost connection to the robot program.'}}
-  setTimeout(poll,150);
-}
-const send=async t=>{if(!t)return;$('why').hidden=true;$('kind').textContent='Understanding…';$('kind').className='';$('reason').textContent=t;sending=true;try{const d=await post('/api/command',{text:t});shown=0;decision(d)}finally{sending=false}};
-$('form').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();$('text').value='';send(t)};
-for(const t of ['Put the needle in the tray','Put the gauze in the tray','Go home','Pick it up','Put the needle on the vessel']){const c=document.createElement('button');c.type='button';c.textContent=t;c.onclick=()=>send(t);$('chips').append(c)}
-$('stop').onclick=()=>post('/api/stop'); addEventListener('keydown',e=>{if(e.key==='Escape')post('/api/stop')});
-let hold=0; const b=$('resume');
-const down=()=>{if(b.disabled||hold)return;b.classList.add('held');hold=setTimeout(async()=>{b.classList.remove('held');up();const r=await post('/api/resume',{confirm:'RESUME'});$('kind').className='';$('kind').textContent=r.ok?'Resumed':'Still stopped';$('reason').textContent=r.message},1200)};
-const up=()=>{if(hold&&b.classList.contains('held'))$('stopHint').textContent='Keep holding until the button fills up.';clearTimeout(hold);hold=0;b.classList.remove('held')};
-b.onpointerdown=down; b.onpointerup=b.onpointerleave=b.onpointercancel=b.onblur=up;
-b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();down()}}; b.onkeyup=up;
-$('camBtn').onclick=()=>post('/api/camera',{on:!camOn}); $('voiceBtn').onclick=()=>post('/api/voice',{on:!voiceOn}); $('reset').onclick=()=>post('/api/reset');
-poll();
-</script>
+  <div id="dock">
+    <form id="form">
+      <button id="mic" class="icon" type="button" aria-pressed="false" title="Voice commands" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+      <button id="palm" class="icon" type="button" aria-pressed="false" title="Stop with an open palm" aria-label="Stop with an open palm"><svg viewBox="0 0 24 24"><path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V5.5a1.5 1.5 0 0 1 3 0V12V8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.7-2.3L4 14.600a1.500 1.500 0 0 1 2.300-1.900L7 13.500"/></svg></button>
+      <input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Tell the robot what to do">
+      <button id="send" type="submit">Send</button>
+      <button id="stop" type="button" aria-label="Stop the robot" title="Esc also stops">Stop</button>
+    </form>
+    <div id="chips"></div>
+  </div>
+  <aside id="side">
+    <section id="answer" aria-live="polite">
+      <p id="said"></p>
+      <h2 id="kind">What should the robot do?</h2>
+      <p id="reason">Click the needle or the gauze, then click where it should go. You can also type or speak.</p>
+      <ol id="checks"></ol>
+      <details id="why" hidden><summary>What the parser returned</summary><pre id="json"></pre></details>
+    </section>
+    <section id="past"><h3>Activity</h3><ul id="log"></ul></section>
+  </aside>
+</div>
+<script type="module" src="/web/app.js"></script>
 </body>
 </html>

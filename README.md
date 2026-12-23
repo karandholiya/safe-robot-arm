@@ -1,12 +1,12 @@
 # Safe language control for a simulated robot arm
 
-Say or type "put the needle in the tray". A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
+Say or type "put the needle in the tray", or click the needle and then the tray. A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
 
 **The language model never controls the robot.** It can only fill in a form. Every command passes a safety checker that measures the whole planned path against a forbidden vessel zone.
 
 > **Simulation only. This is not a medical device**, has no clinical use, and has never been connected to a real robot.
 
-![The interface: robot view with the planned path, the stop button and the checked decision](docs/images/interface.jpg)
+![The interface: live 3D robot view with the planned path, the stop button and the checked decision](docs/images/interface.jpg)
 
 ## How it works
 
@@ -145,7 +145,7 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 | Test | Result |
 |---|---|
 | Pick and place from random layouts not used while fixing bugs | 200 of 200, worst error 2.9 mm |
-| 960 random commands with the runtime guard off | 623 approved and finished, 0 entered the vessel zone, closest 15.2 mm |
+| 960 random commands with the runtime guard off | 598 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
 | Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run |
 | Typical delay from the end of a spoken stop word to the stop | about 0.5 s |
 | Webcam palm check | about 20 pictures per second |
@@ -193,9 +193,9 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 | `safe_arm/llm.py`, `rules.py`, `commands.py` | Words to JSON, the fallback, the strict format |
 | `safe_arm/planner.py`, `robot.py`, `kinematics.py` | Paths, motion, joint angles |
 | `safe_arm/palm.py`, `voice.py` | Webcam and microphone |
-| `safe_arm/app.py`, `web/` | Interface |
+| `safe_arm/app.py`, `web/` | Interface, with a live 3D view |
 | `eval/` | The 100 commands, runner and charts |
 | `LEARN.md` | What was built at each stage, why, and interview questions |
 | `docs/DEMO_SCRIPT.md` | Script for a short demo video |
 
-Models used: Qwen2.5 1.5B Instruct (Apache 2.0), Whisper base.en through faster-whisper, and MediaPipe Hand Landmarker.
+Models used: Qwen2.5 1.5B Instruct (Apache 2.0), Whisper base.en through faster-whisper, and MediaPipe Hand Landmarker. The 3D view uses three.js (MIT, included in `safe_arm/web/vendor/`).

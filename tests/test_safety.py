@@ -144,3 +144,15 @@ def test_command_given_before_a_stop_never_runs_after_resume():
     rb.tick()
     rb.latch.resume("RESUME")
     assert p.handle("go home", stops=old).decision.kind == "refuse"   # waited in the voice queue
+
+
+@pytest.mark.parametrize("name,spot", [("needle", (38, -20)), ("gauze", (26, -28))])
+def test_objects_can_be_taken_back_out_of_the_tray(pipe, name, spot):
+    rb = pipe.robot
+    for c in (cmd(action="pick_and_place", object=name, target="tray"), cmd(action="pick_and_place", object=name, pos=spot)):
+        from safe_arm.pipeline import sentence
+        d = pipe.decide(sentence(c), c)
+        assert d.kind == "execute", d.reason
+        assert rb.run(d.plan).status == "done"
+    x, y, *_ = rb.state().objects[name]
+    assert abs(x - spot[0] / 100) < 0.01 and abs(y - spot[1] / 100) < 0.01

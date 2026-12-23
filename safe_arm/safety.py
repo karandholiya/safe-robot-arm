@@ -43,6 +43,7 @@ class Decision:
     checks: list[Check] = field(default_factory=list)
     plan: P.Plan | None = None
     clearance_m: float | None = None
+    rejected: P.Plan | None = None  # a planned path that failed, so the interface can show why
 
 
 class _Halt(Exception):
@@ -61,6 +62,7 @@ def refuse(reason: str):
 class SafetyChecker:
     def __init__(self, scene: Scene) -> None:
         self.scene = scene
+        self._failed: P.Plan | None = None
         self.scratch = scene.new_data()       # a private copy: checking never touches the real robot
         m = scene.model
         self.limits = np.array([m.joint(j).range for j in ARM_JOINTS])
@@ -70,6 +72,7 @@ class SafetyChecker:
     # ------------------------------------------------------------------
     def check(self, text: str, cmd: Command, state: P.RobotState, qpos: np.ndarray, stopped: bool = False) -> Decision:
         checks: list[Check] = []
+        self._failed = None
 
         def step(name, fn, *args):
             try:
@@ -91,7 +94,7 @@ class SafetyChecker:
             step("Workspace", self._workspace, goal, state)
             plan, gap = step("Whole path", self._path, goal, state, qpos)
         except _Halt as h:
-            return Decision(h.kind, h.reason, checks)
+            return Decision(h.kind, h.reason, checks, rejected=self._failed)
         return Decision("execute", self._describe(goal, gap), checks, plan, gap)
 
     # --- 1. action ------------------------------------------------------
@@ -281,7 +284,7 @@ class SafetyChecker:
             if bad is None:
                 n = sum(len(m.q) for m in plan.moves)
                 return f"{n} arm poses checked, closest to the vessel {gap*100:.1f} cm, route '{route}'", (plan, gap)
-            problem = bad
+            problem, self._failed = bad, plan
         refuse(problem)
 
     def measure(self, plan: P.Plan, qpos: np.ndarray, state: P.RobotState) -> tuple[str | None, float]:

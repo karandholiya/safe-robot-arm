@@ -49,6 +49,14 @@ def is_stop(text: str) -> bool:
     return bool(STOP.search(text) or STOP_ALONE.match(text.replace("\u2019", "'")))
 
 
+def sounds_like_command(text: str) -> bool:
+    """For the open microphone: people start a command with a verb. Other talk in the room is ignored."""
+    words = re.sub(r"[^a-z' ]", " ", normalise(text)).split()
+    first = " ".join(words[:5])
+    first = re.sub(r"^((hey|ok|okay|robot|please|now|then|and|can|could|would|will|you|i|want|need|to|just) )*", "", first + " ")
+    return bool(re.match(r"(" + "|".join([*VERBS.values(), "bring", "slide", "nudge", "return", "hand", "give"]) + r")\b", first))
+
+
 def canonical(name: str | None) -> str | None:
     """Maps a name to a known thing, or returns it unchanged when unknown."""
     if name is None:

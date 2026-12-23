@@ -61,7 +61,7 @@ Simulation only. This is not a medical device.
 
 **Why this way.** Checking only the end point would miss a path that crosses the vessel between two safe points. So a private copy of the robot goes through every pose and we measure the distance from every arm part and the held object.
 
-**Result.** In a stress test of 960 random commands with the runtime guard switched off, 623 were approved, all 623 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
+**Result.** In a stress test of 960 random commands with the runtime guard switched off, 598 were approved, all 598 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
 
 **Interview questions**
 
@@ -111,7 +111,11 @@ Simulation only. This is not a medical device.
 
 (Built before Stage 7, because it did not need the language model.)
 
-**What we built.** A web page served only on this computer. It shows the robot with its planned path, the webcam, the command box, the decision with every check, and a large stop button.
+**What we built.** A web page served only on this computer. It draws the robot live in 3D, so you can turn the view, click an object and click where it should go. You can also type or speak. It shows the planned path, the webcam, the decision with every check, and a large stop button.
+
+**What went wrong first.** The first version sent the robot view as a stream of pictures. When the program restarted, the page never reconnected and the view stayed blank. Now the page asks for the robot's position about 30 times a second and draws it itself with three.js. If a request fails, it tries again until it works.
+
+**A click is a command too.** It skips the language model, because there are no words to understand. It does not skip the safety checker.
 
 **Why this way.** Physics, drawing, webcam, voice and commands run in separate threads. The language model can take a second to think, and the stop latch must keep working during that second.
 
@@ -123,6 +127,8 @@ Simulation only. This is not a medical device.
    It runs slower than real time. It never skips ahead, because rushing would make the arm move faster than planned.
 3. *Why hold the resume button instead of clicking it?*
    A single click can be an accident. Holding for over a second is deliberate, and it is refused while an open palm is visible.
+4. *How do you know the 3D view shows what the checker checks?*
+   The page builds every shape from the simulator's own model and moves it with the simulator's own positions. Rounded edges and joint lights are decoration and are not used in any check.
 
 ## Stage 7: evaluation
 

@@ -42,9 +42,28 @@ def test_command_stop_resume(web):
     assert not s.robot.busy                                   # nothing restarts by itself
 
 
-def test_robot_picture_arrives(web):
-    s, _ = web
-    assert wait(lambda: s.frame is not None) and s.frame[:2] == b"\xff\xd8"
+def test_page_gets_everything_it_draws(web):
+    s, c = web
+    for f in ("app.js", "stage.js", "app.css", "vendor/three.module.js"):
+        assert c.get(f"/web/{f}", **H).status_code == 200, f
+    assert c.get("/web/../app.py", **H).status_code == 404
+    scene, pose = c.get("/api/scene", **H).json, c.get("/api/pose", **H).json
+    assert len(pose["bodies"]) == len(scene["bodies"]) and len(pose["bodies"][0]) == 7
+    assert {"needle_hub", "gauze_pad", "vessel_zone", "table"} <= {g["name"] for g in scene["geoms"]}
+
+
+def test_click_goes_through_the_checker(web):
+    s, c = web
+    c.post("/api/reset", json={}, **H)
+    act = lambda **k: c.post("/api/act", json=k, **H)
+    bad = act(action="pick_and_place", object="needle", position_cm=dict(x=40, y=0)).json
+    assert bad["decision"] == "refuse" and not s.robot.busy
+    assert not c.get("/api/path", **H).json["ok"]                       # the refused path can be shown
+    assert act(action="fly").status_code == 400
+    assert act(action="pick", object="needle", speed=9).status_code == 400
+    ok = act(action="pick_and_place", object="gauze", target="tray").json
+    assert ok["decision"] == "execute" and ok["source"] == "click" and s.robot.busy
+    c.post("/api/reset", json={}, **H)
 
 
 def test_other_websites_cannot_send_commands(web):

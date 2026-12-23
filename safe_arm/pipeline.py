@@ -10,10 +10,23 @@ import time
 from dataclasses import dataclass, field
 
 from .commands import Command
-from .llm import Parser
+from .llm import Parsed, Parser
 from .robot import Robot
 from .safety import Check, Decision, SafetyChecker
 from .words import is_stop
+
+
+def sentence(c: Command) -> str:
+    """The plain sentence for a clicked command, so the checker compares it like any other."""
+    p = c.position_cm
+    where = f"in the {c.target}" if c.target == "tray" else f"on the {c.target}" if c.target else f"at x {p.x:g} y {p.y:g}" if p else ""
+    if c.action == "pick":
+        return f"pick up the {c.object}"
+    if c.action in ("place", "pick_and_place"):
+        return f"put the {c.object} {where}"
+    if c.action == "move":
+        return f"move above the {c.target}" if c.target else f"move to x {p.x:g} y {p.y:g}" if p else "move"
+    return "go home" if c.action == "home" else c.action
 
 
 @dataclass
@@ -50,7 +63,14 @@ class Pipeline:
             return Result(text, "stop words", Command(action="stop"), Decision("execute", "Stopped.", ok))
         if not text:
             return Result(text, "none", None, Decision("ask", "Please type or say a command."))
-        parsed = self.parser.parse(text)
+        return self._decide_and_start(text, self.parser.parse(text), start, stops)
+
+    def act(self, command: Command, stops: int | None = None) -> Result:
+        """A click in the interface. No language model is needed, but the checker is not skipped."""
+        stops = self.robot.latch.count if stops is None else stops
+        return self._decide_and_start(sentence(command), Parsed(command, "click", "", "", 0.0), True, stops)
+
+    def _decide_and_start(self, text: str, parsed: Parsed, start: bool, stops: int) -> Result:
         t0 = time.perf_counter()
         decision = self.decide(text, parsed.command)
         if decision.kind == "execute" and self.robot.latch.count != stops:
