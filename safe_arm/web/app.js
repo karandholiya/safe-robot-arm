@@ -70,7 +70,7 @@ $('reset').onclick = $('again').onclick = () => fresh(() => call('/api/reset', {
 async function open(key) { if (switching) return; liveMode = 'off'; switching = true; try { await fresh(() => call('/api/world', {key})); } finally { switching = false; } }
 $('next').onclick = () => { const w = state.worlds; open(w[(w.findIndex(x => x.key === state.world.key) + 1) % w.length].key); };
 for (const b of $('modes').children) b.onclick = async () => { const m = b.dataset.m, wasHand = pose?.live === 'hand'; selected = null; liveMode = m; const r = await call('/api/live', {mode: m}); if (!r.ok) return say('refuse', 'Not now.', r.message); if (wasHand && m !== 'hand') call('/api/camera', {on: false}); introduce(m); };
-function introduce(m) { say('', {off: 'Ready.', hand: 'Point with one finger.', mouse: 'You have control.'}[m], {off: 'Type, speak, or click an object.', hand: 'Keep your other fingers curled. An open hand stops the robot.', mouse: 'Move over the table. The robot follows and keeps out of the red zone.'}[m]); }
+function introduce(m) { say('', {off: 'Ready.', hand: 'Show your hand.', mouse: 'You have control.'}[m], {off: 'Type, speak, or click an object.', hand: 'Keep your thumb near your finger, ready to pinch. A hand spread wide stops the robot.', mouse: 'Move over the table. The robot follows and keeps out of the red zone.'}[m]); }
 const side = on => { $('side').hidden = !on; $('whyBtn').setAttribute('aria-expanded', on); }; $('whyBtn').onclick = () => side($('side').hidden); $('closeSide').onclick = () => side(false);
 
 // ---- live data: every loop retries for ever, so the page always recovers ----
@@ -124,7 +124,7 @@ async function stateLoop() {
       const key = s.suggest.join('|'); if (key !== chipKey) { chipKey = key; $('chips').replaceChildren(...s.suggest.map(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => send(t); return b; })); }
       const v = s.voice, on = v.status === 'listening' || v.status === 'starting'; $('mic').setAttribute('aria-pressed', on); $('mic').disabled = !v.available; $('mic').style.setProperty('--lv', on ? Math.min(12, 2 + v.level * 260) : 0); $('mic').title = !v.available ? 'The speech model is not installed' : v.status.startsWith('fault') ? 'Microphone problem: ' + v.status : on ? 'Listening. Click to turn off.' : 'Voice commands';
       camOn = s.camera.status !== 'off'; $('palm').checked = camOn; $('palm').disabled = !s.camera.available; $('pip').hidden = !camOn;
-      $('camText').textContent = s.camera.palm ? 'Open palm: stop' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? 'Hand found' : 'Show your pointing hand' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status;
+      $('camText').textContent = s.camera.palm ? 'Open palm: stop' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? pose.pinched ? 'Pinched' : 'Following your hand' : 'Show your hand' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status;
       if (!$('side').hidden) $('log').replaceChildren(...s.log.slice(0, 10).map(e => { const li = document.createElement('li'), t = document.createElement('time'), x = document.createElement('span'); t.textContent = new Date(e.at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false}); x.textContent = e.text; li.append(t, x); return li; }));
     } catch (e) { await wait(500); }
     await wait(200);

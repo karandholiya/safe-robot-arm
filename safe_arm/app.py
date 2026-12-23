@@ -189,7 +189,7 @@ class System:
         return dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
-                    live=self.live_mode if live else "off", aim=aim, blocked=bool(live and live.blocked), hand=self.hand_seen,
+                    live=self.live_mode if live else "off", aim=aim, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
                     demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:
@@ -220,6 +220,7 @@ class System:
     def _fresh(self) -> None:
         self.last, self.message, self.mission = None, None, Mission(self.world)
         self.pilot.reset()
+        self.palm.steering = False
         self.path = dict(id=self.path_id + 1, ok=True, points=[])
         self.path_id += 1
 
@@ -248,6 +249,7 @@ class System:
         """mode is "hand", "mouse" or "off"."""
         self.demo_id += 1
         self.pilot.reset()
+        self.palm.steering = mode == "hand"
         if mode == "off":
             self.robot.set_live(False)
             return True, ""

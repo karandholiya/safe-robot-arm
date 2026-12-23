@@ -82,8 +82,32 @@ def test_a_hand_in_front_of_the_camera_moves_the_robot_and_a_palm_stops_it():
         assert wait(lambda: s.mission.done[1])
         show(0.38, -0.2, 0.8)
         time.sleep(0.4)
-        seen["palm"] = True
+        seen["palm"] = True                       # every finger up, but the thumb is near the index finger
+        seen["hands"] = [fingers_up(0.6)]
+        time.sleep(0.5)
+        assert not s.latch.is_set()
+        seen["hands"] = [fingers_up(1.3)]
         assert wait(lambda: s.latch.is_set() and s.robot.live is None, 1)
         assert s.latch.info.source == "open palm"
     finally:
         s.close()
+
+
+def fingers_up(gap, size=100):
+    """Three fingers straight up, thumb and index finger apart by gap hand sizes."""
+    p = np.zeros((21, 3))
+    p[0] = 300, 400, 0
+    for k, x in ((5, 270), (9, 300), (13, 325), (17, 350)):
+        for j in range(4):
+            p[k + j] = x, 300 - 30 * j, 0
+    way = np.array([-0.75, 0.66, 0.0])
+    p[4] = p[8] + way / np.linalg.norm(way) * gap * size
+    return p.tolist()
+
+
+def test_opening_a_pinch_is_not_a_stop_but_a_spread_hand_is():
+    from safe_arm.palm import is_open_palm, is_spread_palm
+    clash = [g for g in np.arange(0.1, 0.94, 0.05) if is_open_palm(fingers_up(g))]
+    assert clash                                                  # the old rule stopped the robot here
+    assert not any(is_spread_palm(fingers_up(g)) for g in np.arange(0.1, 0.94, 0.05))
+    assert all(is_spread_palm(fingers_up(g)) for g in (1.0, 1.2, 1.4))

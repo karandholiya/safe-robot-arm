@@ -31,6 +31,18 @@ def is_open_palm(p) -> bool:
     return straight == 4 and d(4, 5) > 0.45 * size
 
 
+SPREAD = 0.95              # thumb tip to index tip, compared with the size of the hand
+
+
+def is_spread_palm(p) -> bool:
+    """The stop sign while steering by hand: an open palm with the thumb far from the index finger.
+
+    People pinch with the other three fingers up. Opening that pinch a little looks like an
+    open palm, but the thumb stays near the index finger.
+    """
+    return is_open_palm(p) and math.dist(p[4], p[8]) > SPREAD * math.dist(p[0], p[9])
+
+
 class PalmDetector:
     """Picture in, 'is there an open palm' out."""
 
@@ -65,6 +77,7 @@ class PalmWatcher:
         self._jpeg: bytes | None = None
         self.status, self.fps, self.palm, self.last_frame = "off", 0.0, False, 0.0
         self.process_ms = 0.0
+        self.steering = False       # True while a hand steers the robot: then only a spread palm means stop
         self.on_hands = None        # optional: receives every picture's hand points for live control
 
     @staticmethod
@@ -127,6 +140,8 @@ class PalmWatcher:
                     self.status = "watching"
                     self.latch.set_active("camera", False)
                 palm, hands = detect(bgr[:, :, ::-1].copy())
+                if self.steering and hands:
+                    palm = any(is_spread_palm(h) for h in hands)
                 seen, misses = (seen + 1, 0) if palm else (0, misses + 1)
                 if seen >= FRAMES_NEEDED:
                     self.palm = True

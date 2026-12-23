@@ -60,7 +60,7 @@ pre{margin:0;background:#0006;border-radius:9px;padding:10px;font:12.500px/1.45 
 @media(max-width:860px){
   #top{grid-template-columns:1fr auto}#worlds{grid-column:1/-1;grid-row:2;overflow-x:auto;scrollbar-width:none}#worlds button{flex:1}
   #mission{top:114px;width:214px;padding:12px 14px}#mBrief{display:none}#pip{top:114px;width:170px}#side{top:114px}
-  #bar{grid-template-columns:auto 1fr}#stop{justify-self:end}#now{position:fixed;right:16px;top:114px;background:var(--pane);border:1px solid var(--line);border-radius:9px;padding:6px 11px;max-width:300px}#pip{top:156px}
+  #bar{grid-template-columns:auto 1fr}#stop{justify-self:end}#now{position:fixed;right:16px;top:114px;background:var(--pane);border:1px solid var(--line);border-radius:9px;padding:6px 11px;max-width:300px}#pip{top:156px}#halt{top:60%}
 }
 @media(max-width:520px){
   #modes button{padding:0 10px;font-size:13.500px;gap:5px}#modes svg{display:none}#stop{padding:0 18px}#worlds button{padding:7px 9px;font-size:13px}.how{grid-template-columns:1fr 1fr}#mission{width:180px}#pip{width:140px}#send{display:none}#brand p{max-width:150px}

@@ -21,7 +21,7 @@ Say or type "put the needle in the tray", click the needle and then the tray, or
 
 - **Tell it:** type or speak. The language model turns the words into JSON.
 - **Click:** choose an object, then a place.
-- **Your hand:** point to steer, pinch to grab, open the pinch to put down. An open palm stops the robot.
+- **Your hand:** move it to steer, pinch to grab, open the pinch a little to put down. A hand spread wide stops the robot.
 - **Mouse:** the same live control without a webcam.
 
 Live control has its own safety filter. A hundred times a second it measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker.

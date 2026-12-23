@@ -192,6 +192,8 @@ Simulation only. This is not a medical device.
 
 ## Stage 10: scenes, missions and hand control
 
+**A gesture clash found by a real user.** With the other three fingers up, opening a pinch looked like an open palm, so letting go stopped the robot. My drawn test hands never did that. While steering, stop now needs the thumb far from the index finger as well. There is still no added delay.
+
 **What we built.** Three new scenes with missions, a tower game with stacking, a demo that plays itself, and live control with a hand or the mouse, in a dark 3D control room.
 
 **Why this way.** The arm, the table, the tray and the forbidden zone are the same in every scene. Only the objects, names and goals change, so one safety checker covers them all. The training lab was left exactly as it was, because the evaluation was measured there. Its stress test still gives the same result.

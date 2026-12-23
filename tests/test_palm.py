@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from safe_arm import config as C
-from safe_arm.palm import HAND_MODEL, PalmDetector, PalmWatcher, is_open_palm
+from safe_arm.palm import HAND_MODEL, PalmDetector, PalmWatcher, is_open_palm, is_spread_palm
 from safe_arm.stop import StopLatch
 
 
@@ -29,6 +29,7 @@ def hand(curl=(0, 0, 0, 0), thumb_out=True, turn=0.0, scale=200.0):
 @pytest.mark.parametrize("scale", [40, 200])
 def test_open_palm_at_any_angle_and_size(turn, scale):
     assert is_open_palm(hand(turn=turn, scale=scale))
+    assert is_spread_palm(hand(turn=turn, scale=scale))       # also while steering
 
 
 @pytest.mark.parametrize("curl,thumb", [((1, 1, 1, 1), False), ((1, 1, 1, 1), True), ((0, 1, 1, 1), False),
