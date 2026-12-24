@@ -14,6 +14,8 @@ from .worlds import LAB, OBJECTS, ObjectSpec, World  # noqa: F401  (OBJECTS is u
 TRAY_GEOMS = ("tray_floor", "tray_w1", "tray_w2", "tray_w3", "tray_w4")
 TRAY_FLOOR = 0.004
 ARM_JOINTS = ("j1", "j2", "j3", "j4", "j5")
+# The arm's own camera, on a bracket in front of the palm. Its housing is measured like every other part of the arm.
+CAMERA = '<geom name="camera_box" class="link" type="box" pos="-0.034 0 0.062" size="0.011 0.014 0.011" mass="0.02" contype="0" conaffinity="0"/>'
 MOVING_BODIES = ("turret", "upper", "fore", "wrist", "hand", "finger_l", "finger_r")
 
 
@@ -21,9 +23,12 @@ def scene_xml(world: World) -> str:
     """The same arm, table, tray and zone, with this scene's objects."""
     root = ET.parse(C.SCENE_XML).getroot()
     place = root.find("worldbody")
-    for b in [b for b in place.findall("body") if b.get("name") in OBJECTS]:
+    gone = {*OBJECTS, *(() if world.tray else ("tray",))}
+    for b in [b for b in place.findall("body") if b.get("name") in gone]:
         place.remove(b)
-    place.extend(ET.fromstring(f"<x>{world.bodies}</x>"))
+    place.extend(ET.fromstring(f"<x>{world.bodies}{world.fixtures}</x>"))
+    if world.camera:
+        root.find(".//body[@name='hand']").extend(ET.fromstring(f"<x>{CAMERA}</x>"))
     return ET.tostring(root, encoding="unicode")
 
 
@@ -32,7 +37,7 @@ class Scene:
 
     def __init__(self, world: World = LAB) -> None:
         self.world, self.objects = world, world.objects
-        self.model = (mujoco.MjModel.from_xml_string(scene_xml(world)) if world.bodies
+        self.model = (mujoco.MjModel.from_xml_string(scene_xml(world)) if world.bodies or world.fixtures
                       else mujoco.MjModel.from_xml_path(str(C.SCENE_XML)))
         m = self.model
         self.arm_q = np.array([m.joint(j).qposadr[0] for j in ARM_JOINTS])
@@ -46,7 +51,8 @@ class Scene:
         bodies = {m.body(b).id for b in MOVING_BODIES}
         self.robot_geoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] in bodies]
         self.obj_geoms = {o: [m.geom(g).id for g in s.geoms] for o, s in self.objects.items()}
-        self.tray_geoms = [m.geom(g).id for g in TRAY_GEOMS]
+        self.tray_geoms = [m.geom(g).id for g in TRAY_GEOMS] if world.tray else []
+        self.solid = {n: [m.geom(g).id for g in gs] for n, gs in world.solid.items()}
 
     def new_data(self) -> mujoco.MjData:
         d = mujoco.MjData(self.model)

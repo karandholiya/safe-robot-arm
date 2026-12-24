@@ -3,11 +3,16 @@
 The point is only a wish. A hundred times a second this module works out one
 small step towards it, places a private copy of the arm there, and measures the
 whole arm and the held object against the forbidden zone. A step that comes too
-close is not made; the arm slides along the edge instead. Live control stays at
-crossing height. Picking up and putting down are full plans from the checker.
+close is not made; the arm slides along the edge instead.
+
+The arm stays at crossing height, with three exceptions: a pen may go down on the
+paper, a sponge on the spill, and closed fingers on a key. There every step is also
+measured against everything that stands on the table. Picking up and putting down
+are always full plans from the checker.
 """
 from __future__ import annotations
 
+import collections
 import math
 
 import numpy as np
@@ -16,11 +21,15 @@ from . import config as C
 from .kinematics import Unreachable, fk, ik, to_cyl, wrap
 from .planner import object_yaw
 from .safety import SafetyChecker
+from .skills import PEN_GAP, PRESS, TIP
 
 DT = 0.010                     # seconds per step
 SPEED = np.array([0.36, 0.42, 0.30, 2.2])       # reach, sideways, height (m/s), wrist (rad/s)
 ACCEL = np.array([1.6, 1.8, 1.4, 12.0])
 GAIN = 6.0
+DRAW_SPEED, QUICK = 0.15, np.array([4.0, 4.0, 5.0, 12.0])       # m/s along a line, and the brisker acceleration for fine work
+AHEAD = 0.004                  # the pen aims this far along the line
+UP, LOWERING, WORKING = 0, 1, 2     # the pen or the finger
 
 
 def clamp_target(x: float, y: float) -> tuple[float, float]:
@@ -31,23 +40,131 @@ def clamp_target(x: float, y: float) -> tuple[float, float]:
     return r * math.cos(th), r * math.sin(th)
 
 
+def _shrink(box, by: float) -> tuple:
+    return box[0] + by, box[1] - by, box[2] + by, box[3] - by
+
+
+def _within(p, box) -> bool:
+    return box[0] <= p[0] <= box[1] and box[2] <= p[1] <= box[3]
+
+
+def _into(p, box) -> tuple[float, float]:
+    return max(box[0], min(box[1], p[0])), max(box[2], min(box[3], p[1]))
+
+
 class Live:
     def __init__(self, scene) -> None:
         self.checker = SafetyChecker(scene)
+        self.world = scene.world
         self.target: tuple[float, float] | None = None
         self.paused = False          # while a command is being checked
         self.blocked = False         # the last step was limited by the forbidden zone
         self.vel = np.zeros(4)
+        self.lines: collections.deque = collections.deque(maxlen=60)       # your lines that are still to be drawn: [points, finished]
+        self.strikes: collections.deque = collections.deque(maxlen=16)     # keys that are still to be pressed
+        self.fist = False            # keys are pressed with closed fingers
+        self._phase = UP
+        self._key: str | None = None
 
     def halt(self) -> None:
         self.vel[:] = 0
+        self.lines.clear()
+        self.strikes.clear()
+        self._phase = UP
 
-    def _wish(self, p: np.ndarray, held, objects) -> np.ndarray:
+    # ---- what you ask for ----
+    def pen(self, down: bool) -> None:
+        """Starts or ends a line at the place you point at."""
+        if down and self.target and _within(self.target, self.paper):
+            self.lines.append([[self.target], False])
+        elif self.lines:
+            self.lines[-1][1] = True
+
+    def aim(self, x: float, y: float) -> None:
+        self.target = (x, y)
+        if self.lines and not self.lines[-1][1]:
+            points = self.lines[-1][0]
+            p = _into((x, y), self.paper)
+            if math.dist(points[-1], p) > 0.0015 and len(points) < 3000:
+                points.append(p)
+
+    @property
+    def paper(self) -> tuple:
+        return _shrink(self.world.paper, 0.004) if self.world.paper else ()
+
+    # ---- where the hand may go low ----
+    def _bench(self, held, z, objects, spot) -> tuple | None:
+        """(area, height between two touches, working height) for the tool in the hand, or None."""
+        w = self.world
+        if held in w.pens or held in w.wipes:
+            tip = z - (objects[held][2] - w.objects[held].rest_z)          # from the lower end of the tool up to the steered point
+            if held in w.wipes:
+                return _shrink(w.spill, 0.008), tip + 0.0006, tip + 0.0006
+            return self.paper, tip + PEN_GAP + 0.014, tip + PEN_GAP
+        if held is None and w.keys and (key := self.strikes[0] if self.strikes else self._near_key(spot)):
+            self._key = key
+            x, y, top, _ = w.keys[key]
+            near = [k for k in w.keys.values() if abs(k[2] - top) < 1e-6]        # all keys of a piano, or just the drum
+            box = min(k[0] for k in near) - 0.02, max(k[0] for k in near) + 0.02, min(k[1] for k in near) - 0.02, max(k[1] for k in near) + 0.02
+            return box, top + TIP + 0.019, top + TIP - PRESS
+        return None
+
+    def _near_key(self, spot) -> str | None:
+        k = min(self.world.keys, key=lambda n: math.dist(self.world.keys[n][:2], spot))
+        return k if math.dist(self.world.keys[k][:2], spot) < 0.03 else None
+
+    def _touch(self, xy, z, hover, low):
+        """The next goal of a line or a key press: place, height, and speed along a line."""
+        if self.lines:
+            points, finished = self.lines[0]
+            if self._phase == UP:
+                self._phase = LOWERING if math.dist(xy, points[0]) < 0.0015 else UP
+                return points[0], hover, None
+            if self._phase == LOWERING:
+                self._phase = WORKING if z < low + 0.0008 else LOWERING
+                return points[0], low, None
+            while len(points) > 1 and math.dist(xy, points[0]) < AHEAD:
+                points.pop(0)
+            left = math.dist(xy, points[0]) + sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+            if finished and left < 0.0012:
+                self.lines.popleft()
+                self._phase = UP
+                return xy, hover, None
+            a, b = np.subtract(points[0], xy), np.subtract(points[min(3, len(points) - 1)], points[0])
+            na, nb = np.linalg.norm(a), np.linalg.norm(b)
+            bend = math.acos(max(-1, min(1, float(a @ b) / (na * nb)))) if na > 1e-5 and nb > 1e-5 else 0
+            return points[0], low, min(DRAW_SPEED / (1 + 1.6 * bend), GAIN * left)
+        x, y, *_ = self.world.keys[self.strikes[0]]
+        if self._phase == UP:
+            self._phase = LOWERING if math.dist(xy, (x, y)) < 0.003 and z > hover - 0.008 else UP
+            return (x, y), hover, None
+        if z < low + 0.0012:
+            self.strikes.popleft()
+            self._phase = UP
+        return (x, y), low, None
+
+    # ---- one step ----
+    def _wish(self, p: np.ndarray, held, objects) -> tuple[np.ndarray, bool]:
+        """The way still to go, and whether this is fine work close to the table."""
         r, th, z, roll = p
-        if self.target is None:
-            goal_r, goal_th = r, th
-        else:
-            goal_r, goal_th = to_cyl(*self.target)
+        xy, high = (r * math.cos(th), r * math.sin(th)), self.world.high
+        goal, up, along, fine = self.target or xy, high, None, False
+        bench = self._bench(held, z, objects, goal) if self.world.skills else None
+        self.fist = bool(bench) and held is None
+        if bench:
+            box, hover, low = bench
+            if (self.lines or self.strikes) and _within(xy, box):
+                goal, up, along = self._touch(xy, z, hover, low)
+                fine = True
+            elif self.lines or self.strikes:
+                goal = self.lines[0][0][0] if self.lines else self.world.keys[self.strikes[0]][:2]
+            elif _within(goal, box) and _within(xy, box):
+                up, fine = hover, True
+            if held is None and z < hover - 0.006 and self._phase == UP:             # let the key come up before moving on
+                goal = xy
+        if z < high - 0.012 and not fine:                                  # leave a low place upwards, not sideways
+            goal = _into(goal, box) if bench and _within(xy, box) else xy
+        goal_r, goal_th = to_cyl(*goal)
         y = r * math.sin(th)
         crossing = y * goal_r * math.sin(goal_th) < 0 and r * math.cos(th) > 0
         goal_roll = roll
@@ -57,22 +174,36 @@ class Live:
                 goal_th = th
             goal_r = C.DETOUR_R
         elif held is None:
-            x = r * math.cos(th)
-            near = [o for o in objects.values() if math.hypot(o[0] - x, o[1] - y) < 0.07]
-            goal_roll = wrap(th - object_yaw(near[0][3], th)) if near else 0.0
-        return np.array([goal_r - r, (goal_th - th) * max(r, 0.15), C.TRANSIT_Z - z, goal_roll - roll])
+            if bench:
+                goal_roll = wrap(th - object_yaw(self.world.keys[self._key][3] or math.pi / 2, th))
+            else:
+                near = [o for o in objects.values() if math.hypot(o[0] - xy[0], o[1] - y) < 0.07]
+                goal_roll = wrap(th - object_yaw(near[0][3], th)) if near else 0.0
+        way = np.array([goal_r - r, (goal_th - th) * max(r, 0.15), up - z, goal_roll - roll])
+        if along is not None:                     # keep the direction of the line, whatever the speed
+            way[:2] *= along / GAIN / max(np.linalg.norm(way[:2]), 1e-6)
+        return way, fine
 
     def step(self, qpos: np.ndarray, q: np.ndarray, held: str | None, objects: dict) -> np.ndarray:
         """Joint angles 10 ms from now."""
         tip = fk(q)
         p = np.array([math.hypot(tip[0], tip[1]), q[0], tip[2], q[4]])
+        way, fine = self._wish(p, held, objects)
         top = SPEED * (C.CARRY_SPEED if held else 1.0)
-        want = np.clip(GAIN * self._wish(p, held, objects), -top, top)
-        self.vel += np.clip(want - self.vel, -ACCEL * DT, ACCEL * DT)
+        gain = np.full(4, GAIN)
+        if fine:
+            gain[2] = 14.0
+            gain[:2] = GAIN if self._phase == WORKING else 10.0
+        want = np.clip(gain * way, -top, top)
+        accel = (QUICK if fine else ACCEL) * DT
+        self.vel += np.clip(want - self.vel, -accel, accel)
         scale = np.array([1, 1 / max(p[0], 0.15), 1, 1]) * DT
-        gap = self.checker.pose_gap(qpos, q, held)
+        c, low = self.checker, p[2] < self.world.high - 0.001
+        gap = c.pose_gap(qpos, q, held)
         # Already inside the margin (after a stop, say)? Then no step may bring it any closer.
         floor = min(C.VESSEL_MARGIN, gap) if gap > 0 else C.VESSEL_MARGIN
+        near = ("keys", self._key) if self.fist else ()
+        clear = min(C.OBSTACLE_MARGIN, c.low_gap(held, near)) if low else 0.0
         self.blocked = False
         # The full step first, then each direction alone: that is what makes it slide along the edge.
         for keep in ((1, 1, 1, 1), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)):
@@ -87,10 +218,11 @@ class Live:
             most = np.abs(nq - q).max() / (C.MAX_JOINT_SPEED * DT)
             if most > 1:
                 nq = q + (nq - q) / most
-            lim = self.checker.limits
-            if np.all(nq >= lim[:, 0]) and np.all(nq <= lim[:, 1]) and self.checker.pose_gap(qpos, nq, held) >= floor:
+            lim = c.limits
+            if np.all(nq >= lim[:, 0]) and np.all(nq <= lim[:, 1]) and c.pose_gap(qpos, nq, held) >= floor and (
+                    not low or c.low_gap(held, near) >= clear - 1e-6):
                 self.vel *= keep
                 return nq
             self.blocked = True
-        self.halt()
+        self.vel[:] = 0
         return q

@@ -1,13 +1,18 @@
 """The scenes. Each one has its own objects, names, goals and demo.
 
-The arm, the table, the tray and the forbidden zone are identical everywhere, so
-the same safety rules hold in every scene. "lab" is the scene the evaluation uses.
+The arm, the table and the forbidden zone are identical everywhere, so the same
+safety rules hold in every scene. "lab" is the scene the evaluation uses. It knows
+only the basic actions; the other scenes add skills such as drawing or pouring.
 """
 from __future__ import annotations
 
+import functools
 import math
+import re
 from dataclasses import dataclass, field
 
+from . import config as C
+from .music import KEYS, TUNES
 from .words import SYNONYMS
 
 TRAY_BOX = (0.217, 0.383, 0.142, 0.378)     # x and y range of the tray, walls included
@@ -32,7 +37,7 @@ OBJECTS = {
 @dataclass(frozen=True)
 class Goal:
     text: str
-    kind: str                         # "tray", "spot" or "stack"
+    kind: str                         # "tray", "spot" or "stack", or a skill such as "draw"
     object: str = ""
     spot: str = ""
     count: int = 0
@@ -54,6 +59,32 @@ class World:
     into: tuple = ()                  # spots that things go into, not onto
     par: int = 60                     # seconds for the time star: about 1.4 times what the robot needs alone
     say: tuple = ()                   # wording of the messages: (from, to)
+    skills: tuple = ("look", "wave", "dance", "tidy")     # what the robot can do here besides picking and placing
+    camera: bool = True               # the arm carries its own camera
+    tray: bool = True                 # the standard tray is on the table
+    tray_box: tuple = TRAY_BOX
+    tray_floor: float = 0.004
+    high: float = C.TRANSIT_Z         # crossing height; higher where tall things stand
+    fixtures: str = ""                # MuJoCo bodies that stay where they are: a piano, a glass
+    solid: dict = field(default_factory=dict)      # their names -> the shapes the arm must not hit
+    upright: str = ""                 # objects that can only stand in this holder
+    paper: tuple = ()                 # x and y range of the paper
+    pens: tuple = ()
+    keys: dict = field(default_factory=dict)       # things to press: name -> x, y, height, finger heading
+    tunes: tuple = ()
+    pours: tuple = ()                 # what is poured from, x and y of the glass, height of the hand
+    glass: tuple = ()                 # x, y, half width, height
+    spill: tuple = ()                 # x and y range
+    wipes: tuple = ()                 # what wipes it
+
+    @functools.cached_property
+    def homes(self) -> dict:
+        """Where every object starts."""
+        at = re.findall(r'<body name="([\w ]+)" pos="(\S+) (\S+) \S+"><freejoint', self.bodies)
+        return {n: (float(x), float(y)) for n, x, y in at}
+
+    def home_of(self, name: str) -> tuple[float, float]:
+        return self.homes[name]
 
     def place(self, name: str) -> str:
         return self.tell("in the tray") if name == "tray" else f"{'in' if name in self.into else 'on'} the {name}"
@@ -84,7 +115,7 @@ LAB = World(
     "lab", "Training lab", "Learn the controls. Put both objects in the tray.", OBJECTS,
     (Goal("Needle in the tray", "tray", "needle"), Goal("Gauze in the tray", "tray", "gauze")),
     ("put the needle in the tray", "put the gauze in the tray", "go home"),
-    ("Put the needle in the tray", "Pick it up", "Put the needle on the vessel"), par=55)
+    ("Put the needle in the tray", "Pick it up", "Put the needle on the vessel"), par=55, skills=(), camera=False)
 
 THEATRE = World(
     "theatre", "Operating theatre", "Closing time. Count every instrument back into the tray, and keep clear of the vessel.",
@@ -183,7 +214,108 @@ CAVE = World(
     say=(("forbidden vessel zone", "forbidden lava zone"), ("vessel zone", "lava zone"), ("The vessel is", "The lava is"),
          ("the vessel", "the lava"), ("the tray", "the chest"), ("tray", "chest")))
 
-WORLDS = {w.key: w for w in (THEATRE, SPACE, TOWER, SUSHI, CAVE, LAB)}
+# ---- an art studio: pens in a stand, a sheet of paper, and a very old scroll nobody may touch ----
+FIRM = 'solref="0.004 1"'          # a stiffer contact, so a pen does not creep in the grip
+_PENS = ("red pen", "blue pen", "green pen", "black pen")
+_PEN_AT = {p: (0.300, 0.16 + 0.05 * i) for i, p in enumerate(_PENS)}
+
+
+def _pen(name: str) -> str:
+    k = name.split()[0]
+    return _body(name, *_PEN_AT[name], 0.0575, _shape(f"{k}_barrel", "box", "0.007 0.007 0.045", more=FIRM)
+                 + _shape(f"{k}_tip", "capsule", "0.002", 0.001, 'fromto="0 0 -0.045 0 0 -0.0555" contype="0" conaffinity="0"'))
+
+
+def _fixed(name: str, x: float, y: float, z: float, shapes: str) -> str:
+    return f'<body name="{name}" pos="{x} {y} {z}">{shapes}</body>'
+
+
+def _box(name: str, x: float, y: float, z: float, a: float, b: float, c: float, more: str = "") -> str:
+    return f'<geom name="{name}" type="box" pos="{x:.5f} {y:.5f} {z:.5f}" size="{a:.5f} {b:.5f} {c:.5f}" {more}/>'
+
+
+_STAND = [("stand_floor", 0, 0, 0.00625, 0.022, 0.103, 0.00625)] + [
+    (f"stand_side{i}", s * 0.01575, 0, 0.02125, 0.00625, 0.103, 0.00875) for i, s in enumerate((1, -1))] + [
+    (f"stand_block{i}", 0, -0.10 + 0.05 * i, 0.02125, 0.0095, 0.0155 if 0 < i < 4 else 0.0125, 0.00875) for i in range(5)]
+_STAND[3], _STAND[7] = ("stand_block0", 0, -0.09375, 0.02125, 0.0095, 0.00925, 0.00875), ("stand_block4", 0, 0.09375, 0.02125, 0.0095, 0.00925, 0.00875)
+STUDIO = World(
+    "studio", "Art studio", "The robot is an artist. Ask for a drawing or a word, but nobody touches the old scroll.",
+    {p: ObjectSpec(p, 0.014, 0.0575, _PEN_AT[p], (f"{p.split()[0]}_barrel", f"{p.split()[0]}_tip")) for p in _PENS},
+    (Goal("Draw a heart", "draw", "heart"), Goal("Write a word", "write"), Goal("Draw anything else", "draw"), Goal("All pens back in the stand", "home")),
+    ("draw a heart with the red pen", "move to the old scroll", "write hello with the blue pen", "draw a flower with the green pen",
+     "put the pen in the stand", "go home"),
+    ("Draw a star with the red pen", "Write hello", "Draw a cat", "Go to the old scroll"), "".join(_pen(p) for p in _PENS),
+    _names(tray=("pen stand", "stand", "holder"), vessel=("old scroll", "scroll", "papyrus"),
+           **{p.replace(" ", "_"): (p, p.replace("pen", "marker"), p.replace("pen", "one"), p.split()[0]) for p in _PENS},
+           paper=("paper", "sheet")),
+    par=150, say=(("forbidden vessel zone", "forbidden scroll zone"), ("vessel zone", "scroll zone"), ("The vessel is", "The old scroll is"),
+                  ("the vessel", "the old scroll"), ("the tray wall", "the pen stand"), ("the tray", "the pen stand"), ("tray", "pen stand")),
+    skills=("draw", "write", "erase", "look", "wave", "dance", "tidy"), tray=False, tray_box=(0.278, 0.322, 0.135, 0.335), tray_floor=0.0,
+    high=0.185, fixtures=_fixed("stand", 0.300, 0.235, 0, "".join(_box(*g) for g in _STAND)), solid={"tray": tuple(g[0] for g in _STAND)},
+    upright="stand", paper=(0.165, 0.365, -0.345, -0.115), pens=_PENS)
+
+# ---- a music room: a small piano with real, springy keys, and a drum ----
+_KEY_AT = {k: (0.283, round(-0.315 + 0.022 * i, 3)) for i, k in enumerate(KEYS)}
+
+
+def _key(name: str, x: float, y: float, z: float, shape: str, travel: float = 0.008, spring: float = 60) -> str:
+    j = name.replace(" ", "_").lower()
+    return (f'<body name="{name}" pos="{x} {y} {z}" gravcomp="1"><joint name="{j}_key" type="slide" axis="0 0 1" range="{-travel} 0" '
+            f'stiffness="{spring}" damping="1.2" armature="0.004"/>{shape}</body>')
+
+
+_PIANO = [("piano_bed", 0.268, -0.205, 0.0125, 0.045, 0.128, 0.0125), ("piano_back", 0.205, -0.205, 0.036, 0.018, 0.128, 0.036),
+          ("piano_low", 0.268, -0.3305, 0.024, 0.045, 0.0035, 0.024), ("piano_high", 0.268, -0.0795, 0.024, 0.045, 0.0035, 0.024)]
+_BLACK = [f"black_{i}" for i in (0, 1, 3, 4, 6, 7, 8)]
+MUSIC = World(
+    "music", "Music room", "A small piano, a drum and a robot with rhythm. The silver flute is not to be touched.", {},
+    (Goal("Play Twinkle Twinkle", "play", "twinkle"), Goal("Play another tune", "play"), Goal("Hit the drum", "press", "drum")),
+    ("play twinkle twinkle", "move to the silver flute", "play ode to joy", "hit the drum", "go home"),
+    ("Play Twinkle Twinkle", "Play Happy Birthday", "Hit the drum", "Go to the silver flute"),
+    words=_names(vessel=("silver flute", "flute"), piano=("piano", "keyboard"), drum=("drum",)),
+    par=75, say=(("forbidden vessel zone", "forbidden flute zone"), ("vessel zone", "flute zone"), ("The vessel is", "The silver flute is"),
+                 ("the vessel", "the silver flute")),
+    skills=("play", "press", "look", "wave", "dance"), tray=False, high=0.17,
+    fixtures=_fixed("piano", 0, 0, 0, "".join(_box(*g) for g in _PIANO)
+                    + "".join(_box(n, 0.243, _KEY_AT["low G"][1] + 0.011 + 0.022 * int(n[6:]), 0.0525, 0.020, 0.0052, 0.0065) for n in _BLACK))
+    + "".join(_key(k, x, y, 0.037, f'<geom name="key_{i}" type="box" pos="-0.015 0 0" size="0.0445 0.0103 0.008" mass="0.02"/>')
+              for i, (k, (x, y)) in enumerate(_KEY_AT.items()))
+    + _fixed("drum body", 0.30, 0.24, 0.0225, '<geom name="drum_shell" type="cylinder" size="0.058 0.0225"/>')
+    + _key("drum", 0.30, 0.24, 0.054, '<geom name="drum_skin" type="cylinder" size="0.052 0.003" mass="0.02"/>', 0.006, 260),
+    solid={"piano": tuple(g[0] for g in _PIANO) + tuple(_BLACK), "keys": tuple(f"key_{i}" for i in range(len(KEYS))) + ("drum_skin",), "drum body": ("drum_shell",)},
+    keys={k: (x, y, 0.045, math.pi / 2) for k, (x, y) in _KEY_AT.items()} | {"drum": (0.30, 0.24, 0.057, None)}, tunes=tuple(TUNES))
+
+# ---- a bubble tea bar: loose pearls to pour, a spill to wipe, a bell to ring ----
+_GLASS = (0.240, -0.320, 0.0275, 0.060)
+_CUP = _shape("cup_floor", "box", "0.015 0.015 0.0015", 0.006, 'pos="0 0 -0.0235"') + "".join(
+    _shape(f"cup_side{i}", "box", s, 0.004, f'pos="{p}" {FIRM}') for i, (s, p) in enumerate((
+        ("0.0015 0.015 0.0235", "0.0135 0 0.0015"), ("0.0015 0.015 0.0235", "-0.0135 0 0.0015"),
+        ("0.012 0.0015 0.0235", "0 0.0135 0.0015"), ("0.012 0.0015 0.0235", "0 -0.0135 0.0015"))))
+_PEARLS = "".join(f'<body name="pearl_{i}" pos="{0.36 + (i % 3 - 1) * 0.0075:.4f} {-0.17 + (i // 3 % 3 - 1) * 0.0075:.4f} {0.0075 + (i // 9) * 0.0085:.4f}"><freejoint/>'
+                  f'<geom name="pearl_g{i}" type="sphere" size="0.0036" mass="0.0004" friction="0.4 0.002 0.0001" condim="3" {FIRM}/></body>' for i in range(18))
+CAFE = World(
+    "cafe", "Bubble tea bar", "Pour the pearls, wipe the counter and ring the bell. The steam pipe is burning hot.",
+    {"cup": ObjectSpec("cup", 0.030, 0.025, (0.300, 0.205), ("cup_floor", *(f"cup_side{i}" for i in range(4)))),
+     "sponge": ObjectSpec("sponge", 0.040, 0.012, (0.300, 0.310), ("sponge_body",))},
+    (Goal("Pearls in the glass", "pour"), Goal("Counter wiped clean", "wipe"), Goal("Ring the bell", "press", "bell")),
+    ("pour the pearls into the glass", "move the sponge over the steam pipe", "wipe the counter", "ring the bell", "go home"),
+    ("Pour the pearls into the glass", "Wipe the counter", "Ring the bell", "Go to the steam pipe"),
+    _body("cup", 0.36, -0.17, 0.025, _CUP) + _body("sponge", 0.20, -0.18, 0.012, _shape("sponge_body", "box", "0.030 0.020 0.012", more=FIRM)) + _PEARLS,
+    _names(vessel=("steam pipe", "hot pipe", "pipe"), cup=("cup", "small cup"), sponge=("sponge", "cloth"), glass=("glass", "tall glass"),
+           pearls=("pearls", "boba", "tapioca pearls", "bubbles"), spill=("spill", "counter", "puddle", "mess"), bell=("bell", "service bell")),
+    par=75, say=(("forbidden vessel zone", "forbidden steam zone"), ("vessel zone", "steam zone"), ("The vessel is", "The steam pipe is"),
+                 ("the vessel", "the steam pipe")),
+    skills=("pour", "wipe", "press", "look", "wave", "dance", "tidy"), tray=False, high=0.17,
+    fixtures=_fixed("glass", _GLASS[0], _GLASS[1], 0, '<geom name="glass_floor" type="cylinder" pos="0 0 0.004" size="0.0275 0.004"/>' + "".join(
+        f'<geom name="glass_{i}" type="box" pos="{0.0275 * math.cos(i * math.pi / 4):.5f} {0.0275 * math.sin(i * math.pi / 4):.5f} 0.03" '
+        f'size="0.0012 0.0118 0.03" euler="0 0 {i * math.pi / 4:.5f}"/>' for i in range(8)))
+    + _fixed("bell body", 0.165, 0.150, 0.010, '<geom name="bell_dome" type="cylinder" size="0.030 0.010"/>')
+    + _key("bell", 0.165, 0.150, 0.030, '<geom name="bell_button" type="cylinder" size="0.008 0.006" mass="0.01"/>', 0.007, 90),
+    solid={"glass": ("glass_floor", *(f"glass_{i}" for i in range(8))), "bell body": ("bell_dome",), "keys": ("bell_button",)},
+    keys={"bell": (0.165, 0.150, 0.036, None)}, pours=("cup", _GLASS[0], _GLASS[1], 0.135), glass=_GLASS,
+    spill=(0.235, 0.365, 0.150, 0.310), wipes=("sponge",))
+
+WORLDS = {w.key: w for w in (THEATRE, STUDIO, MUSIC, CAFE, SPACE, TOWER, SUSHI, CAVE, LAB)}
 
 
 def rests_on(a, b) -> bool:
@@ -200,12 +332,26 @@ class Mission:
         self.closest, self.slips = 1.0, 0
 
     def _met(self, g: Goal, state) -> bool:
+        if g.kind in ("draw", "write", "play", "press", "pour", "wipe"):       # measured by watch.py while it happened
+            facts, mine = state.facts, [r for r in state.facts.get("done", ()) if r["kind"] == g.kind and r["ok"]]
+            if g.kind == "press":
+                return g.object in facts.get("pressed", ())
+            if g.kind == "pour":
+                return facts["in_glass"] >= 0.8 * facts["pearls"]
+            if g.kind == "wipe":
+                return facts["wiped"] >= 0.9
+            others = {o.object for o in self.world.goals if o.kind == g.kind and o.object}
+            return any(r["name"] == g.object if g.object else g.kind == "write" or r["name"] not in others for r in mine)
+        if g.kind == "home":                  # everything stands where it started, after some work
+            return bool(state.facts.get("done")) and all(math.hypot(p[0] - self.world.homes[o][0], p[1] - self.world.homes[o][1]) < 0.012 and p[2] < state.specs[o].rest_z + 0.004
+                                                         for o, p in state.objects.items())
         if g.kind == "stack":
             objs = list(state.objects.values())
             return max(1 + sum(rests_on(a, b) for b in objs) for a in objs) >= g.count
         x, y, z, _ = state.objects[g.object]
         if g.kind == "tray":
-            return TRAY_BOX[0] < x < TRAY_BOX[1] and TRAY_BOX[2] < y < TRAY_BOX[3] and z < 0.05
+            a, b, c, d = self.world.tray_box
+            return a < x < b and c < y < d and z < 0.05
         sx, sy = self.world.spots[g.spot]
         return math.hypot(x - sx, y - sy) < 0.025 and z < 0.05
 

@@ -1,7 +1,8 @@
-"""Downloads the three free models, checks each file, and prepares the language model.
+"""Downloads the free models, checks each file, and prepares the language model.
 
     python scripts/get_models.py            # everything
     python scripts/get_models.py speech hand   # only some of them
+    python scripts/get_models.py world         # speech in French, Spanish and Hindi (486 MB)
 
 Files come from the publishers' own pages at a fixed revision. Large files are
 checked against the SHA-256 published there. The language model is converted to
@@ -24,6 +25,7 @@ from safe_arm.config import MODEL_DIR
 HF = "https://huggingface.co"
 QWEN = f"{HF}/Qwen/Qwen2.5-1.5B-Instruct/resolve/989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
 WHISPER = f"{HF}/Systran/faster-whisper-base.en/resolve/3d3d5dee26484f91867d81cb899cfcf72b96be6c"
+WORLD = f"{HF}/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120"
 HAND = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 
 
@@ -155,6 +157,12 @@ def main(which: list[str]) -> None:
             fetch(f"{WHISPER}/{f}", d / f)
         fetch(f"{WHISPER}/model.bin", d / "model.bin",
               "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef")
+    if "world" in which:
+        d = MODEL_DIR / "whisper-small"
+        for f in ("config.json", "tokenizer.json", "vocabulary.txt"):
+            fetch(f"{WORLD}/{f}", d / f)
+        fetch(f"{WORLD}/model.bin", d / "model.bin",
+              "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671")
     if "language" in which:
         out = MODEL_DIR / "qwen2.5-1.5b-int8"
         if (out / "tokenizer.json").exists():
@@ -172,4 +180,4 @@ def main(which: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["hand", "speech", "language"])
+    main(sys.argv[1:] or ["hand", "speech", "world", "language"])

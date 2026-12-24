@@ -31,7 +31,7 @@ from .robot import Robot
 from .stop import StopLatch
 from .voice import WHISPER, Listener
 from .words import is_stop, sounds_like_command
-from .worlds import LAB, TRAY_BOX, WORLDS, Mission, World
+from .worlds import LAB, WORLDS, Mission, World
 
 PORT = 8765
 HAND_PULL, MOUSE_PULL = 0.055, 0.030            # metres
@@ -94,6 +94,7 @@ class System:
     def _record(self, result: Result, via: str) -> dict:
         d = result.as_dict() | {"via": via}
         self.last = d
+        self._follow_up(result.decision.then)
         plan = result.decision.plan or result.decision.rejected
         if plan is not None:
             pts = [fk(q).round(4).tolist() for m in plan.moves for q in m.q[::2]]
@@ -111,6 +112,23 @@ class System:
         command = Command.model_validate(data)
         with self._one:
             return self._record(self.pipeline.act(command, stops), "clicked")
+
+    def _follow_up(self, steps: list[Command]) -> None:
+        """"Tidy up" is several steps. Each one goes through the checker when its turn comes, and any stop, problem or new command ends the row."""
+        if steps:
+            threading.Thread(target=self._row, args=(steps, self.demo_id, self.latch.count), name="follow-up", daemon=True).start()
+
+    def _row(self, steps, me: int, stops: int) -> None:
+        for i, step in enumerate(steps):
+            while self.robot.busy:
+                time.sleep(0.05)
+            out = self.robot.outcome
+            if me != self.demo_id or self.latch.count != stops or out is None or out.status != "done":
+                return
+            time.sleep(0.3)
+            with self._one:
+                if me == self.demo_id and self._record(self.pipeline.act(step, stops), "next step")["decision"] != "execute":
+                    return
 
     def _heard(self, text: str) -> None:
         """Called in the voice thread. Hand over quickly so listening for 'stop' goes on."""
@@ -171,17 +189,18 @@ class System:
     def scene(self) -> dict:
         """Every shape in the simulation, read from the model, so the page draws what is really checked."""
         m = self.robot.scene.model
-        kinds = {int(getattr(mujoco.mjtGeom, f"mjGEOM_{k.upper()}")): k for k in ("box", "capsule", "cylinder")}
+        kinds = {int(getattr(mujoco.mjtGeom, f"mjGEOM_{k.upper()}")): k for k in ("box", "capsule", "cylinder", "sphere")}
         geoms = [dict(name=m.geom(g).name, kind=kinds[int(m.geom_type[g])], size=m.geom_size[g].tolist(),
                       body=int(m.geom_bodyid[g]), pos=m.geom_pos[g].tolist(), quat=m.geom_quat[g].tolist())
                  for g in range(m.ngeom) if int(m.geom_type[g]) in kinds]
         return dict(bodies=[m.body(b).name for b in range(m.nbody)], geoms=geoms, reach=[C.R_MIN, C.R_MAX], y_max=C.Y_ABS_MAX,
                     world=self.world_id, key=self.world.key, objects=list(self.world.objects), spots=self.world.spots,
                     stack=self.world.stack, tray=self.world.tell("tray"), places={n: self.world.place(n) for n in ("tray", *self.world.spots)}, zone=self.world.tell("vessel zone"),
-                    tray_box=TRAY_BOX)
+                    tray_box=self.world.tray_box, skills=self.world.skills, camera=self.world.camera, paper=self.world.paper, pens=self.world.pens,
+                    keys={k: v[:3] for k, v in self.world.keys.items()}, glass=self.world.glass, spill=self.world.spill)
 
-    def pose(self) -> dict:
-        """Small and quick: asked for about 30 times a second."""
+    def pose(self, paper: int = 0, ink: int = 0, note: int = 0) -> dict:
+        """Small and quick: asked for about 30 times a second. It sends only the ink and the notes the page does not have yet."""
         rb, info = self.robot, self.latch.info
         with rb.lock:
             d = rb.data
@@ -192,7 +211,17 @@ class System:
             gap, live = rb.vessel_now, rb.live
             aim = live.target if live else None
             hint = self._choice()[1] if live and not busy else ""
-        return dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
+            w, more = rb.watch, {}
+            if self.world.paper:
+                ink = min(ink, len(w.ink)) if paper == w.ink_id else 0
+                more |= dict(paper=w.ink_id, ink=w.ink[ink:ink + 400], ink_from=ink)
+            if self.world.keys:
+                more |= dict(notes=w.notes[max(0, min(note, len(w.notes))):], note=len(w.notes))
+            if w.wet is not None:
+                more |= dict(wet=np.packbits(w.wet).tobytes().hex(), wet_size=w.wet.shape)
+            if live and (live.lines or live.strikes):
+                more |= dict(queue=len(live.lines) or len(live.strikes))
+        return more | dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
                     live=self.live_mode if live else "off", aim=aim, hint=hint, glove=self.pilot.shape if live and self.live_mode == "hand" else None, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
@@ -200,8 +229,11 @@ class System:
 
     def suggestions(self) -> list[str]:
         st, w = self.robot.state(), self.world
+        if st.holding in w.pens:
+            return ["Draw a star", "Write hello", "New paper", w.tell("Put it in the tray")]
         if st.holding:
-            return [w.tell("Put it in the tray"), *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
+            use = ["Pour the pearls into the glass"] * (st.holding in w.pours[:1]) + ["Wipe the counter"] * (st.holding in w.wipes)
+            return [*use, *[w.tell("Put it in the tray")] * w.tray, *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
         return [*w.ideas, "Go home"]
 
     # ---- scenes and missions ----
@@ -271,16 +303,20 @@ class System:
     def aim(self, x: float, y: float) -> None:
         live = self.robot.live
         if live:
-            live.target = clamp_target(*self._pull(x, y, HAND_PULL if self.live_mode == "hand" else MOUSE_PULL))
+            live.aim(*clamp_target(*self._pull(x, y, HAND_PULL if self.live_mode == "hand" else MOUSE_PULL)))
 
     def _pull(self, x: float, y: float, radius: float) -> tuple[float, float]:
         """Aim help: near something useful, the aim locks onto its centre. The safety filter comes after this."""
         st, w = self.robot.state(), self.world
+        stay = 0.015                              # it takes a little more to leave a place than to find it
         if not st.holding:
-            places = {o: p[:2] for o, p in st.objects.items()}
+            places = {o: p[:2] for o, p in st.objects.items()} | {k: v[:2] for k, v in w.keys.items()}
+            stay = 0.004 if len(w.keys) > 2 else stay
+        elif st.holding in w.pens:
+            places = {st.holding: w.homes[st.holding]}
         else:
             places = dict(w.spots) | ({o: p[:2] for o, p in st.objects.items() if o != st.holding} if w.stack else {})
-        far = {n: math.hypot(p[0] - x, p[1] - y) - (0.015 if n == self._locked else 0) for n, p in places.items()}
+        far = {n: math.hypot(p[0] - x, p[1] - y) - (stay if n == self._locked else 0) for n, p in places.items()}
         best = min(far, key=far.get, default=None)
         self._locked = best if best is not None and far[best] < radius else None
         return places[self._locked] if self._locked else (x, y)
@@ -293,6 +329,8 @@ class System:
         self.hand_seen = point is not None
         if point:
             self.aim(*point)
+        if event and self.press(event == "grab"):
+            event = None
         if event:
             try:
                 self._grabs.put_nowait((event, self.latch.count))
@@ -308,10 +346,35 @@ class System:
             if self.latch.count == stops:
                 self.grab(event)
 
+    def press(self, down: bool) -> bool:
+        """A pinch or a mouse button. With a pen over the paper it draws, over a key it plays. False: something else is meant."""
+        live, w = self.robot.live, self.world
+        if live is None or self.robot.busy or live.target is None:
+            return False
+        held = self.robot.holding
+        if held in w.pens:
+            before = len(live.lines)
+            live.pen(down)
+            return not down or len(live.lines) > before
+        key = self._key_at(live.target) if held is None else None
+        if key and down:
+            live.strikes.append(key)
+        return key is not None
+
+    def _key_at(self, p) -> str | None:
+        k = min(self.world.keys, key=lambda n: math.dist(self.world.keys[n][:2], p), default=None)
+        return k if k and math.dist(self.world.keys[k][:2], p) < 0.012 else None
+
     def grab(self, event: str = "toggle") -> dict:
         """Picks up what is below the gripper, or puts down what it holds. Always a full checked plan."""
         st, w = self.robot.state(), self.world
-        if self.robot.live is None or self.robot.busy or (event == "grab" and st.holding) or (event == "release" and not st.holding):
+        if self.robot.live is None or self.robot.busy:
+            return {}
+        # A pen stays in the hand until you pinch over its stand; everything else is let go by opening the fingers.
+        if st.holding in w.pens:
+            if event == "release":
+                return {}
+        elif (event == "grab" and st.holding) or (event == "release" and not st.holding):
             return {}
         action, _ = self._choice()
         return self.act(action) if action else self._say("Nothing to grab here. Aim at an object first.")
@@ -321,11 +384,20 @@ class System:
         st, w, live = self.robot.state(), self.world, self.robot.live
         x, y = live.target if live and live.target else st.pose.xyz[:2]         # where you aim, not where the arm has got to
         if not st.holding:
+            if key := self._key_at((x, y)):
+                return dict(action="press", object=key), f"hit the {key}" if key == "drum" else f"ring the {key}" if key == "bell" else f"play {key}"
             near = sorted((round(math.hypot(p[0] - x, p[1] - y), 2), -p[2], o) for o, p in st.objects.items())
-            if near[0][0] > 0.05:
+            if not near or near[0][0] > 0.05:
                 return None, ""
             return dict(action="pick", object=near[0][2]), f"grab the {near[0][2]}"
         base = dict(action="pick_and_place", object=st.holding)
+        if st.holding in w.pens:
+            if math.dist((x, y), w.homes[st.holding]) < 0.055:
+                return base | dict(target="tray"), f"put it back {w.place('tray')}"
+            a, b, c, d = w.paper
+            return None, "draw" if a < x < b and c < y < d else ""
+        if st.holding in w.pours[:1] and math.dist((x, y), w.glass[:2]) < 0.07:
+            return dict(action="pour"), "pour the pearls"
         rest = sorted((math.hypot(p[0] - x, p[1] - y), -p[2], o) for o, p in st.objects.items() if o != st.holding)
         spot = min(((math.hypot(sx - x, sy - y), n) for n, (sx, sy) in w.spots.items()), default=(9, ""))
         if w.stack and rest[0][0] < 0.045:
@@ -333,7 +405,8 @@ class System:
             return base | dict(target=under), f"put it on the {under}"
         if spot[0] < 0.06:
             return base | dict(target=spot[1]), f"put it {w.place(spot[1])}"
-        if TRAY_BOX[0] - 0.05 < x < TRAY_BOX[1] + 0.05 and TRAY_BOX[2] - 0.05 < y < TRAY_BOX[3] + 0.05:
+        a, b, c, d = w.tray_box
+        if (w.tray or w.upright) and a - 0.05 < x < b + 0.05 and c - 0.05 < y < d + 0.05:
             return base | dict(target="tray"), f"put it {w.place('tray')}"
         return base | dict(position_cm=dict(x=round(x * 100), y=round(y * 100))), "put it down here"
 
@@ -394,7 +467,8 @@ def create_app(system: System, port: int = PORT) -> Flask:
 
     @app.get("/api/pose")
     def pose():
-        return jsonify(system.pose())
+        have = lambda k: request.args.get(k, 0, int)
+        return jsonify(system.pose(have("paper"), have("ink"), have("note")))
 
     @app.get("/api/path")
     def path():
@@ -461,6 +535,16 @@ def create_app(system: System, port: int = PORT) -> Flask:
         if system.live_mode == "mouse" and math.isfinite(x) and math.isfinite(y):
             system.aim(x, y)
         return jsonify(ok=True)
+
+    @app.post("/api/press")
+    def press():
+        """The mouse button goes down or up. The place is sent along, so a quick click is never too early."""
+        x, y = body("x", (int, float), None), body("y", (int, float), None)
+        if system.live_mode != "mouse":
+            return jsonify(used=False)
+        if x is not None and y is not None and math.isfinite(x) and math.isfinite(y):
+            system.aim(float(x), float(y))
+        return jsonify(used=system.press(body("down", bool, False)))
 
     @app.post("/api/grab")
     def grab():

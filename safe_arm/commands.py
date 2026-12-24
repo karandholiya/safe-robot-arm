@@ -6,7 +6,9 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Action = Literal["pick", "place", "pick_and_place", "move", "home", "stop", "unknown"]
+BASIC = ("pick", "place", "pick_and_place", "move", "home", "stop", "unknown")
+Action = Literal["pick", "place", "pick_and_place", "move", "home", "stop", "unknown",
+                 "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy"]
 Direction = Literal["left", "right", "forward", "back", "up", "down"]
 
 
@@ -28,17 +30,21 @@ class Command(_Strict):
     position_cm: Optional[Position] = None
     direction: Optional[Direction] = None
     distance_cm: Optional[float] = Field(None, gt=0)
+    tool: Optional[str] = Field(None, max_length=40)           # what to do it with, such as a pen
 
     def compact(self) -> dict:
         return self.model_dump(exclude_none=True)
 
 
-def parse_json(text: str) -> Command:
-    """Reads one JSON object. Anything else raises ValueError."""
+def parse_json(text: str, skills: tuple = ()) -> Command:
+    """Reads one JSON object. Anything else raises ValueError, also an action this scene does not have."""
     start = text.find("{")
     if start < 0:
         raise ValueError("no JSON object in the reply")
     data, _ = json.JSONDecoder().raw_decode(text[start:])
     if isinstance(data, dict):
         data = {k: (None if v == "" else v) for k, v in data.items()}
-    return Command.model_validate(data)
+    c = Command.model_validate(data)
+    if c.action not in BASIC and not skills or c.tool and not skills:
+        raise ValueError(f"'{c.tool or c.action}' is not available here")
+    return c

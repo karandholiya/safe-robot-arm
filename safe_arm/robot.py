@@ -5,6 +5,7 @@ Every step looks at the stop latch first, so a stop takes effect within one
 """
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass
 
@@ -14,9 +15,10 @@ import numpy as np
 from . import config as C
 from .kinematics import fk, ik, to_cyl
 from .live import Live
-from .planner import Grip, Move, Plan, Pose, RobotState
+from .planner import Grip, Move, Plan, Pose, RobotState, turned
 from .scene import Scene
 from .stop import StopLatch
+from .watch import Watch
 from .worlds import LAB, World
 
 
@@ -24,6 +26,7 @@ from .worlds import LAB, World
 class Outcome:
     status: str          # done, stopped or failed
     reason: str = ""
+    result: dict | None = None      # measured: how well a drawing, a tune or a pour went
 
 
 class Robot:
@@ -66,6 +69,7 @@ class Robot:
             self._frozen = False
             self._carry: str | None = None
             self.live: Live | None = None
+            self.watch, self.holding_now = Watch(s.world, s), None
             self.min_vessel = s.vessel_distance(self.data)
             self.vessel_now = self.min_vessel
             for _ in range(50):
@@ -96,8 +100,12 @@ class Robot:
             for o in self.scene.objects:
                 p, yaw = self.scene.object_pose(self.data, o)
                 objs[o] = (float(p[0]), float(p[1]), float(p[2]), yaw)
-            return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4])),
-                              self.width_cmd, self.holding, objs, self.scene.objects, self.scene.world.stack)
+            w, tilt, held, slip = self.scene.world, math.pi - float(q[1] + q[2] + q[3]), self.holding, (0.0, 0.0)
+            if held and w.skills and abs(tilt) < 0.02:
+                slip = tuple(turned((objs[held][0] - x, objs[held][1] - y), float(q[4] - q[0])))
+            return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4]), tilt if abs(tilt) > 0.02 else 0.0),
+                              self.width_cmd, held, objs, self.scene.objects, w.stack, w.high, tuple(w.solid),
+                              self.watch.facts(self.data) | dict(paper=self.watch.ink), w.tray_floor, slip)
 
     @property
     def busy(self) -> bool:
@@ -121,6 +129,8 @@ class Robot:
                                                            for p, y in [self.scene.object_pose(self.data, o)]})
         self._live_i += 1
         self.cmd_q = self._from + (self._to - self._from) * ((self._live_i - 1) % n + 1) / n
+        if self.live.fist:                       # keys are pressed with closed fingers
+            self.width_cmd = max(0.0, self.width_cmd - 0.16 * self.scene.model.opt.timestep)
 
     # ---- running a plan --------------------------------------------------
     def start(self, plan: Plan) -> bool:
@@ -132,11 +142,13 @@ class Robot:
             if self.live:
                 self.live.halt()
             self.min_vessel = self.scene.vessel_distance(self.data, self.holding)
+            self.watch.begin()
             self._next()
             return True
 
     def _finish(self, status: str, reason: str = "") -> None:
-        self.plan, self.outcome, self._carry = None, Outcome(status, reason), None
+        result = self.watch.finish(self.plan, self.data) if status == "done" and self.plan else None
+        self.plan, self.outcome, self._carry = None, Outcome(status, reason, result), None
 
     def _next(self) -> None:
         self._index += 1
@@ -152,7 +164,7 @@ class Robot:
             travel = np.abs(np.diff(self._path, axis=0)).max(axis=1)
             self._s = np.concatenate([[0], np.cumsum(travel)])
             speed = C.MAX_JOINT_SPEED * (C.CARRY_SPEED if step.held else 1.0)
-            self._dur = max(0.25, 1.875 * self._s[-1] / speed)
+            self._dur = max(0.25, 1.875 * self._s[-1] / speed) if step.t is None else step.t[-1]
         else:
             self._dur = 0.45
 
@@ -161,9 +173,12 @@ class Robot:
         self._t += dt
         step = self._step
         if isinstance(step, Move):
-            u = min(1.0, self._t / self._dur)
-            s = self._s[-1] * u**3 * (10 - 15 * u + 6 * u * u)     # smooth start and stop
-            self.cmd_q = np.array([np.interp(s, self._s, self._path[:, j]) for j in range(5)])
+            if step.t is not None:                                 # drawing and music have their own timing
+                s, by = min(self._t, self._dur), step.t
+            else:
+                u = min(1.0, self._t / self._dur)
+                s, by = self._s[-1] * u**3 * (10 - 15 * u + 6 * u * u), self._s     # smooth start and stop
+            self.cmd_q = np.array([np.interp(s, by, self._path[:, j]) for j in range(5)])
             if self._t >= self._dur + C.SETTLE_TIME:
                 if step.held and not self._touching(step.held):
                     self._finish("failed", f"The {step.held} slipped out of the gripper.")
@@ -208,11 +223,14 @@ class Robot:
             self.steps += 1
             if self.steps % self.MONITOR_EVERY == 0:
                 self.vessel_now = s.vessel_distance(self.data, self.holding if self.live else self._carry)
+                if s.world.skills:
+                    self.holding_now = self._carry or (self.holding if self.live else None)
+                    self.watch.update(self)
                 self.min_vessel = min(self.min_vessel, self.vessel_now)
                 if self.guard and (self.plan is not None or self.live) and self.vessel_now < C.GUARD_MARGIN:
                     self.latch.trigger("runtime guard", "the arm came too close to the vessel zone")
 
-    def run(self, plan: Plan, max_seconds: float = 60.0, on_tick=None) -> Outcome:
+    def run(self, plan: Plan, max_seconds: float = 180.0, on_tick=None) -> Outcome:
         """Runs a plan to the end, as fast as the computer can (tests and evaluation)."""
         if not self.start(plan):
             return Outcome("stopped" if self.latch.is_set() else "failed", "The robot is stopped or busy.")

@@ -66,6 +66,7 @@ export class Stage {
   shape(g) {
     const [a, b, c] = g.size;
     if (g.kind === 'box') return new RoundedBoxGeometry(a * 2, b * 2, c * 2, 4, Math.min(a, b, c) * (g.name === 'gauze_pad' || g.name === 'roll_body' ? 0.75 : g.name.endsWith('_cube') ? 0.16 : 0.32));
+    if (g.kind === 'sphere') return new THREE.SphereGeometry(a, 20, 14);
     if (g.kind === 'capsule') return new THREE.CapsuleGeometry(a, b * 2, 12, 36).rotateX(Math.PI / 2);
     const e = Math.min(a, b) * 0.16, pts = [[0, -b], [a - e, -b]];
     for (let i = 1; i <= 5; i++) { const t = i / 5 * Math.PI / 2; pts.push([a - e + e * Math.sin(t), -b + e - e * Math.cos(t)]); }

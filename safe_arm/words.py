@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 SYNONYMS = {
     "needle": ("needle", "suture needle"),
@@ -36,13 +37,34 @@ ACTION_VERBS = {
     "move": VERBS["move"],
     "home": VERBS["home"],
 }
+# What the robot can do in some scenes only, and the words that ask for it.
+SKILLS = {
+    "draw": r"draw|sketch|paint|doodle", "write": r"write|spell|sign",
+    "erase": r"erase|(new|fresh|clean|empty) (sheet|paper|page)|clear the (sheet|paper|page)|start over",
+    "play": r"play|perform", "press": r"press|push|tap|ring|hit|touch|play|bang|beat", "pour": r"pour|tip|empty|fill|serve",
+    "wipe": r"wipe|clean|mop|scrub|dry", "look": r"look|show|inspect|examine|zoom|see|view|watch", "wave": r"wave|greet|say (hi|hello)",
+    "dance": r"dance|groove|boogie", "tidy": r"tidy|clean up|(put|bring|clear) everything|put (it|them) all|sort everything|finish",
+}
+ACTION_VERBS |= SKILLS
 NUMBER_WORDS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve".split())} | {"fifteen": 15, "twenty": 20, "thirty": 30}
 _NUM = re.compile(r"-?\d+(?:\.\d+)?")
 
 
+def unsupported(text: str, skills: tuple = ()) -> str | None:
+    """The first word that asks for something this robot cannot do in this scene."""
+    able = re.compile(r"\b(" + "|".join(SKILLS[s] for s in skills) + r")\b", re.I) if skills else None
+    return next((m.group(1) for m in UNSUPPORTED.finditer(text) if not (able and able.fullmatch(m.group(1)))), None)
+
+
 def normalise(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\u2019", "'").strip().lower())
+
+
+def fold(text: str) -> str:
+    """Letters without capitals, accents and spelling variants, for comparing words in any of the languages."""
+    t = unicodedata.normalize("NFD", text.lower().replace("\u0153", "oe").replace("\u2019", "'"))
+    return unicodedata.normalize("NFC", re.sub(r"[\u0300-\u036f\u093c\u200c\u200d]", "", t).replace("\u0901", "\u0902"))
 
 
 def is_stop(text: str) -> bool:
