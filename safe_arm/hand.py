@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from .palm import AREA, hand_size
+from .palm import AREA, hand_size, steering_point
 
 LEFT, RIGHT, TOP, BOTTOM = AREA     # part of the picture that covers the whole table
 X_NEAR, X_FAR, Y_HALF = 0.10, 0.50, 0.40
@@ -36,9 +36,9 @@ class HandPilot:
             return None, None
         p = max(hands, key=hand_size)         # the nearest hand
         s = hand_size(p)
-        self.shape = [[round(-(q[0] - p[5][0]) / s, 3), round((q[1] - p[5][1]) / s, 3), round((q[2] - p[5][2]) / s, 3)] for q in p]
-        # The knuckle hardly moves during a pinch, so grabbing does not shift the aim.
-        u, v = 1 - p[5][0] / width, p[5][1] / height                 # mirrored, like a mirror
+        cx, cy = steering_point(p)
+        self.shape = [[round(-(q[0] - cx) / s, 3), round((q[1] - cy) / s, 3), round((q[2] - p[5][2]) / s, 3)] for q in p]
+        u, v = 1 - cx / width, cy / height                           # mirrored, like a mirror
         y = ((u - LEFT) / (RIGHT - LEFT) * 2 - 1) * Y_HALF
         x = X_NEAR + (v - TOP) / (BOTTOM - TOP) * (X_FAR - X_NEAR)
         x, y = max(X_NEAR, min(X_FAR, x)), max(-Y_HALF, min(Y_HALF, y))

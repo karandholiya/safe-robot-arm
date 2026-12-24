@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from safe_arm.hand import CONFIRM, HandPilot
+from safe_arm.hand import CONFIRM, LEFT, RIGHT, Y_HALF, HandPilot
 
 
 def hand(u=0.5, v=0.5, gap=0.8, size=100, w=640, h=480):
@@ -122,10 +122,10 @@ def test_a_still_hand_is_steady_and_a_fast_hand_is_followed_quickly():
     for _ in range(200):                                                  # a still hand with camera noise
         du, dv = rng.normal(0, 0.004, 2)
         out.append(p.update([hand(u=0.5 + du, v=0.5 + dv)], 640, 480, False)[0])
-        raw.append(du / 0.64 * 0.8)
+        raw.append(du / (RIGHT - LEFT) * 2 * Y_HALF)
     assert np.std([y for _, y in out[20:]]) < 0.6 * np.std(raw)
     for _ in range(4):
-        far = p.update([hand(u=0.75)], 640, 480, False)[0]
+        far = p.update([hand(u=0.5 + 0.31 / (2 * Y_HALF) * (RIGHT - LEFT))], 640, 480, False)[0]
     assert far[1] > 0.28                                                  # 0.31 is the goal, after four pictures
 
 
@@ -135,3 +135,15 @@ def test_the_aim_does_not_move_during_a_pinch():
     before = p.point
     p.update([hand(gap=0.1)], 640, 480, False)
     assert math.dist(p.update([hand(u=0.53, gap=0.1)], 640, 480, False)[0], before) < 0.004
+
+
+def test_a_finger_outside_the_picture_does_not_hide_a_stop_palm():
+    """At the edge of the picture the detector guesses the little finger too short."""
+    from safe_arm.palm import is_open_palm, is_spread_palm
+    p = fingers_up(1.3)
+    p[18], p[19], p[20] = [360, 285, 0], [365, 278, 0], [368, 275, 0]          # bent, as it is reported out there
+    assert not is_open_palm(p) and not is_open_palm(p, (640, 480))             # seen and bent: not a stop
+    assert is_open_palm(p, (366, 480)) and is_spread_palm(p, (366, 480))       # its tip is outside: it cannot be judged
+    pinching = fingers_up(0.6)
+    pinching[18], pinching[19], pinching[20] = p[18], p[19], p[20]
+    assert not is_spread_palm(pinching, (366, 480))                            # steering at the edge is still no stop

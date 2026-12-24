@@ -15,23 +15,27 @@ from .stop import StopLatch
 HAND_MODEL = MODEL_DIR / "hand_landmarker.task"
 FRAMES_NEEDED = 2          # pictures in a row, so one bad detection does not stop the robot
 CAMERA_TIMEOUT = 1.0       # seconds without a picture before we stop
-AREA = (0.18, 0.82, 0.22, 0.80)          # left, right, top, bottom
+AREA = (0.12, 0.88, 0.16, 0.82)          # left, right, top, bottom: as large as pinch and stop palm still allow at its edges
 BONES = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14),
          (14, 15), (15, 16), (13, 17), (0, 17), (17, 18), (18, 19), (19, 20))
 _FINGERS = ((5, 6, 8), (9, 10, 12), (13, 14, 16), (17, 18, 20))   # knuckle, middle joint, tip
 
 
-def is_open_palm(p) -> bool:
-    """p holds 21 (x, y, z) hand points. Four straight fingers and a thumb held away from the palm."""
+def is_open_palm(p, picture: tuple = ()) -> bool:
+    """p holds 21 (x, y, z) hand points. Four straight fingers and a thumb held away from the palm.
+
+    The detector only guesses points outside the picture (width, height), usually too close to the hand.
+    So one or two fingers that end out there do not have to look straight.
+    """
     def d(a, b):
         return math.dist(p[a], p[b])
 
     size = d(0, 9)
     if size < 1e-6:
         return False
-    straight = sum(d(tip, mcp) > 0.9 * (d(mcp, pip) + d(pip, tip)) and d(0, tip) > 1.25 * d(0, pip)
-                   for mcp, pip, tip in _FINGERS)
-    return straight == 4 and d(4, 5) > 0.45 * size
+    straight = [d(tip, mcp) > 0.9 * (d(mcp, pip) + d(pip, tip)) and d(0, tip) > 1.25 * d(0, pip) for mcp, pip, tip in _FINGERS]
+    unseen = [bool(picture) and not (0 <= p[tip][0] <= picture[0] and 0 <= p[tip][1] <= picture[1]) for *_, tip in _FINGERS]
+    return all(a or b for a, b in zip(straight, unseen)) and sum(straight) >= 2 and d(4, 5) > 0.45 * size
 
 
 SPREAD = 0.95              # thumb tip to index tip, compared with the size of the hand
@@ -45,19 +49,24 @@ def hand_size(p) -> float:
     return max(math.dist(p[0], p[9]), 1.3 * math.dist(p[5], p[17]), 1e-6)
 
 
-def is_spread_palm(p) -> bool:
+def steering_point(p) -> tuple[float, float]:
+    """Between the first two knuckles. They hardly move during a pinch, and thumb and little finger are equally far away."""
+    return (p[5][0] + p[9][0]) / 2, (p[5][1] + p[9][1]) / 2
+
+
+def is_spread_palm(p, picture: tuple = ()) -> bool:
     """While steering by hand: an open palm with the thumb far from the index finger.
 
     People pinch with the other three fingers up. Opening that pinch a little looks like an
     open palm, but the thumb stays near the index finger.
     """
-    return is_open_palm(p) and math.dist(p[4], p[8]) > SPREAD * hand_size(p)
+    return is_open_palm(p, picture) and math.dist(p[4], p[8]) > SPREAD * hand_size(p)
 
 
-def is_clear_stop(p) -> bool:
+def is_clear_stop(p, picture: tuple = ()) -> bool:
     """A spread palm that faces the camera with the fingers fanned out. Nobody does this by accident."""
     knuckles = math.dist(p[5], p[17])
-    return is_spread_palm(p) and math.dist(p[8], p[20]) > FAN * knuckles and math.dist(p[0][:2], p[9][:2]) > knuckles
+    return is_spread_palm(p, picture) and math.dist(p[8], p[20]) > FAN * knuckles and math.dist(p[0][:2], p[9][:2]) > knuckles
 
 
 class SteeringStop:
@@ -66,15 +75,15 @@ class SteeringStop:
     def __init__(self) -> None:
         self.pinched, self.since = -9.0, None
 
-    def update(self, hands, now: float) -> bool:
+    def update(self, hands, now: float, picture: tuple = ()) -> bool:
         if any(math.dist(h[4], h[8]) < 0.35 * hand_size(h) for h in hands):
             self.pinched = now
-        if not any(is_spread_palm(h) for h in hands):
+        if not any(is_spread_palm(h, picture) for h in hands):
             self.since = None
             return False
         if self.since is None:
             self.since = now
-        clear = any(is_clear_stop(h) for h in hands) and now - self.pinched > AFTER_PINCH
+        clear = any(is_clear_stop(h, picture) for h in hands) and now - self.pinched > AFTER_PINCH
         return clear or now - self.since >= HOLD
 
 
@@ -96,7 +105,7 @@ class PalmDetector:
         self._t = max(self._t + 1, int(time.perf_counter() * 1000))
         found = self._hands.detect_for_video(self._mp.Image(self._mp.ImageFormat.SRGB, rgb), self._t)
         hands = [[(q.x * w, q.y * h, q.z * w) for q in hand] for hand in found.hand_landmarks]
-        return any(is_open_palm(h) for h in hands), hands
+        return any(is_open_palm(p, (w, h)) for p in hands), hands
 
     def close(self) -> None:
         self._hands.close()
@@ -176,7 +185,7 @@ class PalmWatcher:
                     self.latch.set_active("camera", False)
                 palm, hands = detect(bgr[:, :, ::-1].copy())
                 if self.steering and hands:
-                    palm = rule.update(hands, now)
+                    palm = rule.update(hands, now, (bgr.shape[1], bgr.shape[0]))
                 seen, misses = (seen + 1, 0) if palm else (0, misses + 1)
                 if seen >= FRAMES_NEEDED:
                     self.palm = True
@@ -205,13 +214,19 @@ class PalmWatcher:
         colour = (40, 40, 230) if palm else (80, 200, 80)
         if self.steering:                         # the part of the picture that covers the table
             h, w = img.shape[:2]
-            cv2.rectangle(img, (int(AREA[0] * w), int(AREA[2] * h)), (int(AREA[1] * w), int(AREA[3] * h)), (255, 255, 255), 2)
+            l, r, t, b = int(AREA[0] * w), int(AREA[1] * w), int(AREA[2] * h), int(AREA[3] * h)
+            cv2.rectangle(img, (l, t), (r, b), (255, 255, 255), 1, cv2.LINE_AA)
+            for x, y, sx, sy in ((l, t, 1, 1), (r, t, -1, 1), (l, b, 1, -1), (r, b, -1, -1)):       # strong corners
+                cv2.line(img, (x, y), (x + sx * 34, y), (255, 255, 255), 4)
+                cv2.line(img, (x, y), (x, y + sy * 34), (255, 255, 255), 4)
         for hand in hands:
             pt = [(int(x), int(y)) for x, y, _ in hand]
             for a, b in BONES:
                 cv2.line(img, pt[a], pt[b], colour, 4, cv2.LINE_AA)
             for k in (4, 8):                      # the two fingers that pinch
                 cv2.circle(img, pt[k], 11, (60, 200, 255), -1, cv2.LINE_AA)
+            if self.steering:                     # the point that steers
+                cv2.circle(img, tuple(int(c) for c in steering_point(hand)), 9, (255, 255, 255), 3, cv2.LINE_AA)
         ok, buf = cv2.imencode(".jpg", cv2.flip(img, 1), [cv2.IMWRITE_JPEG_QUALITY, 75])
         if ok:
             with self._lock:
