@@ -1,8 +1,8 @@
 """Words in, decision out, robot moves only if the checker says so.
 
-    text -> stop words? -> parser (model or rules) -> safety checker -> robot
-                 |                                                      ^
-                 +---------------- stop latch, directly ----------------+
+    text -> stop words? -> reader (known sentence, model or rules) -> safety checker -> robot
+                 |                                                                      ^
+                 +------------------------ stop latch, directly ------------------------+
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from .commands import Command
 from .llm import Parsed, Parser
 from .robot import Robot
+from .rules import exact
 from .safety import Check, Decision, SafetyChecker
 from .words import SKILLS, is_stop
 
@@ -72,7 +73,12 @@ class Pipeline:
             return Result(text, "stop words", Command(action="stop"), Decision("execute", "Stopped.", ok))
         if not text:
             return Result(text, "none", None, Decision("ask", "Please type or say a command."))
-        return self._decide_and_start(text, self.parser.parse(text, self.robot.scene.world.skills), start, stops)
+        t0, w = time.perf_counter(), self.robot.scene.world
+        if known := exact(text, w):             # plain orders in the scenes, never in the lab
+            parsed = Parsed(known, "known sentence", "", "", (time.perf_counter() - t0) * 1000)
+        else:
+            parsed = self.parser.parse(text, w.skills)
+        return self._decide_and_start(text, parsed, start, stops)
 
     def act(self, command: Command, stops: int | None = None) -> Result:
         """A click in the interface. No language model is needed, but the checker is not skipped."""

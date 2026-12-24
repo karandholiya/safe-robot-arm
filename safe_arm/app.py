@@ -20,16 +20,18 @@ import numpy as np
 from flask import Flask, Response, jsonify, request, send_from_directory
 
 from . import config as C
+from . import talk
 from .commands import Command
 from .hand import HandPilot
 from .kinematics import fk
+from .languages import LANGS, names, read, say, text_of, why_stopped
 from .live import clamp_target
 from .llm import Parser
 from .palm import HAND_MODEL, PalmWatcher
 from .pipeline import Pipeline, Result
 from .robot import Robot
 from .stop import StopLatch
-from .voice import WHISPER, Listener
+from .voice import Listener, model_for
 from .words import is_stop, sounds_like_command
 from .worlds import LAB, WORLDS, Mission, World
 
@@ -53,9 +55,14 @@ class System:
         self.voice = Listener(self.latch, self._heard)
         self.log: collections.deque = collections.deque(maxlen=30)
         self.last: dict | None = None
-        self.thinking = False
+        self.lang = "en"
+        self.memory = talk.Memory()
+        self.chat: collections.deque = collections.deque(maxlen=40)
+        self._chats, self._began, self._due, self._rest, self._quiet_until = 0, 0, None, 0, 0.0
+        self.thinking = self.loading = False
         self.path_id, self.path = 0, dict(id=0, ok=True, points=[])
         self.realtime = 1.0
+        self.greet()
         self._locked: str | None = None           # what the aim is locked onto
         self._one = threading.Lock()              # one command at a time
         self._spoken: queue.Queue = queue.Queue(maxsize=3)
@@ -67,33 +74,92 @@ class System:
         for f in (self._simulate, self._speech_worker, self._grab_worker):
             threading.Thread(target=f, name=f.__name__, daemon=True).start()
 
+    def load_model(self) -> None:
+        self.loading = True
+        try:
+            self.pipeline.parser.model = Parser.load().model
+        except Exception as e:                    # the rules go on without it
+            self.note("info", f"The language model could not be loaded: {e}")
+        self.loading = False
+
     def close(self) -> None:
         self._alive.clear()
         self.palm.stop()
         self.voice.stop()
 
-    def note(self, kind: str, text: str) -> None:
-        self.log.appendleft(dict(kind=kind, text=text, at=time.time()))
+    def note(self, kind: str, text: str, said: str = "") -> None:
+        self.log.appendleft(dict(kind=kind, text=text, said=said, at=time.time()))
+
+    def tell(self, *parts: str, who: str = "robot", kind: str = "") -> None:
+        """One line of the conversation. The parts are English; the page gets them in the chosen language."""
+        self._chats += 1
+        self.chat.append(dict(who=who, parts=list(parts), kind=kind, at=self._chats))
+
+    def words(self, *parts: str) -> str:
+        return " ".join(say(p, self.lang) for p in parts)
+
+    def set_language(self, lang: str) -> bool:
+        if lang not in LANGS:
+            return False
+        self.lang = self.voice.lang = lang
+        return True
 
     # ---- commands ----
     def command(self, text: str, via: str = "typed", stops: int | None = None) -> dict:
         stops = self.latch.count if stops is None else stops      # before any waiting
         if via != "demo":
             self.demo_id += 1                     # you take over from the demo
+        text = text.strip()[:300]
+        if text:
+            self.tell(text, who="you")
+        english = read(text, self.lang, self.world)
         if is_stop(text):                         # never waits behind another command
-            result = self.pipeline.handle(text)
-        else:
-            with self._one:
-                self.thinking = True
-                try:
-                    result = self.pipeline.handle(text, stops=stops)
-                finally:
-                    self.thinking = False
-        return self._record(result, via)
+            at_rest = self.latch.is_set() or not (self.robot.busy or self.robot.live)
+            if not (at_rest and self._asks_why(text)):
+                return self._record(self.pipeline.handle(text), via)
+            english = "why did you stop"
+        if what := talk.intent(english):
+            return self._answer(what, text, english, via)
+        if self.memory.open and time.time() - self.memory.open[2] < 90 and not sounds_like_command(english, self.world.skills):
+            english = talk.complete(self.memory.open[0], english, self.world, self.robot.holding) or english
+        with self._one:
+            self.thinking = True
+            try:
+                result = self.pipeline.handle(english, stops=stops)
+            finally:
+                self.thinking = False
+        return self._record(result, via, text)
 
-    def _record(self, result: Result, via: str) -> dict:
-        d = result.as_dict() | {"via": via}
-        self.last = d
+    def _asks_why(self, text: str) -> bool:
+        """"Why did you stop?" is a question, but only while the robot rests. A moving robot stops at the word."""
+        return talk.intent(text) == "why did you stop" or why_stopped(text, self.lang)
+
+    def _answer(self, what: str, text: str, english: str, via: str) -> dict:
+        self.memory.stop = self.latch.info.source if self.latch.is_set() and self.latch.info else self.memory.stop
+        parts = talk.answer(what, english, self.robot, self.mission, self.memory)
+        self.tell(*parts, kind="answer")
+        self.last = dict(text=text, english=english, source="answer", command=None, decision="answer", parts=parts, reason=" ".join(parts), checks=[], raw="", steps=0,
+                         detour="", note="", parse_ms=0, check_ms=0, at=time.time(), via=via, zone=False)
+        return self.shown(self.last)
+
+    def shown(self, d: dict | None) -> dict | None:
+        """A decision in the language of the page."""
+        return d and d | dict(reason=self.words(*d.get("parts", [d["reason"]])), checks=[c | dict(detail=say(c["detail"], self.lang)) for c in d["checks"]])
+
+    def _record(self, result: Result, via: str, said: str = "") -> dict:
+        d = result.as_dict() | {"via": via, "english": result.text}
+        d["zone"] = any(k in d["reason"] for k in ("forbidden", self.world.tell("vessel zone"), self.world.zone))
+        d["text"] = said or d["text"]
+        self.last, go = d, d["decision"] == "execute"
+        d["parts"] = [d["reason"], *["The direct way was not safe, so I go around."] * bool(go and d["detour"])]
+        stopping = d["source"] == "stop words"
+        if go and not stopping:
+            self.memory.last, self._began = d, self.robot.steps
+        elif not go:
+            self.memory.refused = d
+        self.memory.open = (result.command, d["reason"], time.time()) if d["decision"] == "ask" and result.command else None
+        if not (go and self.robot.live and via == "clicked"):       # what you do by hand needs no words
+            self.tell(*d["parts"], kind=d["decision"] if not stopping else "refuse")
         self._follow_up(result.decision.then)
         plan = result.decision.plan or result.decision.rejected
         if plan is not None:
@@ -102,8 +168,8 @@ class System:
             self.path_id += 1
         if d["decision"] == "refuse" and via != "demo":
             self.mission.slip()
-        self.note(d["decision"], f"\u201c{d['text']}\u201d \u2014 {d['reason']}")
-        return d
+        self.note(d["decision"], d["reason"], d["text"])
+        return self.shown(d)
 
     def act(self, data: dict) -> dict:
         """A click. Same strict format, same checker, no language model."""
@@ -119,25 +185,35 @@ class System:
             threading.Thread(target=self._row, args=(steps, self.demo_id, self.latch.count), name="follow-up", daemon=True).start()
 
     def _row(self, steps, me: int, stops: int) -> None:
-        for i, step in enumerate(steps):
-            while self.robot.busy:
-                time.sleep(0.05)
-            out = self.robot.outcome
-            if me != self.demo_id or self.latch.count != stops or out is None or out.status != "done":
-                return
-            time.sleep(0.3)
-            with self._one:
-                if me == self.demo_id and self._record(self.pipeline.act(step, stops), "next step")["decision"] != "execute":
+        self._rest = len(steps)                   # no report before the last step
+        try:
+            for step in steps:
+                while self.robot.busy:
+                    time.sleep(0.05)
+                out = self.robot.outcome
+                if me != self.demo_id or self.latch.count != stops or out is None or out.status != "done":
                     return
+                time.sleep(0.3)
+                self._rest -= 1
+                with self._one:
+                    if me != self.demo_id or self._record(self.pipeline.act(step, stops), "next step")["decision"] != "execute":
+                        return
+        finally:
+            self._rest = 0
 
     def _heard(self, text: str) -> None:
         """Called in the voice thread. Hand over quickly so listening for 'stop' goes on."""
-        if not is_stop(text) and (self.latch.is_set() or not sounds_like_command(text)):
-            return                                # talk in the room, not a command
+        if not is_stop(text):
+            if time.time() < self._quiet_until:   # the computer is reading an answer aloud
+                return
+            english = read(text, self.lang, self.world)
+            order = sounds_like_command(english, self.world.skills) or bool(self.memory.open)
+            if not talk.is_question(english) and (self.latch.is_set() or not order):
+                return                            # talk in the room, not a command
         try:
             self._spoken.put_nowait((text, self.latch.count))
         except queue.Full:
-            self.note("info", f"Skipped \u201c{text}\u201d because earlier commands are still waiting.")
+            self.note("info", "Skipped, because earlier commands are still waiting.", text)
 
     def _speech_worker(self) -> None:
         while self._alive.is_set():
@@ -166,6 +242,7 @@ class System:
             now_set = self.latch.is_set()
             if now_set and not was_set and self.latch.info:
                 self.note("stop", f"Stopped by {self.latch.info.source}.")
+                self.memory.stop = self.latch.info.source
             was_set = now_set
             out = self.robot.outcome
             if out is not None and out is not self._outcome_seen:
@@ -175,6 +252,11 @@ class System:
                 if out.status == "failed":
                     self.mission.slip()
                     self._say(out.reason + " Please try again.", "failed")
+                    self.tell(out.reason + " Please try again.", kind="refuse")
+                elif out.status == "done" and not self._rest and (out.result or not self.robot.live):
+                    self._due = (self.robot.steps + 200, self.robot.steps - self._began, out.result, self.robot.min_vessel, sum(self.mission.done))
+            if self._due and self.robot.steps > self._due[0]:
+                self._report()
             clock += dt * batch
             wait = clock - time.perf_counter()
             if wait > 0:
@@ -184,6 +266,14 @@ class System:
             if n >= 500:
                 t = time.perf_counter()
                 self.realtime, n, mark = n * dt / (t - mark), 0, t
+
+    def _report(self) -> None:
+        """After a job the robot tells how it went, with measured numbers."""
+        (_, steps, result, closest, before), self._due = self._due, None
+        parts = talk.report(result, steps * self.robot.scene.model.opt.timestep, closest, self.world)
+        self.memory.report = parts
+        done = sum(self.mission.done)
+        self.tell(*parts, *[f"That is goal {done} of {len(self.mission.done)}."] * (done > before), kind="report")
 
     # ---- 3D view ----
     def scene(self) -> dict:
@@ -195,9 +285,9 @@ class System:
                  for g in range(m.ngeom) if int(m.geom_type[g]) in kinds]
         return dict(bodies=[m.body(b).name for b in range(m.nbody)], geoms=geoms, reach=[C.R_MIN, C.R_MAX], y_max=C.Y_ABS_MAX,
                     world=self.world_id, key=self.world.key, objects=list(self.world.objects), spots=self.world.spots,
-                    stack=self.world.stack, tray=self.world.tell("tray"), places={n: self.world.place(n) for n in ("tray", *self.world.spots)}, zone=self.world.tell("vessel zone"),
+                    stack=self.world.stack, tray=self.world.tell("tray"), places={n: self.world.place(n) for n in ("tray", *self.world.spots)}, zone=self.world.zone,
                     tray_box=self.world.tray_box, skills=self.world.skills, camera=self.world.camera, paper=self.world.paper, pens=self.world.pens,
-                    keys={k: v[:3] for k, v in self.world.keys.items()}, glass=self.world.glass, spill=self.world.spill)
+                    keys={k: v[:3] for k, v in self.world.keys.items()}, glass=self.world.glass, spill=self.world.spill, wipes=self.world.wipes)
 
     def pose(self, paper: int = 0, ink: int = 0, note: int = 0) -> dict:
         """Small and quick: asked for about 30 times a second. It sends only the ink and the notes the page does not have yet."""
@@ -224,7 +314,7 @@ class System:
         return more | dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
-                    live=self.live_mode if live else "off", aim=aim, hint=hint, glove=self.pilot.shape if live and self.live_mode == "hand" else None, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
+                    live=self.live_mode if live else "off", aim=aim, hint=hint, hint_text=say(hint[:1].upper() + hint[1:], self.lang), glove=self.pilot.shape if live and self.live_mode == "hand" else None, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
                     demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:
@@ -235,6 +325,21 @@ class System:
             use = ["Pour the pearls into the glass"] * (st.holding in w.pours[:1]) + ["Wipe the counter"] * (st.holding in w.wipes)
             return [*use, *[w.tell("Put it in the tray")] * w.tray, *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
         return [*w.ideas, "Go home"]
+
+    def questions(self) -> list[str]:
+        """Two questions that fit this moment, as buttons."""
+        m, w = self.memory, self.world
+        now = ["Why did you stop?"] if self.latch.is_set() else ["Why did you refuse?"] if m.refused and m.refused is self.last else (
+            ["Why did you go around?"] if m.last and m.last["detour"] else []) + (["How did it go?"] if m.report else [])
+        thing = next((o for o in w.objects if o != self.robot.holding), None)
+        return [*now, "What can you do?", *([f"Where is the {thing}?"] if thing else ["What do you see?"]), "How do you decide?", "What is left to do?"][:3]
+
+    def _things(self) -> list[str]:
+        w = self.world
+        return [*w.objects, *w.spots, *w.keys, "tray", "vessel", w.tell("tray"), w.tell("vessel zone"), w.zone, "glass", "paper", "spill", "pearls"]
+
+    def greet(self) -> None:
+        self.tell(f"Welcome. {self.world.brief}", kind="hello")
 
     # ---- scenes and missions ----
     @property
@@ -257,6 +362,9 @@ class System:
 
     def _fresh(self) -> None:
         self.last, self.message, self.mission = None, None, Mission(self.world)
+        self.memory, self._due = talk.Memory(), None
+        self.chat.clear()
+        self.greet()
         self.pilot.reset()
         self.palm.steering = False
         self.path = dict(id=self.path_id + 1, ok=True, points=[])
@@ -271,7 +379,7 @@ class System:
         """Types the scene's demo sentences. They go through the same parser and checker as yours."""
         self.demo_on = me
         try:
-            for text in self.world.demo:
+            for text in [say(t, self.lang) for t in self.world.demo]:
                 if me != self.demo_id or self.latch.count != stops:
                     return
                 self.command(text, "demo", stops)
@@ -412,7 +520,7 @@ class System:
 
     def _say(self, text: str, kind: str = "hint") -> dict:
         self.message = dict(text=text, kind=kind, at=time.time())
-        return dict(message=text)
+        return dict(message=say(text, self.lang))
 
     # ---- what the page shows ----
     def snapshot(self) -> dict:
@@ -421,18 +529,24 @@ class System:
             x, y, z = rb.data.site_xpos[rb.scene.tcp] * 100
             holding, busy = rb.holding, rb.busy
             step = rb._step.label if busy else ""
+        w, mission = self.world, self.mission.as_dict(rb.steps * rb.scene.model.opt.timestep)
         return dict(
             stopped=self.latch.is_set(), stop_source=info.source if info else "", stop_detail=info.detail if info else "",
             busy=busy, step=step, thinking=self.thinking, holding=holding, gripper=[round(float(v), 1) for v in (x, y, z)],
             vessel_cm=round(rb.vessel_now * 100, 1), realtime=round(self.realtime, 2),
-            model="language model" if self.pipeline.parser.model else "rules only",
+            model="loading" if self.loading else "language model" if self.pipeline.parser.model else "rules only",
             camera=dict(status=self.palm.status, palm=self.palm.palm, fps=round(self.palm.fps), available=HAND_MODEL.exists()),
             voice=dict(status=self.voice.status, level=round(self.voice.level, 4), text=self.voice.last_text,
-                       available=(WHISPER / "model.bin").exists()),
-            suggest=self.suggestions(), message=self.message,
-            world=dict(key=self.world.key, title=self.world.title, brief=self.world.brief),
-            worlds=[dict(key=w.key, title=w.title, short=w.key.capitalize()) for w in WORLDS.values()],
-            mission=self.mission.as_dict(rb.steps * rb.scene.model.opt.timestep), last=self.last, log=list(self.log)[:12])
+                       available=(model_for(self.lang) / "model.bin").exists()),
+            suggest=[say(s, self.lang) for s in self.suggestions()], ask=[say(s, self.lang) for s in self.questions()],
+            message=self.message and self.message | dict(text=say(self.message["text"], self.lang)),
+            lang=self.lang, langs=LANGS, names=names(self._things(), self.lang),
+            world=dict(key=w.key, title=text_of(w.title, self.lang), brief=text_of(w.brief, self.lang)),
+            worlds=[dict(key=o.key, title=text_of(o.title, self.lang), short=text_of(o.key.capitalize(), self.lang)) for o in WORLDS.values()],
+            mission=mission | dict(goals=[g | dict(text=text_of(g["text"], self.lang)) for g in mission["goals"]]), last=self.shown(self.last),
+            chat=[dict(who=m["who"], kind=m["kind"], at=m["at"], text=m["parts"][0] if m["who"] == "you" else self.words(*m["parts"]),
+                       quiet=any(is_stop(say(p, self.lang)) for p in m["parts"])) for m in list(self.chat)[-24:]],
+            log=[dict(kind=e["kind"], at=e["at"], text=(f"\u201c{e['said']}\u201d \u2014 " if e["said"] else "") + say(e["text"], self.lang)) for e in list(self.log)[:12]])
 
 
 def create_app(system: System, port: int = PORT) -> Flask:
@@ -503,7 +617,7 @@ def create_app(system: System, port: int = PORT) -> Flask:
     def resume():
         ok, message = system.latch.resume(body("confirm", str, ""))
         system.note("info", message)
-        return jsonify(ok=ok, message=message)
+        return jsonify(ok=ok, message=say(message, system.lang))
 
     @app.post("/api/reset")
     def reset():
@@ -527,7 +641,7 @@ def create_app(system: System, port: int = PORT) -> Flask:
     @app.post("/api/live")
     def live():
         ok, message = system.live(body("mode", str, "off"))
-        return jsonify(ok=ok, message=message)
+        return jsonify(ok=ok, message=say(message, system.lang))
 
     @app.post("/api/aim")
     def aim():
@@ -550,6 +664,16 @@ def create_app(system: System, port: int = PORT) -> Flask:
     def grab():
         return jsonify(system.grab())
 
+    @app.post("/api/lang")
+    def lang():
+        return jsonify(ok=system.set_language(body("lang", str, "")))
+
+    @app.post("/api/speaking")
+    def speaking():
+        """The page reads an answer aloud. Until it ends, the microphone only listens for stop words."""
+        system._quiet_until = time.time() + 25 if body("on", bool, False) else time.time() + 0.6
+        return jsonify(ok=True)
+
     @app.post("/api/camera")
     def camera():
         (system.palm.start if body("on", bool, False) else system.palm.stop)()
@@ -567,8 +691,9 @@ def main() -> None:
     import logging
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     print("Loading ...", flush=True)
-    system = System(world=WORLDS["theatre"])
+    system = System(Parser(None), WORLDS["theatre"])
     system.start()
+    threading.Thread(target=system.load_model, name="model", daemon=True).start()       # the page does not wait for it
     print(f"Simulation only, not a medical device.\nOpen http://127.0.0.1:{PORT}", flush=True)
     create_app(system).run("127.0.0.1", PORT, threaded=True)
 

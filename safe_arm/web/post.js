@@ -34,6 +34,15 @@ export class Post {
         #include <colorspace_fragment>
       }`, {toneMapped: true});
   }
+  // The small second picture: taken a few times a second, shown in every frame with round corners.
+  shoot(scene, cam, to) { const s = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(to); this.r.render(scene, cam); this.r.setRenderTarget(null); this.r.shadowMap.autoUpdate = s; }
+  inset(map, {x, y, w, h}, full) {
+    this.mSmall ??= pass({map: null, box: new THREE.Vector2()}, `uniform sampler2D map; uniform vec2 box; void main(){ vec2 q = abs(u - 0.5) * box - box * 0.5 + 12.0; float d = length(max(q, 0.0)) - 12.0; if (d > 0.0) discard; vec2 e = u - 0.5; gl_FragColor = vec4(texture2D(map, u).rgb * (1.0 - dot(e, e) * 0.7), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`, {toneMapped: true});
+    const r = this.r, auto = r.autoClear, v = (this.v4 ??= new THREE.Vector4()); r.getViewport(v); r.autoClear = false; r.setViewport(x, full - y - h, w, h); this.go(this.mSmall, null, {map, box: [w, h]}); r.setViewport(v); r.autoClear = auto;
+  }
   size(w, h) {
     w = Math.max(4, Math.floor(w)); h = Math.max(4, Math.floor(h)); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.main.setSize(w, h);
     const s = (k, ...o) => o.forEach(x => x.setSize(Math.ceil(w / k), Math.ceil(h / k))); s(2, this.ao, this.ao2); s(4, this.soft, this.soft2); s(6, this.g1, this.g3); s(16, this.g2, this.g4);

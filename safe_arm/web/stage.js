@@ -4,35 +4,41 @@ import {OrbitControls} from './vendor/OrbitControls.js';
 import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
 import {Post} from './post.js';
-import {Glove, model, tabletop, tray} from './real.js';
-import {LOOK, detail, glow, skin, surroundings} from './kits.js';
+import {light, ready} from './assets.js';
+import {Glove, tabletop, tray} from './real.js';
+import {LOOK, detail, skin} from './kits.js';
+import {PHOTO, TURN, surroundings} from './rooms.js';
+import {Paper, Spill} from './play.js';
+import {thing} from './stuff.js';
 
 const DELAY = 70;                    // ms behind the newest pose, so movement stays smooth
-const VIEW = {free: [new THREE.Vector3(1.02, -0.62, 0.60).normalize(), new THREE.Vector3(0.23, 0.01, 0.17)],
+const VIEW = {free: [new THREE.Vector3(1.02, -0.58, 0.46).normalize(), new THREE.Vector3(0.22, 0.0, 0.17)],
   pilot: [new THREE.Vector3(1.0, 0, 0.98).normalize(), new THREE.Vector3(0.24, 0, 0.08)]};      // straight on: right is right
 const STATUS = {ready: '#3ddc97', busy: '#4da3ff', think: '#ffb020', stop: '#ff3b30', live: '#ffffff'};
 const flat = (c, o) => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false});
 
 export class Stage {
   constructor(box, on) {
-    Object.assign(this, {box, on, poses: [], bodies: [], pickable: [], mode: null, offset: null, flash: -1e9, trailEnd: 0, inset: [0, 0, 0], pilot: false, bits: []});
+    Object.assign(this, {box, on, poses: [], bodies: [], pickable: [], mode: null, offset: null, flash: -1e9, trailEnd: 0, inset: [0, 0, 0], pilot: false, bits: [], eyeAt: null, swap: false, eyeTime: 0});
     const r = this.r = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
     this.sharp = Math.min(devicePixelRatio, 1.5); this.pace = {sum: 0, n: 0, good: 0, need: 4}; r.setPixelRatio(this.sharp); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; box.prepend(r.domElement);
-    const s = this.scene = new THREE.Scene(); s.environment = this.env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentRotation.x = Math.PI / 2;
+    const s = this.scene = new THREE.Scene(); s.environment = this.env = this.studio = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     this.sun = new THREE.SpotLight('#fff', 9, 0, 0.52, 0.85, 0); this.sun.position.set(0.35, -0.75, 1.9); this.sun.target.position.set(0.27, 0, 0); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096); this.sun.shadow.radius = 4; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.004; this.sun.shadow.camera.near = 0.5; this.sun.shadow.camera.far = 4;
     this.back = new THREE.DirectionalLight('#fff', 1.1); this.back.position.set(-1.4, 0.9, 1.1); s.add(this.sun, this.sun.target, this.back);
-    this.cam = new THREE.PerspectiveCamera(33, 1, 0.05, 80); this.cam.up.set(0, 0, 1);
+    this.cam = new THREE.PerspectiveCamera(33, 1, 0.05, 80); this.cam.up.set(0, 0, 1); this.small = new THREE.PerspectiveCamera(33, 4 / 3, 0.05, 80); this.cam.layers.enable(1); this.small.layers.enable(1);      // layer 1: drawn for you, not seen by the arm's camera
+    this.eye = this.lens(); this.eyePic = new THREE.WebGLRenderTarget(480, 360, {type: THREE.HalfFloatType, samples: 4});
     this.post = new Post(r); this.glove = new Glove(); s.add(this.glove.group); this.xray = new THREE.MeshBasicMaterial({color: '#7fe9ff', transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, visible: false});
     this.orbit = new OrbitControls(this.cam, r.domElement);
     Object.assign(this.orbit, {enableDamping: true, dampingFactor: 0.09, minDistance: 0.7, maxDistance: 3.0, maxPolarAngle: 1.5, enablePan: false});
+    this.focus = null; this.orbit.addEventListener('start', () => { this.fit = false; this.move.t = 1; });      // your own view is left alone until you reset it
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     new ResizeObserver(() => this.resize()).observe(box);
     r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 500); });
     let down = null; const el = r.domElement;
-    el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (this.pilot) this.on.aim(this.table(e)); });
-    el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) this.pilot ? this.on.grab() : this.on.click(this.hit(e)); down = null; });
+    el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (this.pilot) { el.setPointerCapture(e.pointerId); this.on.press(true, this.table(e)); } });
+    const up = e => { if (this.pilot) { if (down) this.on.press(false, this.table(e)); } else if (down && !this.swap && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) this.on.click(this.hit(e)); down = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('pointermove', e => this.pilot ? this.on.aim(this.table(e)) : this.hover(e)); el.addEventListener('pointerleave', () => { this.ghost.visible = false; this.on.hover(null); });
     const ring = (a, b, c, o) => new THREE.Mesh(new THREE.RingGeometry(a, b, 56), flat(c, o));
     this.ring = ring; this.ghost = new THREE.Group(); this.ghost.add(ring(0.021, 0.026, '#fff', 0.95), ring(0, 0.021, '#fff', 0.2));
@@ -42,25 +48,37 @@ export class Stage {
     s.add(this.ghost, this.halo, this.aim, this.drop, this.trail); this.view(true); r.setAnimationLoop(() => this.frame());
   }
 
+  // ---- the camera on the arm: beside the gripper, tilted towards its tip ----
+  lens() {
+    const c = new THREE.PerspectiveCamera(70, 4 / 3, 0.012, 80), a = THREE.MathUtils.degToRad(24), back = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), up = new THREE.Vector3(-Math.cos(a), 0, Math.sin(a));
+    c.position.set(-0.034, 0, 0.076); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(back), up, back)); return c;
+  }
+  setEye(at, swap) { this.eyeAt = this.info?.camera ? at : null; swap = !!swap && !!this.eyeAt && !this.pilot; if (swap !== this.swap) { this.swap = swap; this.orbit.enabled = !swap && !this.pilot; this.eyeTime = 0; this.resize(); } }
+  inView() {                       // which objects the arm's camera has in its picture, taken from the simulation
+    if (!this.info?.camera || !this.eye.parent) return []; const v = new THREE.Vector3(); return this.info.objects.filter(o => { const b = this.bodies[this.names.indexOf(o)]; if (!b) return false; v.copy(b.position).project(this.eye); return v.z < 1 && Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.96; });
+  }
+
   // ---- camera ----
   setInset(...v) { if (v.some((x, i) => x !== this.inset[i])) { this.inset = v; this.resize(); } }
-  setPilot(on) { if (on === this.pilot) return; this.pilot = on; this.orbit.enabled = !on; this.ghost.visible = false; this.r.domElement.style.cursor = on ? 'crosshair' : ''; this.view(); }
-  view(now) { this.move = {from: this.cam.position.clone(), aim: this.orbit.target.clone(), t: now ? 1 : 0}; this.fit = true; this.resize(); }
+  setPilot(on) { if (on === this.pilot) return; this.pilot = on; if (on) this.setEye(this.eyeAt, false); this.orbit.enabled = !on; this.ghost.visible = false; this.r.domElement.style.cursor = on ? 'crosshair' : ''; this.view(); }
+  view(now) { this.move = {from: this.cam.position.clone(), aim: this.orbit.target.clone(), t: now ? 1 : 0, time: this.focus ? 1.5 : 0.8}; this.fit = true; this.resize(); }
+  look_at(at) { const k = at && at.join(); if (k === (this.focus && this.focus.join()) || this.pilot && at) return; this.focus = at; if (this.fit) this.view(); }      // closer to where the work is
   spot() {
     const w = this.box.clientWidth, h = Math.max(200, this.box.clientHeight - this.inset[0] - this.inset[1]), v = THREE.MathUtils.degToRad(this.cam.fov) / 2, per = Math.tan(v) / (this.box.clientHeight / 2);
     const [dir, aim] = VIEW[this.pilot ? 'pilot' : 'free'], half = Math.min(Math.atan(per * h / 2), Math.atan(per * (w - this.inset[2] * 0.8) / 2));
-    return [aim.clone().addScaledVector(dir, Math.min(3.0, (this.pilot ? 0.53 : 0.55) / Math.sin(half))), aim];
+    const at = aim.clone(), far = Math.min(3.0, (this.pilot ? 0.53 : 0.55) / Math.sin(half)), f = !this.pilot && this.focus; if (f) at.lerp(new THREE.Vector3(f[0], f[1], 0.05), 0.8);
+    return [at.clone().addScaledVector(dir, f ? far * f[2] : far), at];
   }
   resize() {
     const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
-    this.r.setSize(w, h); this.post.size(w * this.r.getPixelRatio(), h * this.r.getPixelRatio()); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, -this.inset[2] / 2, (this.inset[1] - this.inset[0]) / 2, w, h); this.cam.updateProjectionMatrix();
+    this.r.setSize(w, h); this.post.size(w * this.r.getPixelRatio(), h * this.r.getPixelRatio()); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, -this.inset[2] / 2, (this.inset[1] - this.inset[0]) / 2, w, h); this.cam.updateProjectionMatrix(); this.eye.aspect = this.swap ? w / h : 4 / 3; this.eye.fov = this.swap && w > h ? 52 : 70; this.eye.updateProjectionMatrix();
     if (this.fit && this.move.t >= 1) { const [p, a] = this.spot(); this.cam.position.copy(p); this.orbit.target.copy(a); this.orbit.update(); }
   }
 
   // ---- building a scene ----
   clear() {
     for (const o of this.bits) { this.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) x.map?.dispose(); }); }     // materials stay, so their compiled shaders are reused
-    this.bits = []; this.pickable = []; this.poses = []; this.bodies = []; this.offset = null; this.setPath(null);
+    this.eye.removeFromParent(); this.paper = this.spill = this.zone = null; this.bits = []; this.pickable = []; this.poses = []; this.bodies = []; this.offset = null; this.setPath(null);
   }
   measured(on) { this.xray.visible = on; }      // the exact shapes the safety checker uses
   shape(g) {
@@ -74,10 +92,11 @@ export class Stage {
     pts.push([0, b]); return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 56).rotateX(Math.PI / 2);
   }
   // Compiling shaders can take seconds. Do it in the background and draw only when they are ready.
-  async open(data) { this.hold = true; try { this.build(data); for (const b of this.bodies) b.visible = true; this.r.setRenderTarget(this.post.main); await this.r.compileAsync(this.scene, this.cam); for (const b of this.bodies) b.visible = false; } finally { this.hold = false; } }
+  async open(data) {
+    this.hold = true; try { this.env = PHOTO.has(data.key) ? await light(data.key, this.r) : this.studio; this.build(data); await ready(); for (const o of this.bits) o.traverse(m => { for (const x of [m.material].flat()) if (x?.map?.image) this.r.initTexture(x.map); }); for (const b of this.bodies) b.visible = true; this.r.setRenderTarget(this.post.main); await this.r.compileAsync(this.scene, this.cam); for (const b of this.bodies) b.visible = false; } finally { this.hold = false; } }
   build(data) {
-    this.clear(); this.info = data; this.names = data.bodies; const look = this.look = LOOK[data.key] || LOOK.lab, s = this.scene, keep = o => { s.add(o); this.bits.push(o); return o; };
-    s.background = new THREE.Color(look.bg); s.fog = new THREE.Fog(look.bg, ...look.fog); s.environmentIntensity = look.env; this.sun.color.set(look.sun); this.sun.intensity = look.sunI; this.back.color.set('#ffffff').lerp(new THREE.Color(look.accent), 0.3); this.back.intensity = 0.45;
+    this.clear(); this.info = data; this.names = data.bodies; const look = this.look = LOOK[data.key] || LOOK.lab, s = this.scene, turn = TURN[data.key] || 0, keep = o => { s.add(o); this.bits.push(o); return o; };
+    s.background = new THREE.Color(look.bg); s.fog = new THREE.Fog(look.bg, ...look.fog); s.environment = this.env; s.environmentIntensity = look.env; s.environmentRotation.set(Math.PI / 2, 0, turn, 'ZYX'); this.sun.color.set(look.sun); this.sun.intensity = look.sunI; this.back.color.set('#ffffff').lerp(new THREE.Color(look.accent), 0.3); this.back.intensity = 0.45;
     this.kit = keep(surroundings(data.key));
     this.lamp = new THREE.MeshBasicMaterial({color: STATUS.ready, toneMapped: false});
     this.bodies = data.bodies.map(n => { const o = new THREE.Group(); o.name = n; o.visible = false; return keep(o); });
@@ -86,7 +105,7 @@ export class Stage {
       if (zone) m.material.side = THREE.DoubleSide;
       m.position.set(...g.pos); m.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]); m.castShadow = !zone && g.name !== 'table'; m.receiveShadow = !zone;
       const own = data.bodies[g.body]; m.userData.part = zone || g.name === 'vessel_tube' ? 'vessel' : own === 'tray' ? 'tray' : data.objects.includes(own) ? own : g.name === 'table' ? 'table' : 'arm';
-      this.pickable.push(m); this.bodies[g.body].add(m); const real = g.name === 'table' ? tabletop(data.key, g.size) : model(g.name, g.size, this.lamp);
+      this.pickable.push(m); this.bodies[g.body].add(m); const real = g.name === 'table' ? tabletop(data.key, g.size) : thing(g.name, g.size, this.lamp, data.key);
       if (real) { m.material = this.xray; m.castShadow = m.receiveShadow = false; m.renderOrder = 5; m.add(real); } else if (own === 'tray') m.material = tray(data.key); else detail(g.name, m, g.size);
       if (zone) { this.zone = m; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({color: look.zone, transparent: true, opacity: 0.8, toneMapped: false}))); }
       if (!real && ['shoulder', 'elbow', 'wrist_hub'].includes(g.name)) for (const k of [-1, 1]) {
@@ -99,7 +118,9 @@ export class Stage {
       }
     }
     // Metal, glass and gems live from reflections, so they get the room at full strength.
-    this.scene.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial || !(m.metalness > 0.6 || m.envMapIntensity > 1)) return; m.envMap = this.env; m.envMapRotation.x = Math.PI / 2; m.envMapIntensity = m.metalness > 0.6 ? look.metal ?? 0.85 : m.userData.k ??= 0.3 * m.envMapIntensity; });
+    this.scene.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial || !(m.metalness > 0.6 || m.envMapIntensity > 1)) return; m.envMap = this.env; m.envMapRotation.copy(s.environmentRotation); m.envMapIntensity = m.metalness > 0.6 ? look.metal ?? 0.85 : m.userData.k ??= 0.3 * m.envMapIntensity; });
+    if (data.paper?.length) { this.paper = new Paper(data.paper); keep(this.paper.group); } if (data.spill?.length) { this.spill = new Spill(data.spill); keep(this.spill.group); }
+    if (data.camera) this.bodies[data.bodies.indexOf('hand')].add(this.eye);
     for (const o of data.objects) {      // bigger invisible targets, so small things are easy to click
       const easy = new THREE.Mesh(new THREE.SphereGeometry(data.stack ? 0.022 : 0.034), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})); easy.userData.part = o; this.bodies[this.names.indexOf(o)].add(easy); this.pickable.push(easy);
     }
@@ -113,21 +134,22 @@ export class Stage {
   }
   label(text, color) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '600 34px Segoe UI'; g.textAlign = 'center'; g.fillStyle = color; g.fillText(text[0].toUpperCase() + text.slice(1), 128, 44);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, toneMapped: false})); s.scale.set(0.21, 0.0525, 1); return s;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthTest: false, toneMapped: false})); s.scale.set(0.21, 0.0525, 1); s.layers.set(1); return s;
   }
 
   // ---- live data ----
   push(p) {
     const now = performance.now(), off = now - p.t * 1000; this.offset = this.offset === null || Math.abs(off - this.offset) > 400 ? off : Math.min(off, this.offset + 0.2);
-    p.at = p.t * 1000 + this.offset; this.poses.push(p); if (this.poses.length > 12) this.poses.shift();
+    p.at = p.t * 1000 + this.offset; this.paper?.update(p); this.paper?.trace(p, p.live === 'hand' ? p.pinched : this.drawing); this.spill?.update(p); this.poses.push(p); if (this.poses.length > 12) this.poses.shift();
   }
   setPath(path) {
     this.trail.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.trail.clear(); if (!path || path.points.length < 2) return;
     const pts = []; for (const p of path.points) { const v = new THREE.Vector3(...p); if (!pts.length || v.distanceTo(pts.at(-1)) > 0.004) pts.push(v); } if (pts.length < 2) return;
     const curve = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) curve.add(new THREE.LineCurve3(pts[i - 1], pts[i])); const c = path.ok ? '#5db4ff' : '#ff3b30', n = Math.min(700, pts.length * 3);
-    for (const [r, o] of [[0.0016, 0.95], [0.006, 0.2]]) { const m = new THREE.Mesh(new THREE.TubeGeometry(curve, n, r, 8), flat(c, o)); m.userData.o = o; m.material.blending = THREE.AdditiveBlending; this.trail.add(m); }
+    for (const [r, o] of [[0.0016, 0.95], [0.006, 0.2]]) { const m = new THREE.Mesh(new THREE.TubeGeometry(curve, n, r, 8), flat(c, o)); m.userData.o = o; m.material.blending = THREE.AdditiveBlending; m.layers.set(1); this.trail.add(m); }
     if (path.ok) this.trailEnd = Infinity; else { this.flash = performance.now(); this.trailEnd = this.flash + 6000; }
   }
+  heard(note) { return (note.at * 1000 + this.offset + DELAY - performance.now()) / 1000; }      // seconds until this note is on the screen
   warn() { this.flash = performance.now(); }
   party() {                          // a short burst when a mission is complete
     const g = new THREE.Group(), cols = ['#ffd166', '#ff7a6b', '#7bd88f', '#6db7ff', '#ffffff'];
@@ -136,7 +158,7 @@ export class Stage {
   }
 
   // ---- pointing ----
-  cast(e) { const b = this.r.domElement.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), this.cam); return b; }
+  cast(e) { const b = this.r.domElement.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), this.swap ? this.eye : this.cam); return b; }
   table(e) { this.cast(e); const p = this.ray.ray.intersectPlane(this.plane, new THREE.Vector3()); return p && {x: p.x, y: p.y}; }
   hit(e) {
     const b = this.cast(e), all = this.ray.intersectObjects(this.pickable, false).filter(h => h.object.userData.part !== this.mode); if (!all.length) return null;
@@ -145,10 +167,10 @@ export class Stage {
     const p = use.point, near = use.object.userData.part === 'table' && Object.entries(this.info.spots).find(([, s]) => Math.hypot(s[0] - p.x, s[1] - p.y) < 0.045);
     return {part: near ? near[0] : use.object.userData.part, x: Math.round(p.x * 100), y: Math.round(p.y * 100), px: e.clientX - b.left, py: e.clientY - b.top};
   }
-  screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.cam); return [(v.x + 1) / 2 * this.box.clientWidth, (1 - v.y) / 2 * this.box.clientHeight]; }
+  screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.swap ? this.eye : this.cam); return [(v.x + 1) / 2 * this.box.clientWidth, (1 - v.y) / 2 * this.box.clientHeight]; }
   reachable(h) { const r = Math.hypot(h.x, h.y) / 100, [a, b] = this.info.reach; return r >= a && r <= b && Math.abs(h.y) / 100 <= this.info.y_max && h.x >= 0; }
   hover(e) {
-    if (e.buttons || !this.info) return; const h = this.hit(e); this.r.domElement.style.cursor = !h || h.part === 'arm' ? 'grab' : 'pointer';
+    if (e.buttons || !this.info || this.swap) return; const h = this.hit(e); this.r.domElement.style.cursor = !h || h.part === 'arm' ? 'grab' : 'pointer';
     this.ghost.visible = !!(this.mode && h && h.part === 'table' && this.reachable(h)); if (this.ghost.visible) this.ghost.position.set(h.x / 100, h.y / 100, 0.0014); this.on.hover(h);
   }
 
@@ -162,7 +184,7 @@ export class Stage {
   }
   frame() {
     if (this.hold) return;
-    const now = performance.now(), t = now - DELAY, P = this.poses, dt = Math.min(0.05, (now - (this.last || now)) / 1000); if (this.last) this.keepPace(now - this.last); this.last = now;
+    const now = performance.now(), t = now - DELAY, P = this.poses, real = Math.min(0.3, (now - (this.last || now)) / 1000), dt = Math.min(0.05, real); if (this.last) this.keepPace(now - this.last); this.last = now;
     if (P.length && this.bodies.length) {
       let i = P.length - 1; while (i > 0 && P[i - 1].at > t) i--;
       const b = P[i], a = P[Math.max(0, i - 1)], k = b.at > a.at ? Math.min(1, Math.max(0, (t - a.at) / (b.at - a.at))) : 1, q = this.q ??= new THREE.Quaternion(), v = this.v ??= new THREE.Vector3();
@@ -180,7 +202,9 @@ export class Stage {
     if (this.zone) { const f = Math.max(0, 1 - (now - this.flash) / 1800); this.zone.material.opacity = 0.12 + 0.4 * f * (0.65 + 0.35 * Math.cos((now - this.flash) / 90)); }
     if (this.confetti) { const g = this.confetti, age = (now - g.userData.t) / 1000; for (const m of g.children) { m.userData.v.z -= 1.5 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += 6 * dt; m.rotation.y += 4 * dt; m.material.opacity = Math.max(0, 1 - age / 2.6); } if (age > 2.6) { this.scene.remove(g); g.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); this.confetti = null; } }
     this.kit?.userData.tick?.(now);
-    if (this.move.t < 1) { this.move.t = Math.min(1, this.move.t + dt / 0.8); const e = this.move.t ** 2 * (3 - 2 * this.move.t), [p, a] = this.spot(); this.cam.position.lerpVectors(this.move.from, p, e); this.orbit.target.lerpVectors(this.move.aim, a, e); this.cam.lookAt(this.orbit.target); if (this.move.t >= 1) this.orbit.update(); } else this.orbit.update();
-    const far = this.look?.blur === 0 ? 1e4 : this.cam.position.distanceTo(this.orbit.target) + 0.7; this.post.render(this.scene, this.cam, [far, far + 1.9]);
+    if (this.move.t < 1) { this.move.t = Math.min(1, this.move.t + real / this.move.time); const e = this.move.t ** 2 * (3 - 2 * this.move.t), [p, a] = this.spot(); this.cam.position.lerpVectors(this.move.from, p, e); this.orbit.target.lerpVectors(this.move.aim, a, e); this.cam.lookAt(this.orbit.target); if (this.move.t >= 1) this.orbit.update(); } else this.orbit.update();
+    const far = this.look?.blur === 0 ? 1e4 : this.cam.position.distanceTo(this.orbit.target) + 0.7; const big = this.swap ? this.eye : this.cam, blur = this.swap ? [this.look?.blur === 0 ? 1e4 : 1.1, 3.2] : [far, far + 1.9]; this.post.render(this.scene, big, blur);
+    if (!this.eyeAt || !this.bodies.length) return; let other = this.eye; if (this.swap) { other = this.small; other.position.copy(this.cam.position); other.quaternion.copy(this.cam.quaternion); other.fov = 38; other.updateProjectionMatrix(); }
+    if (now - this.eyeTime > 62) { this.eyeTime = now; this.post.shoot(this.scene, other, this.eyePic); } this.post.inset(this.eyePic.texture, this.eyeAt, this.box.clientHeight);
   }
 }

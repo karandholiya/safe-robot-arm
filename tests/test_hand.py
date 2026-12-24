@@ -1,4 +1,5 @@
 import math
+import time
 
 import numpy as np
 
@@ -147,3 +148,37 @@ def test_a_finger_outside_the_picture_does_not_hide_a_stop_palm():
     pinching = fingers_up(0.6)
     pinching[18], pinching[19], pinching[20] = p[18], p[19], p[20]
     assert not is_spread_palm(pinching, (366, 480))                            # steering at the edge is still no stop
+
+
+def test_the_camera_can_be_switched_off_and_on_at_any_moment():
+    """A picture that is still being looked at must not switch the camera state, or the stop, on again."""
+    from safe_arm.palm import PalmWatcher
+    from safe_arm.stop import StopLatch
+    opened = []
+
+    class Camera:
+        def __init__(self): opened.append(self); self.free = False
+        def isOpened(self): return True
+        def read(self): time.sleep(0.01); return True, np.zeros((48, 64, 3), np.uint8)
+        def release(self): self.free = True
+
+    def slow(rgb):
+        time.sleep(0.05)
+        return True, []                                    # always an open palm
+
+    latch = StopLatch()
+    w = PalmWatcher(latch, detector=lambda: slow, open_camera=lambda i: Camera())
+    w.start()
+    for _ in range(100):                                   # the first picture also loads the drawing library
+        if w.palm:
+            break
+        time.sleep(0.05)
+    assert w.status == "watching" and w.palm and latch.is_set()
+    w.stop(); time.sleep(0.2)
+    assert w.status == "off" and not w.palm and w.jpeg is None and opened[0].free
+    for _ in range(3):
+        w.start(); time.sleep(0.03); w.stop(); w.start()
+    time.sleep(0.6)
+    assert w.status == "watching" and sum(not c.free for c in opened) == 1      # never two at once
+    w.stop(); time.sleep(0.2)
+    assert w.status == "off" and all(c.free for c in opened)

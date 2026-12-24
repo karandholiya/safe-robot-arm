@@ -139,7 +139,7 @@ class SafetyChecker:
                 refuse(f"I cannot {DO[cmd.action]} in this scene.")
             return cmd.action, None
         if cmd.action not in ALLOWED:
-            ask("I did not understand that as a robot command. Try: put the needle in the tray.")
+            ask(f"I did not understand that as a robot command. Try: {self.world.demo[0] if self.skills else 'put the needle in the tray'}.")
         return cmd.action, None
 
     def _elsewhere(self, skill) -> None:
@@ -166,8 +166,13 @@ class SafetyChecker:
         for role, name in (("object", obj), ("place", target)):
             if name and name not in VAGUE_THINGS | VAGUE_PLACES and name not in said and not re.search(rf"\b{re.escape(name)}", t):
                 ask(f"You did not name the {role} '{name}', so I will not assume it. What do you mean exactly?")
-        used_here = (obj, target, *({"pearls", "cup", "glass"} if cmd.action == "pour" else {"spill", "sponge"} if cmd.action == "wipe" else ()))
+        used_here = (obj, target, *({"pearls", "cup", "glass"} if cmd.action == "pour" else {"spill", "sponge"} if cmd.action == "wipe" else {"paper"} if cmd.action == "erase" else ()))
         missed = [n for n, avoid in said.items() if not avoid and n not in used_here and cmd.action != "tidy"]
+        if cmd.action == "press":
+            key, named = re.sub(r"\b(the|key|note)\b", " ", normalise(cmd.object or cmd.target or "")).strip(), self._keys_named(t)
+            missed += [k for k in named if k.lower() != key]
+            if not named and key in {k.lower() for k in self.world.keys}:
+                ask(f"You did not name the object '{key}', so I will not assume it. What do you mean exactly?")
         if missed:
             ask(f"You also mentioned the {' and the '.join(missed)}, and I am not sure what to do with it. One step at a time, please.")
         given = numbers(text)
@@ -180,6 +185,14 @@ class SafetyChecker:
                                             "back": r"\bback", "up": r"\b(up|higher|raise|lift)", "down": r"\b(down|lower)"}[cmd.direction], t):
             ask(f"You did not say '{cmd.direction}'. Which direction do you mean?")
         return "the JSON says only what you said", None
+
+    def _keys_named(self, t: str) -> list[str]:
+        """The keys in the user's words, longest name first, so "high C" is never read as "C"."""
+        found = []
+        for k in sorted(self.world.keys, key=len, reverse=True):
+            t, n = re.subn(rf"\b{re.escape(k.lower())}\b" + (r"(?! \w)" if k == "A" else ""), " ", t)      # "a key" is not the key A
+            found += [k] * bool(n)
+        return found
 
     def _skill_words(self, t: str, said: dict, cmd: Command):
         if not re.search(rf"\b({ACTION_VERBS[cmd.action]})\b", t):
@@ -300,7 +313,7 @@ class SafetyChecker:
             if held not in (None, w.pours[0]):
                 refuse(f"The gripper is already holding the {held}. Put it down first.")
             if state.facts["in_glass"] >= 0.8 * state.facts["pearls"]:
-                refuse("The pearls are already in the glass. Press Reset scene to start again.")
+                refuse("The pearls are already in the glass. Press Reset to start again.")
             return "pearls into the glass", ("pour",)
         if a == "wipe":
             if obj not in (None, "spill", "table") and target not in ("spill", "table"):
@@ -421,7 +434,7 @@ class SafetyChecker:
             if not self.world.tray and not self.world.upright:
                 refuse("There is no tray in this scene. Name a free position on the table, such as x 30 y -20.")
             if obj != state.holding and box[0] < x < box[1] and box[2] < y < box[3]:
-                refuse(f"The {obj} is already in the tray. To see it again, press Reset scene, or name a spot such as: put the {obj} at x 30 y -20.")
+                refuse(f"The {obj} is already in the tray. To see it again, press Reset, or name a spot such as: put the {obj} at x 30 y -20.")
             return self.scene.objects[obj].tray_slot, True
         if cmd.position_cm:
             return (cmd.position_cm.x / 100, cmd.position_cm.y / 100), False

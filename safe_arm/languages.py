@@ -21,7 +21,6 @@ LANGS = {"en": "English", "fr": "Français", "es": "Español", "hi": "हिन�
 COLUMN = {"fr": 0, "es": 1, "hi": 2}
 _TOKEN = re.compile(r"-?\d+(?:[.,]\d+)?|[A-Za-z\u00c0-\u024f\u0900-\u0963\u0970-\u097f]+['\u2019]?|\S")
 _COLOURS = ("red", "blue", "green", "black", "yellow", "purple", "orange", "white")
-_PEN = {"fr": "avec le stylo", "es": "con el bolígrafo", "hi": ""}
 
 
 # ---------------------------------------------------------------- reading
@@ -58,7 +57,7 @@ def _table(lang: str) -> dict:
     for line in T.READ_WORDS[lang].strip().splitlines():
         head, words = line.split(" = ")
         kind, _, english = head.partition(" ")
-        for w in ([line.split(" = ")[1]] if False else words.split()):
+        for w in words.split():
             for form in _hindi_forms(w[1:]) if w.startswith("*") else [w]:
                 add(form, kind, english)
     for unit, words in T.UNITS.items():
@@ -134,13 +133,14 @@ def _items(text: str, lang: str, world) -> list[_Item]:
         if not re.search(r"\w", w) and not ("\u0900" <= w[0] <= "\u097f"):
             i += 1                                      # punctuation
             continue
-        for n in range(min(longest, len(words) - i), 0, -1):
+        for n in range(min(longest + 2, len(words) - i), 0, -1):
             entry = table.get(tuple(folded[i:i + n]))
             if n > 1 and entry is None and "-" in folded[i:i + n]:         # "au-dessus" and "au dessus" are the same
                 joined = [f for f in folded[i:i + n] if f != "-"]
                 entry = table.get(tuple(joined)) if folded[i] != "-" != folded[i + n - 1] else None
             if entry:
-                pick = next((e for e in entry if e[0] in fits and fits[e[0]](e[1])), None) or next((e for e in entry if e[0] not in fits), None) or entry[0]
+                here = [e for e in entry if e[0] in fits and fits[e[0]](e[1])]
+                pick = next((e for e in here if e[1] == "glass"), None) or next(iter(here), None) or next((e for e in entry if e[0] not in fits), None) or entry[0]
                 if pick[0] == "X" and glued and folded[i] in ("le", "la", "les"):          # "pose-le"
                     pick = ("I", "it")
                 if pick[1]:
@@ -193,6 +193,11 @@ def _question(text: str, items: list[_Item], lang: str) -> str | None:
                 return english.format(it=f"the {named}" if named else "it")
             return english
     return None
+
+
+def why_stopped(text: str, lang: str) -> bool:
+    """"Pourquoi t'es-tu arrete ?" is a question, although it holds a stop word."""
+    return lang in COLUMN and _question(text, [], lang) == "why did you stop"
 
 
 def _writing(text: str, items: list[_Item], lang: str) -> str | None:
@@ -435,14 +440,14 @@ def _hindi_clause(items: list[_Item], world, later: bool) -> str:
 def read(text: str, lang: str, world) -> str:
     """The sentence in simple English. English text comes back unchanged."""
     text = text.strip()[:300]
-    if lang not in COLUMN or not text:
+    if lang not in COLUMN or not text or looks_english(text):
         return text
     if is_stop(text):
         return "stop"
     items = _join(_items(text, lang, world), world, lang)
     asked = _question(text, items, lang)
     commands = [i for i in items if i.kind in ("V", "E") and i.en not in ("do", "give me", "wave")]
-    if asked and (asked not in ("hello", "thank you") or not commands) and not (commands and asked in ("is it safe", "are you real", "what is left to do", "how do i use my hand", "how did it go")):
+    if asked and (asked not in ("hello", "thank you") or not commands) and not (commands and not text.endswith("?") and asked in ("is it safe", "are you real", "what is left to do", "how do i use my hand", "how did it go")):
         return asked
     if (w := _writing(text, items, lang)) is not None:
         return w
@@ -533,6 +538,8 @@ def _slot(kind: str, form: str, value: str, lang: str) -> str:
         return _verbs(value, lang)
     if kind in "ts":
         return text_of(value, lang)
+    if kind == "g":                                                            # goals
+        return "; ".join(text_of(v, lang) for v in value.split("; "))
     if kind == "p":
         name, _, rest = value.partition(": ")
         return f"{_article(name, '', lang)}: {rest}" if rest else value
@@ -542,8 +549,15 @@ def _slot(kind: str, form: str, value: str, lang: str) -> str:
 
 
 def text_of(text: str, lang: str) -> str:
-    """A fixed text such as a scene title. Unknown texts stay English."""
-    return T.TEXTS[text][COLUMN[lang]] if lang in COLUMN and text in T.TEXTS else text
+    """A fixed text such as a scene title, or a goal like "Fuse in the socket". Unknown texts stay English."""
+    if lang not in COLUMN:
+        return text
+    if text in T.TEXTS:
+        return T.TEXTS[text][COLUMN[lang]]
+    if (m := re.fullmatch(r"(.+?)(?: back)? ((?:in|on) the .+)", text)) and m.group(1).lower() in T.NAMES:
+        out = f"{_article(m.group(1), '', lang)} {_place(m.group(2), lang)}"
+        return out[0].upper() + out[1:]
+    return text
 
 
 @functools.lru_cache(maxsize=4096)
@@ -565,5 +579,15 @@ def say(text: str, lang: str) -> str:
     return text
 
 
-def name_of(name: str, lang: str) -> str:
-    return _article(name, "", lang) if lang in COLUMN else name
+def names(things, lang: str) -> dict:
+    """Every form of the names on the page: {"needle": {"": "aiguille", "le": "l'aiguille", ...}}."""
+    forms = {"fr": ("", "le", "du"), "es": ("", "el", "del"), "hi": ("", "o")}.get(lang, ())
+    return {n.lower(): {f: _article(n, f, lang) for f in forms} for n in things} if forms else {}
+
+
+_ENGLISH = re.compile(r"\b(the|with|into|your|what|where|is|are|my|it|please|how|you)\b|^(go home|new paper|tidy up|wave|hello|write \w+|draw an? .+|play .+)$", re.I)
+
+
+def looks_english(text: str) -> bool:
+    """English typed while another language is chosen."""
+    return bool(_ENGLISH.search(text.strip(" .!?")))

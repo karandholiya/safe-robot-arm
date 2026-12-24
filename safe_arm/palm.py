@@ -117,6 +117,7 @@ class PalmWatcher:
         self._make_detector = detector or PalmDetector
         self._open_camera = open_camera or self._webcam
         self._run = threading.Event()
+        self._turn, self._thread = 0, None
         self._lock = threading.Lock()
         self._jpeg: bytes | None = None
         self.status, self.fps, self.palm, self.last_frame = "off", 0.0, False, 0.0
@@ -138,7 +139,9 @@ class PalmWatcher:
             return
         self._run.set()
         self.status, self.last_frame = "starting", time.perf_counter()
-        threading.Thread(target=self._loop, name="palm", daemon=True).start()
+        self._turn += 1
+        self._thread = threading.Thread(target=self._loop, args=(self._turn, self._thread), name="palm", daemon=True)
+        self._thread.start()
 
     def stop(self) -> None:
         """Switching the camera off on purpose is not a fault, so it does not stop the robot."""
@@ -161,8 +164,11 @@ class PalmWatcher:
         self.status = f"fault: {why}"
         self.latch.set_active("camera", True, why)
 
-    def _loop(self) -> None:
+    def _loop(self, turn: int, before: threading.Thread | None) -> None:
         cap = detect = None
+        on = lambda: self._run.is_set() and self._turn == turn        # false as soon as this camera run was switched off
+        if before:
+            before.join(5)                                            # the last run gives the camera back first
         try:
             cap = self._open_camera(self.camera)
             if not cap.isOpened():
@@ -170,8 +176,10 @@ class PalmWatcher:
                 return
             detect = self._make_detector()
             seen, misses, rule = 0, 0, SteeringStop()
-            while self._run.is_set():
+            while on():
                 ok, bgr = cap.read()
+                if not on():
+                    break
                 if not ok:
                     if time.perf_counter() - self.last_frame > CAMERA_TIMEOUT:
                         self._fault("the camera stopped sending pictures")
@@ -184,6 +192,8 @@ class PalmWatcher:
                     self.status = "watching"
                     self.latch.set_active("camera", False)
                 palm, hands = detect(bgr[:, :, ::-1].copy())
+                if not on():
+                    break
                 if self.steering and hands:
                     palm = rule.update(hands, now, (bgr.shape[1], bgr.shape[0]))
                 seen, misses = (seen + 1, 0) if palm else (0, misses + 1)
@@ -204,9 +214,13 @@ class PalmWatcher:
                 cap.release()
             if detect is not None and hasattr(detect, "close"):
                 detect.close()
-            self._run.clear()
             with self._lock:
                 self._jpeg = None
+            if self._turn == turn:
+                if not self._run.is_set():                # switched off while the last picture was still being looked at
+                    self.status, self.palm = "off", False
+                    self.latch.set_active("open palm", False)
+                self._run.clear()
 
     def _draw(self, bgr, hands, palm) -> None:
         import cv2

@@ -89,6 +89,11 @@ class World:
     def place(self, name: str) -> str:
         return self.tell("in the tray") if name == "tray" else f"{'in' if name in self.into else 'on'} the {name}"
 
+    @property
+    def zone(self) -> str:
+        """What the forbidden zone is here: "vessel", "live cable", "lava" ..."""
+        return self.tell("The vessel is")[4:-3]
+
     def tell(self, text: str) -> str:
         for a, b in self.say:
             text = text.replace(a, b)
@@ -323,6 +328,9 @@ def rests_on(a, b) -> bool:
     return math.hypot(a[0] - b[0], a[1] - b[1]) < 0.022 and a[2] - b[2] > 0.015
 
 
+MEASURED = ("draw", "write", "play", "press", "pour", "wipe")       # measured by watch.py while it happened
+
+
 class Mission:
     """Reads the simulator, never the commands, so a goal only counts when it really happened."""
 
@@ -332,7 +340,7 @@ class Mission:
         self.closest, self.slips = 1.0, 0
 
     def _met(self, g: Goal, state) -> bool:
-        if g.kind in ("draw", "write", "play", "press", "pour", "wipe"):       # measured by watch.py while it happened
+        if g.kind in MEASURED:
             facts, mine = state.facts, [r for r in state.facts.get("done", ()) if r["kind"] == g.kind and r["ok"]]
             if g.kind == "press":
                 return g.object in facts.get("pressed", ())
@@ -369,10 +377,10 @@ class Mission:
                 return
             self.started = now
         self.closest = min(self.closest, gap)
-        if state.holding is None:         # nothing counts while it is still in the gripper
-            self.done = [self._met(g, state) for g in self.world.goals]
-            if all(self.done) and not moving:
-                self.finished = now
+        free = state.holding is None      # an object does not count as delivered while it is still in the gripper
+        self.done = [self._met(g, state) if free or g.kind in MEASURED else d for g, d in zip(self.world.goals, self.done)]
+        if free and all(self.done) and not moving:
+            self.finished = now
 
     def as_dict(self, now: float) -> dict:
         t = 0.0 if self.started is None else (now if self.finished is None else self.finished) - self.started

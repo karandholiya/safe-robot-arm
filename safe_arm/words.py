@@ -14,6 +14,12 @@ SYNONYMS = {
 STOP = re.compile(r"\b(stop|stopp?ed|halt|freeze|abort|emergency|whoa)\b", re.I)
 # On their own these also mean stop. Whisper once heard "Halt" as "Hold".
 STOP_ALONE = re.compile(r"^\W*(please )?(hold( (it|on|still))?|wait|don'?t move|do not move|enough|no+)\W*$", re.I)
+# The same in French, Spanish and Hindi, on folded text. They count in every language setting, so no one has to switch first.
+_START, _END = r"(?:^|(?<=[^\w\u0900-\u097f]))", r"(?=$|[^\w\u0900-\u097f])"
+STOP_MORE = re.compile(_START + r"(arrete[sz]?|arreter|arret|stoppe[rz]?|halte|detente|deten|detener|detenga|detengase|basta|frena|pare ya|"
+                       r"रुक|रुको|रुकिए|रुकिये|रुक जा|रुक जाओ|रोको|रोकिए|रोकिये|रोक दो|ठहरो|ठहरिए|थम|थम जाओ|बस करो|ruko|rukiye|ruk ja|ruk jao|roko|rokiye|thehro|bas karo)" + _END)
+STOP_MORE_ALONE = re.compile(r"^\W*(attends?|attendez|non|ca suffit|(ne )?bouge[z]? (pas|plus)|no te muevas|quieto|बस|रुकना|नहीं|मत हिलो|bas|nahin|"
+                             r"(para|pare|alto|espera|espere)( (ya|ahora|robot|el robot|por favor|todo|un momento))*)\W*$")
 NEGATION = re.compile(r"\b(don'?t|do not|never|not|without picking|without moving|no longer|cancel)\b", re.I)
 AVOID = re.compile(r"\b(avoid(ing)?|around|away from|clear of|without (touching|hitting|crossing|going (near|through|over))|"
                    r"(don'?t|do not|never) (touch|hit|cross|go (near|through|over)))\b[\w\s,]{0,20}$", re.I)
@@ -39,7 +45,7 @@ ACTION_VERBS = {
 }
 # What the robot can do in some scenes only, and the words that ask for it.
 SKILLS = {
-    "draw": r"draw|sketch|paint|doodle", "write": r"write|spell|sign",
+    "draw": r"draw|drawing|sketch|paint|doodle", "write": r"write|spell|sign",
     "erase": r"erase|(new|fresh|clean|empty) (sheet|paper|page)|clear the (sheet|paper|page)|start over",
     "play": r"play|perform", "press": r"press|push|tap|ring|hit|touch|play|bang|beat", "pour": r"pour|tip|empty|fill|serve",
     "wipe": r"wipe|clean|mop|scrub|dry", "look": r"look|show|inspect|examine|zoom|see|view|watch", "wave": r"wave|greet|say (hi|hello)",
@@ -68,15 +74,16 @@ def fold(text: str) -> str:
 
 
 def is_stop(text: str) -> bool:
-    return bool(STOP.search(text) or STOP_ALONE.match(text.replace("\u2019", "'")))
+    plain = fold(text)
+    return bool(STOP.search(text) or STOP_ALONE.match(text.replace("\u2019", "'")) or STOP_MORE.search(plain) or STOP_MORE_ALONE.match(plain))
 
 
-def sounds_like_command(text: str) -> bool:
+def sounds_like_command(text: str, skills: tuple = ()) -> bool:
     """For the open microphone: people start a command with a verb. Other talk in the room is ignored."""
     words = re.sub(r"[^a-z' ]", " ", normalise(text)).split()
     first = " ".join(words[:5])
     first = re.sub(r"^((hey|ok|okay|robot|please|now|then|and|can|could|would|will|you|i|want|need|to|just) )*", "", first + " ")
-    return bool(re.match(r"(" + "|".join([*VERBS.values(), "bring", "slide", "nudge", "return", "hand", "give"]) + r")\b", first))
+    return bool(re.match(r"(" + "|".join([*VERBS.values(), "bring", "slide", "nudge", "return", "hand", "give", *(SKILLS[s] for s in skills)]) + r")\b", first))
 
 
 def canonical(name: str | None, known: dict = SYNONYMS) -> str | None:

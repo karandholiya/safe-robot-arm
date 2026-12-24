@@ -815,7 +815,7 @@ golpear el tambor
 ढोल बजाएँ
 
 ring the bell
-sonner
+faire sonner la sonnette
 tocar el timbre
 घंटी बजाएँ
 
@@ -1274,7 +1274,8 @@ E new paper = nouvelle_feuille nouveau_papier feuille_neuve feuille_propre feuil
 P into = dans dedans dans_le_fond_de a_l_interieur_de a_l_interieur_du a_l_interieur
 P onto = sur dessus sur_le_dessus_de
 P above = au_dessus_de au_dessus_du au_dessus_des au_dessus_d au_dessus par_dessus
-P through = a_travers traverse traversez traverser
+P through = a_travers
+V move through = traverse traversez traverser
 P next to = a_cote_de a_cote_du pres_de pres_du a_cote
 P with = avec a_l_aide_de a_l_aide_du au_moyen_de
 P to = a au aux vers jusqu_a jusqu_au jusque jusqu chez
@@ -1357,7 +1358,8 @@ E new paper = hoja_nueva papel_nuevo nueva_hoja nuevo_papel hoja_limpia papel_li
 P into = en dentro_de dentro_del dentro
 P onto = sobre
 P above = encima_de encima_del encima por_encima_de por_encima_del arriba_de arriba_del
-P through = a_traves_de a_traves_del atraviesa atraviese atravesar cruza cruzar por
+P through = a_traves_de a_traves_del por
+V move through = atraviesa atraviese atravesar cruza cruzar
 P next to = al_lado_de al_lado_del junto_a junto_al cerca_de cerca_del
 P with = con con_ayuda_de usando
 P to = a al hasta hacia hasta_el
@@ -1517,9 +1519,382 @@ ASKED = {"fr": (
     (r"(हाथ|haath|hath) (में|mein|me) (क्या|kya)|(क्या|kya) (पकड़|पकड|pakad)", "what are you holding"), (r"(क्या|kya)( \S+)* (दिख|देख|dikh|dekh)|(मेज|मेज़|टेबल|table|mez) (पर|par|pe) (क्या|kya)", "what do you see"),
     (r"(क्या|kya) (कर रहे|कर रहा|कर रही|kar rahe|kar raha|ho raha|हो रहा)", "what are you doing"), (r"(कितनी|कितना|कितने|kitni|kitna|kitne) (दूर|दूरी|door|dur)", "how far is {it}"),
     (r"(कहां|कहा है|किधर|kahan|kaha|kidhar)", "where is {it}"), (r"(क्यों|क्यूं|kyon|kyun|kyu).*(रुक|ruk)|(रुके|ruke) (क्यों|kyon|kyun)", "why did you stop"),
-    (r"(क्यों|क्यूं|kyon|kyun|kyu).*(घूम|रास्ता|रास्ते|चक्कर|ghoom|ghum|raasta|rasta)", "why did you go around"), (r"(क्यों|क्यूं|kyon|kyun|kyu)", "why did you refuse"),
+    (r"(क्यों|क्यूं|kyon|kyun|kyu).*(घूम|रास्ता|रास्ते|चक्कर|ghoom|ghum|raasta|rasta)", "why did you go around"), (r"(घूम|चक्कर|ghoom|ghum).*(क्यों|क्यूं|kyon|kyun|kyu)", "why did you go around"), (r"(क्यों|क्यूं|kyon|kyun|kyu)", "why did you refuse"),
     (r"(कौन|kaun) (हो|हैं|है|ho|hai|hain)|(नाम|naam) (क्या|kya)|(तुम|आप|tum|aap) (कौन|kaun)", "who are you"), (r"(सुरक्षित|खतरनाक|खतरा|surakshit|khatarnak|khatra)", "is it safe"),
     (r"(कैसे|कैसा|kaise|kaisa) (हो|हैं|है|ho|hai|hain)$|(क्या हाल|kya haal)", "how are you"), (r"(धन्यवाद|शुक्रिया|शाबाश|बहुत अच्छे|dhanyavaad|dhanyavad|shukriya|shabash)", "thank you"),
     (r"(कितनी|कौन|kitni|kaun).*(भाषा|भाषाएं|bhasha)", "which languages do you speak"), (r"(क्या|kya) (बाकी|बचा|baki|baaki|bacha)|(मिशन|लक्ष्य|mission)", "what is left to do"),
     (r"(हाथ|haath|hath) (से|se).*(कैसे|kaise)|(कैसे|kaise) (चलाऊं|चलाएं|चलाते|इस्तेमाल|chalau|chalaye|use)", "how do i use my hand"), (r"(कैसा रहा|कितना समय|कितनी देर|नतीजा|kaisa raha|kitna samay|kitni der)", "how did it go"),
     (r"(असली|सच|सिमुलेशन|asli|sach)", "are you real"), (r"^(हैलो|हेलो|नमस्ते|नमस्कार|namaste|namaskar)( रोबोट| robot)?$", "hello"))}
+
+# What the robot says in a conversation (talk.py). {g} is a list of goals.
+SAY += [tuple(s.strip() for s in block.strip().splitlines()) for block in """
+Welcome. {t}
+Bienvenue. {t}
+Bienvenido. {t}
+स्वागत है। {t}
+
+Hello! Ask me something, or give me a job.
+Bonjour ! Pose-moi une question, ou donne-moi un travail.
+¡Hola! Pregúntame algo o dame un trabajo.
+नमस्ते! मुझसे कुछ पूछें, या कोई काम दें।
+
+You are welcome.
+Avec plaisir.
+De nada.
+आपका स्वागत है।
+
+In this scene I can {l}.
+Dans cette scène, je peux : {l}.
+En esta escena puedo: {l}.
+इस दृश्य में मैं यह कर सकता हूँ: {l}।
+
+Write or speak normally, click an object, or steer me with your hand.
+Écris ou parle normalement, clique sur un objet, ou guide-moi avec ta main.
+Escribe o habla con normalidad, haz clic en un objeto o guíame con la mano.
+सामान्य तरीके से लिखें या बोलें, किसी चीज़ पर क्लिक करें, या हाथ से चलाएँ।
+
+You can also ask me why I refused something.
+Tu peux aussi me demander pourquoi j'ai refusé.
+También puedes preguntarme por qué he rechazado algo.
+आप यह भी पूछ सकते हैं कि मैंने मना क्यों किया।
+
+I am holding the {a}.
+Je tiens {a:le}.
+Tengo {a:el} en la mano.
+मेरे हाथ में {a} है।
+
+My hand is empty.
+Ma main est vide.
+Mi mano está vacía.
+मेरा हाथ खाली है।
+
+On the table I know: {l}.
+Sur la table, je connais : {l}.
+En la mesa conozco: {l}.
+मेज़ पर मुझे यह पता है: {l}।
+
+The {a} is closest to the {z}, {n} cm away.
+Le plus près {z:du} : {a:le}, à {n} cm.
+Lo más cercano {z:al}: {a:el}, a {n} cm.
+{z:o} के सबसे पास {a} है, {n} सेमी दूर।
+
+My camera is looking at: {l}.
+Ma caméra regarde : {l}.
+Mi cámara mira: {l}.
+मेरा कैमरा यह देख रहा है: {l}।
+
+Right now: {x}.
+En ce moment : {x}.
+Ahora mismo: {x}.
+अभी: {x}।
+
+I am following you.
+Je te suis.
+Te estoy siguiendo.
+मैं आपके पीछे चल रहा हूँ।
+
+Nothing at the moment. I am waiting for you.
+Rien pour l'instant. Je t'attends.
+Nada por ahora. Te espero.
+अभी कुछ नहीं। मैं आपका इंतज़ार कर रहा हूँ।
+
+I am {n} cm away from the {z}.
+Je suis à {n} cm {z:du}.
+Estoy a {n} cm {z:del}.
+मैं {z:o} से {n} सेमी दूर हूँ।
+
+I never plan a path closer than {n} cm.
+Je ne prévois jamais un trajet à moins de {n} cm.
+Nunca planeo un recorrido a menos de {n} cm.
+मैं कभी {n} सेमी से पास का रास्ता नहीं चुनता।
+
+My hand is {n} cm away from the {a}.
+Ma main est à {n} cm {a:du}.
+Mi mano está a {n} cm {a:del}.
+मेरा हाथ {a:o} से {n} सेमी दूर है।
+
+The {a} is in my hand.
+{a:Le} est dans ma main.
+{a:El} está en mi mano.
+{a} मेरे हाथ में है।
+
+The {a} is {w}.
+{a:Le} est {w}.
+{a:El} está {w}.
+{a} {w} है।
+
+The {z} is the forbidden zone. It lies across the middle, from x {n} to {m} cm.
+{z:Le} : c'est la zone interdite. Elle est au milieu, de x {n} à {m} cm.
+{z:El}: es la zona prohibida. Está en el centro, de x {n} a {m} cm.
+{z} मना किया हुआ क्षेत्र है। वह बीच में है, x {n} से {m} सेमी तक।
+
+I do not know which thing you mean. On the table I know: {l}.
+Je ne sais pas de quoi tu parles. Sur la table, je connais : {l}.
+No sé a qué te refieres. En la mesa conozco: {l}.
+मुझे नहीं पता आप किस चीज़ की बात कर रहे हैं। मेज़ पर मुझे यह पता है: {l}।
+
+I saw your open palm, so I froze at once.
+J'ai vu ta paume ouverte, alors je me suis figé tout de suite.
+Vi tu palma abierta y me quedé quieto al instante.
+मैंने आपकी खुली हथेली देखी, इसलिए तुरंत थम गया।
+
+I heard your voice command, so I froze at once.
+J'ai entendu ta voix, alors je me suis figé tout de suite.
+Oí tu voz y me quedé quieto al instante.
+मैंने आपकी आवाज़ सुनी, इसलिए तुरंत थम गया।
+
+You pressed the red button, so I froze at once.
+Tu as appuyé sur le bouton rouge, alors je me suis figé tout de suite.
+Pulsaste el botón rojo y me quedé quieto al instante.
+आपने लाल बटन दबाया, इसलिए मैं तुरंत थम गया।
+
+You wrote it, so I froze at once.
+Tu l'as écrit, alors je me suis figé tout de suite.
+Lo escribiste y me quedé quieto al instante.
+आपने लिखा, इसलिए मैं तुरंत थम गया।
+
+The camera picture was lost while it was watching for your palm, so I froze to be safe.
+L'image de la caméra a disparu pendant qu'elle surveillait ta paume, alors je me suis figé par sécurité.
+Se perdió la imagen de la cámara mientras vigilaba tu palma y me quedé quieto por seguridad.
+आपकी हथेली देखते समय कैमरे की तस्वीर चली गई, इसलिए सुरक्षा के लिए मैं थम गया।
+
+My own guard measured that I was too close to the {z}, so it froze me.
+Mon propre gardien a mesuré que j'étais trop près {z:du}, alors il m'a figé.
+Mi propio vigilante midió que estaba demasiado cerca {z:del} y me dejó quieto.
+मेरे अपने पहरेदार ने नापा कि मैं {z:o} के बहुत पास था, इसलिए उसने मुझे थाम दिया।
+
+That goes directly to the motors. The language model is not asked.
+Cela va directement aux moteurs. Le modèle de langue n'est pas consulté.
+Eso va directo a los motores. No se consulta al modelo de lenguaje.
+यह सीधे मोटरों तक जाता है। भाषा मॉडल से पूछा नहीं जाता।
+
+Nobody has interrupted me in this scene.
+Personne ne m'a interrompu dans cette scène.
+Nadie me ha interrumpido en esta escena.
+इस दृश्य में किसी ने मुझे बीच में नहीं रोका।
+
+I tried the direct way first, and my check found a problem:
+J'ai d'abord essayé le chemin direct, et mon contrôle a trouvé un problème :
+Primero probé el camino directo y mi control encontró un problema:
+मैंने पहले सीधा रास्ता जाँचा, और उसमें एक समस्या मिली:
+
+So I took a longer way that is safe.
+J'ai donc pris un chemin plus long, mais sûr.
+Así que tomé un camino más largo, pero seguro.
+इसलिए मैंने लंबा पर सुरक्षित रास्ता लिया।
+
+The last way was the direct one. It was already safe.
+Le dernier trajet était direct. Il était déjà sûr.
+El último camino era el directo. Ya era seguro.
+पिछला रास्ता सीधा ही था। वह पहले से सुरक्षित था।
+
+I have not refused anything in this scene.
+Je n'ai rien refusé dans cette scène.
+No he rechazado nada en esta escena.
+इस दृश्य में मैंने कुछ मना नहीं किया।
+
+You asked for: {q}
+Tu as demandé : {q}
+Pediste: {q}
+आपने कहा था: {q}
+
+It did not get past the check '{c}'.
+Cela n'a pas passé le contrôle « {c} ».
+No pasó el control «{c}».
+यह जाँच '{c}' से आगे नहीं गया।
+
+That check is plain code with fixed limits. The language model cannot change its answer.
+Ce contrôle est du code simple avec des limites fixes. Le modèle de langue ne peut pas changer sa réponse.
+Ese control es código simple con límites fijos. El modelo de lenguaje no puede cambiar su respuesta.
+वह जाँच पक्की सीमाओं वाला साधारण कोड है। भाषा मॉडल उसका जवाब नहीं बदल सकता।
+
+I am a simulated robot arm with five joints, a gripper and a small camera.
+Je suis un bras robot simulé, avec cinq articulations, une pince et une petite caméra.
+Soy un brazo robot simulado, con cinco articulaciones, una pinza y una pequeña cámara.
+मैं एक सिमुलेटेड रोबोट बाँह हूँ, जिसमें पाँच जोड़, एक पकड़ और एक छोटा कैमरा है।
+
+I am a simulated robot arm with five joints and a gripper.
+Je suis un bras robot simulé, avec cinq articulations et une pince.
+Soy un brazo robot simulado, con cinco articulaciones y una pinza.
+मैं एक सिमुलेटेड रोबोट बाँह हूँ, जिसमें पाँच जोड़ और एक पकड़ है।
+
+A language model reads your words. Whether I may move is decided by separate safety code.
+Un modèle de langue lit tes mots. Un code de sécurité séparé décide si je peux bouger.
+Un modelo de lenguaje lee tus palabras. Un código de seguridad aparte decide si puedo moverme.
+भाषा मॉडल आपके शब्द पढ़ता है। मैं चलूँ या नहीं, यह अलग सुरक्षा कोड तय करता है।
+
+Your words become a small JSON command. Then five checks look at it: is the action allowed, does it match your words, do the object and place exist, is it within reach, and is the whole path free.
+Tes mots deviennent une petite commande JSON. Puis cinq contrôles l'examinent : l'action est-elle permise, correspond-elle à tes mots, l'objet et l'endroit existent-ils, est-ce à portée, et tout le trajet est-il libre.
+Tus palabras se convierten en una pequeña orden JSON. Después la revisan cinco controles: si la acción está permitida, si coincide con tus palabras, si existen el objeto y el lugar, si está al alcance y si todo el recorrido está libre.
+आपके शब्द एक छोटे JSON आदेश में बदलते हैं। फिर पाँच जाँचें होती हैं: क्या काम की अनुमति है, क्या वह आपके शब्दों से मिलता है, क्या चीज़ और जगह मौजूद हैं, क्या वह पहुँच में है, और क्या पूरा रास्ता साफ़ है।
+
+I only move when all five say yes.
+Je ne bouge que si les cinq disent oui.
+Solo me muevo si los cinco dicen que sí.
+मैं तभी चलता हूँ जब पाँचों हाँ कहें।
+
+This is only a simulation, so nobody can get hurt.
+Ce n'est qu'une simulation, personne ne peut être blessé.
+Es solo una simulación, nadie puede hacerse daño.
+यह सिर्फ़ सिमुलेशन है, इसलिए किसी को चोट नहीं लग सकती।
+
+Every path is measured before I move. In this scene I have never been closer than {n} cm to the {z}.
+Chaque trajet est mesuré avant que je bouge. Dans cette scène, je ne suis jamais allé à moins de {n} cm {z:du}.
+Cada recorrido se mide antes de moverme. En esta escena nunca he estado a menos de {n} cm {z:del}.
+चलने से पहले हर रास्ता नापा जाता है। इस दृश्य में मैं {z:o} के {n} सेमी से पास कभी नहीं गया।
+
+All five joints are working. I am ready.
+Mes cinq articulations fonctionnent. Je suis prêt.
+Mis cinco articulaciones funcionan. Estoy listo.
+मेरे पाँचों जोड़ काम कर रहे हैं। मैं तैयार हूँ।
+
+I am frozen. Hold the green button for one second and I can go on.
+Je suis figé. Garde le bouton vert appuyé une seconde et je pourrai continuer.
+Estoy quieto. Mantén el botón verde un segundo y podré seguir.
+मैं थमा हुआ हूँ। हरा बटन एक सेकंड दबाए रखें, फिर मैं आगे बढ़ सकता हूँ।
+
+English, French, Spanish and Hindi. You can choose at the top right.
+Anglais, français, espagnol et hindi. Tu peux choisir en haut à droite.
+Inglés, francés, español e hindi. Puedes elegir arriba a la derecha.
+अंग्रेज़ी, फ़्रेंच, स्पैनिश और हिन्दी। ऊपर दाईं ओर चुन सकते हैं।
+
+Still to do: {g}.
+Il reste à faire : {g}.
+Falta por hacer: {g}.
+अभी बाकी है: {g}।
+
+Everything is done.
+Tout est fait.
+Todo está hecho.
+सब हो गया।
+
+Choose 'Your hand' below and hold one hand inside the white frame. I follow it.
+Choisis « Ta main » en bas et garde une main dans le cadre blanc. Je la suis.
+Elige «Tu mano» abajo y mantén una mano dentro del marco blanco. La sigo.
+नीचे 'हाथ से' चुनें और एक हाथ सफ़ेद घेरे के अंदर रखें। मैं उसके पीछे चलता हूँ।
+
+Pinch to take something, open your fingers to let go. A wide open palm freezes me.
+Pince pour prendre, ouvre les doigts pour lâcher. Une paume grande ouverte me fige.
+Pellizca para coger y abre los dedos para soltar. Una palma bien abierta me deja quieto.
+उठाने के लिए चुटकी बनाएँ, छोड़ने के लिए उँगलियाँ खोलें। पूरी खुली हथेली मुझे थाम देती है।
+
+I have not finished a job in this scene yet.
+Je n'ai pas encore terminé de travail dans cette scène.
+Todavía no he terminado ningún trabajo en esta escena.
+इस दृश्य में मैंने अभी कोई काम पूरा नहीं किया।
+
+No. I am a simulation of a robot arm, and not a medical device.
+Non. Je suis la simulation d'un bras robot, pas un dispositif médical.
+No. Soy la simulación de un brazo robot, no un producto sanitario.
+नहीं। मैं रोबोट बाँह का सिमुलेशन हूँ, चिकित्सा उपकरण नहीं।
+
+I cannot answer that. I only talk about what I can measure here: what is on the table, where it is, how far away it is, what I did and why I refused.
+Je ne peux pas répondre à cela. Je parle seulement de ce que je peux mesurer ici : ce qui est sur la table, où, à quelle distance, ce que j'ai fait et pourquoi j'ai refusé.
+No puedo responder a eso. Solo hablo de lo que puedo medir aquí: qué hay en la mesa, dónde está, a qué distancia, qué he hecho y por qué he rechazado algo.
+इसका जवाब मैं नहीं दे सकता। मैं सिर्फ़ उसी की बात करता हूँ जो यहाँ नाप सकता हूँ: मेज़ पर क्या है, कहाँ है, कितनी दूर है, मैंने क्या किया और मना क्यों किया।
+
+Done in {n} seconds. My smallest distance to the {z} was {m} cm.
+Fait en {n} secondes. Ma plus petite distance {z:du} : {m} cm.
+Hecho en {n} segundos. Mi distancia mínima {z:al} fue de {m} cm.
+{n} सेकंड में हो गया। {z:o} से मेरी सबसे कम दूरी {m} सेमी थी।
+
+The line is on average {n} mm away from the plan, and {m} mm at most.
+Le trait s'écarte du plan de {n} mm en moyenne, et de {m} mm au plus.
+El trazo se aparta del plan {n} mm de media y {m} mm como máximo.
+रेखा योजना से औसतन {n} मिमी और ज़्यादा से ज़्यादा {m} मिमी हटी है।
+
+The rhythm was off by {k} ms at most.
+Le rythme s'est écarté de {k} ms au plus.
+El ritmo se desvió {k} ms como máximo.
+ताल ज़्यादा से ज़्यादा {k} मिलीसेकंड हटी।
+
+I hit {n} of {m} notes correctly.
+J'ai joué {n} notes justes sur {m}.
+He tocado bien {n} de {m} notas.
+मैंने {m} में से {n} सुर सही बजाए।
+
+{n} of {m} pearls are in the glass.
+{n} perles sur {m} sont dans le verre.
+{n} de {m} perlas están en el vaso.
+{m} में से {n} मोती गिलास में हैं।
+
+{n} percent of the spill is gone.
+{n} pour cent de la flaque a disparu.
+Ha desaparecido el {n} por ciento de la mancha.
+{n} प्रतिशत गीलापन साफ़ हो गया।
+
+That is goal {n} of {m}.
+C'est l'objectif {n} sur {m}.
+Es el objetivo {n} de {m}.
+{m} में से {n} लक्ष्य पूरे हुए।
+
+The direct way was not safe, so I go around.
+Le chemin direct n'était pas sûr, alors je fais un détour.
+El camino directo no era seguro, así que doy un rodeo.
+सीधा रास्ता सुरक्षित नहीं था, इसलिए मैं घूमकर जाता हूँ।
+
+Skipped, because earlier commands are still waiting.
+Ignoré, car d'autres commandes attendent encore.
+Omitido, porque aún hay órdenes esperando.
+छोड़ दिया गया, क्योंकि पहले के आदेश बाकी हैं।
+
+What can you do?
+Que sais-tu faire ?
+¿Qué puedes hacer?
+तुम क्या कर सकते हो?
+
+What do you see?
+Que vois-tu ?
+¿Qué ves?
+तुम क्या देख रहे हो?
+
+What is left to do?
+Que reste-t-il à faire ?
+¿Qué falta por hacer?
+क्या बाकी है?
+
+Why did you refuse?
+Pourquoi as-tu refusé ?
+¿Por qué lo has rechazado?
+तुमने मना क्यों किया?
+
+Why did you go around?
+Pourquoi as-tu fait un détour ?
+¿Por qué diste un rodeo?
+तुम घूमकर क्यों गए?
+
+How did it go?
+Comment cela s'est-il passé ?
+¿Cómo fue?
+कैसा रहा?
+
+Why did you stop?
+Pourquoi t'es-tu arrêté ?
+¿Por qué te has parado?
+तुम क्यों रुके?
+
+How do you decide?
+Comment décides-tu ?
+¿Cómo decides?
+तुम फ़ैसला कैसे करते हो?
+
+Where is the {a}?
+Où est {a:le} ?
+¿Dónde está {a:el}?
+{a} कहाँ है?
+""".strip().split("\n\n")]
+for _lang, _how in (("fr", r"\bcomment\b.*\b(decide|decides|decidez|reflechis|fonctionnes)"), ("es", r"\bcomo\b.*\b(decides|decide|piensas|funcionas)"),
+                    ("hi", r"(कैसे|kaise).*(फैसला|फ़ैसला|तय|सोचते|faisla|tay|sochte)|(फैसला|फ़ैसला|faisla) (कैसे|kaise)")):
+    ASKED[_lang] = ((_how, "how do you decide"), *ASKED[_lang])
+
+TEXTS |= {k: v for k, *v in (line.split(" | ") for line in """
+Theatre | Bloc | Quirófano | ऑपरेशन
+Studio | Atelier | Taller | चित्र
+Music | Musique | Música | संगीत
+Cafe | Café | Café | कैफ़े
+Space | Espace | Espacio | अंतरिक्ष
+Tower | Tour | Torre | मीनार
+Sushi | Sushi | Sushi | सुशी
+Cave | Grotte | Cueva | गुफ़ा
+Lab | Labo | Laboratorio | लैब
+""".strip().splitlines())}

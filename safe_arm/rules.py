@@ -1,13 +1,17 @@
 """A small rule-based parser: the fallback when the language model is missing,
 too slow, or replies with something that is not valid JSON.
 
-It prefers "unknown" to guessing.
+It prefers "unknown" to guessing. exact() is stricter still: it reads only sentences in
+which every word is known, so plain orders need not wait for the language model.
 """
 from __future__ import annotations
 
+import functools
 import re
 
 from .commands import Command, Position
+from .drawing import SHAPE_WORDS
+from .music import TUNE_WORDS
 from .words import ACTION_VERBS, NEGATION, NUMBER_WORDS, SKILLS, VERBS, canonical, is_stop, normalise, unsupported
 
 _ART = r"(?:the |a |an |that |this |some )?"
@@ -131,3 +135,57 @@ def parse_rules(text: str, skills: tuple = ()) -> Command:
             target = obj
         return Command(action="move", target=target, position_cm=pos, **offset)
     return Command(action="unknown")
+
+
+# ---------------------------------------------------------------- whole sentences
+def _any(words) -> str:
+    return "|".join(sorted((re.escape(w.lower()) for w in words), key=len, reverse=True))
+
+
+@functools.lru_cache(maxsize=None)
+def _sentences(key: str) -> tuple:
+    """The plain orders of one scene as patterns for the whole sentence, with only names that this scene has."""
+    from .worlds import WORLDS
+    w, s = WORLDS[key], WORLDS[key].skills
+    things = {n for o in w.objects for n in (o, *w.words.get(o, ()))}
+    spots = {"tray", w.tell("tray"), *w.words.get("tray", ()), *w.spots, *(n for p in w.spots for n in w.words.get(p, ()))} | (things if w.stack else set())
+    names = things | spots | {k.lower() for k in w.keys} | {n for k, v in w.words.items() for n in (k, *v)}
+    obj, the = rf"(?:the )?(?P<o>{_any(things) or 'nothing'})", "(?:the )?"
+    at = r"(?:at|to) x (?P<x>-?\d+(?:\.\d+)?),? y (?P<y>-?\d+(?:\.\d+)?)"
+    where = rf"(?:(?:in|on|into|onto|in to|on to) {the}(?P<t>{_any(spots | set(w.words['vessel']))})|{at})"
+    far = r"(?P<n>\d+(?:\.\d+)?) ?cm (?:to the )?(?P<d>left|right|forward|back|up|down)"
+    pen = rf"(?: (?:with|using) {the}(?P<p>{_any(w.pens) or 'nothing'}))?"
+    rows = [(rf"(?:pick up|take|grab|pick) {obj}|pick {obj.replace('<o>', '<o2>')} up", "pick"), (rf"(?:put|place|drop|move|bring) {obj} {where}|move {obj.replace('<o>', '<o2>')} over {the}(?P<t2>{_any(names)})", "pick_and_place"),
+            (rf"(?:put|place|drop) (?:it|{'the pen' if w.pens else 'that'}) (?:back )?{where}", "place"),
+            ("go home|move home|home", "home"), (rf"(?:go|move) (?:over |above )?(?:to )?{the}(?P<t>{_any(names)})|move (?:over|above|through) {the}(?P<t2>{_any(names)})|(?:go|move) {at}", "move"),
+            (rf"move {far}", "move")]
+    if "draw" in s:
+        rows += [(rf"(?:draw|sketch|paint) (?:me )?(?:an? )?(?P<o>{_any({n for k, v in SHAPE_WORDS.items() for n in (k, *v)})}){pen}", "draw"), (rf"write (?P<o>[a-z]{{1,12}}(?: [a-z]{{1,12}})?){pen}", "write"), ("new (?:paper|sheet)", "erase")]
+    if "play" in s:
+        rows += [(rf"play (?:the )?(?P<o>{_any({n for k, v in TUNE_WORDS.items() for n in (k, *v)})})", "play")]
+    if "press" in s:
+        rows += [(rf"(?:press|hit|ring|tap|play) {the}(?:key |note )?(?P<o>{_any(w.keys)})(?: key)?", "press")]
+    rows += [r for skill, r in (("pour", (r"pour (?:the )?pearls (?:in|into|in to) (?:the )?glass", "pour")), ("wipe", (rf"(?:wipe|clean) {the}(?:counter|spill)(?: up)?", "wipe")),
+                                ("look", (rf"look at {the}(?P<t>{_any(names)})", "look")), ("tidy", ("tidy up|tidy|clean up", "tidy")), ("wave", ("wave|say hello|say hi", "wave")), ("dance", ("dance|do a dance", "dance"))) if skill in s]
+    return tuple((re.compile(p, re.I), a) for p, a in rows)
+
+
+def exact(text: str, world) -> Command | None:
+    """An order in the plainest words, where every single word is known. Anything looser is left to the language model.
+
+    It is only a quicker reader. The safety checker treats the result like any other. The lab never uses it."""
+    if not world.skills:
+        return None
+    t = re.sub(r"^please |,? please$", "", re.sub(r"\s+", " ", text.replace("\u2019", "'")).strip(" .!"), flags=re.I)
+    for pattern, action in _sentences(world.key):
+        if m := pattern.fullmatch(t):
+            g = {k[0]: v for k, v in m.groupdict().items() if v}
+            pos = Position(x=float(g["x"]), y=float(g["y"])) if "x" in g else None
+            o, target = g.get("o"), g.get("t")
+            if action in ("pick", "pick_and_place"):
+                o = canonical(o, world.words)
+            if target:
+                target = canonical(target.lower(), world.words)
+            o = {"wipe": "spill", "pour": "pearls"}.get(action, o)
+            return Command(action=action, object=o, target="glass" if action == "pour" else target, position_cm=pos, tool=g.get("p") and g["p"].lower(), direction=g.get("d") and g["d"].lower(), distance_cm=float(g["n"]) if "n" in g else None)
+    return None

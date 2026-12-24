@@ -2,6 +2,7 @@
 
 The microphone is cut into utterances by loudness. Whisper writes each one down.
 Stop words go straight to the stop latch and never reach the language model.
+French, Spanish and Hindi use a larger model, which is loaded when one of them is chosen.
 Long sentences are also checked for stop words while the person is still talking.
 """
 from __future__ import annotations
@@ -17,24 +18,33 @@ from .stop import StopLatch
 from .words import is_stop
 
 WHISPER = MODEL_DIR / "whisper-base.en"
+WHISPER_MORE = MODEL_DIR / "whisper-small"          # for the other languages
 RATE = 16000
 BLOCK = 480                    # 30 ms
 END_SILENCE = 0.45             # seconds of quiet that end an utterance
 MAX_LEN = 8.0
 PEEK_EVERY = 0.6               # how often to look for "stop" during speech
 PROMPT = "Stop. Pick up the needle. Put the gauze in the tray. Move 5 cm left. Go home."
+PROMPTS = {"en": PROMPT, "fr": "Arrête. Prends l'aiguille. Mets la compresse dans le plateau. Dessine un chat. Joue une chanson.",
+           "es": "Para. Coge la aguja. Pon la gasa en la bandeja. Dibuja un gato. Toca una canción.",
+           "hi": "रुको। सुई उठाओ। पट्टी को ट्रे में रखो। एक बिल्ली बनाओ। गाना बजाओ।"}
+
+
+def model_for(lang: str):
+    return WHISPER if lang == "en" else WHISPER_MORE
 
 
 class Transcriber:
-    def __init__(self, threads: int = 4) -> None:
+    def __init__(self, lang: str = "en", threads: int = 4) -> None:
         from faster_whisper import WhisperModel
-        self.model = WhisperModel(str(WHISPER), device="cpu", compute_type="int8", cpu_threads=threads)
+        self.lang = lang
+        self.model = WhisperModel(str(model_for(lang)), device="cpu", compute_type="int8", cpu_threads=threads)
         self._lock = threading.Lock()
 
     def __call__(self, audio: np.ndarray, quick: bool = False) -> str:
         with self._lock:
-            parts, _ = self.model.transcribe(audio, language="en", beam_size=1 if quick else 3, temperature=0.0,
-                                             initial_prompt=PROMPT, condition_on_previous_text=False,
+            parts, _ = self.model.transcribe(audio, language=self.lang, beam_size=1 if quick or self.lang != "en" else 3, temperature=0.0,
+                                             initial_prompt=PROMPTS[self.lang], condition_on_previous_text=False,
                                              without_timestamps=True, vad_filter=False)
             # Whisper invents words in silence. Drop parts it calls mostly non-speech.
             return " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.6 or p.avg_logprob > -0.5).strip()
@@ -46,7 +56,7 @@ class Listener:
     def __init__(self, latch: StopLatch, on_text, transcribe=None) -> None:
         self.latch, self.on_text = latch, on_text
         self._make = transcribe or Transcriber
-        self.transcribe = None
+        self.transcribe, self.lang, self._loaded = None, "en", None
         self.status, self.level, self.last_text, self.last_ms = "off", 0.0, "", 0.0
         self._blocks: queue.Queue = queue.Queue()
         self._run = threading.Event()
@@ -110,17 +120,23 @@ class Listener:
         self._run.clear()
         self.status, self.level = "off", 0.0
 
+    def _load(self) -> None:
+        lang = self.lang
+        if self.transcribe is None or lang != self._loaded:
+            self.transcribe, self._loaded = self._make(lang), lang
+
     def _loop(self) -> None:
         import sounddevice as sd
         try:
-            if self.transcribe is None:
-                self.transcribe = self._make()
+            self._load()
             self._reset()
             self._blocks = queue.Queue()
             with sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK,
                                 callback=lambda data, *_: self._blocks.put(data[:, 0].copy())):
                 self.status = "listening"
                 while self._run.is_set():
+                    if self.lang != self._loaded:            # the old model keeps its place until the new one is ready
+                        self._load()
                     try:
                         self.feed(self._blocks.get(timeout=0.2))
                     except queue.Empty:

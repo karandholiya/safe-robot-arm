@@ -1,155 +1,206 @@
 import {Stage} from './stage.js';
 import {LOOK} from './kits.js';
+import {Sound} from './play.js';
+import {names, setLanguage, t} from './i18n.js';
 
-const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), cap = s => s[0].toUpperCase() + s.slice(1);
+const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const call = async (u, b) => { const r = await fetch(u, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(r.status); return r.json(); };
 const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } }};
-const VERDICT = {execute: 'Approved.', ask: 'I need more detail.', refuse: 'Refused.'}, CHECKS = ['Action allowed', 'Matches your words', 'Object and place', 'Workspace', 'Whole path'];
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const VERDICT = {execute: 'Approved.', ask: 'I need more detail.', refuse: 'Refused.', answer: ''}, CHECKS = ['Action allowed', 'Matches your words', 'Object and place', 'Workspace', 'Whole path'];
 const ICON = {y: '<svg viewBox="0 0 24 24"><path d="M4 12.500l5.500 5.500L20 6.500"/></svg>', n: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', s: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>'};
-let pose = null, info = null, state = null, sending = false, shown, selected = null, lastPath = 0, wasStopped = false, chipKey = '', holdTimer = 0, camOn = false, lastMsg = 0, wasDone = null, wasHolding = null, wanted = null, switching = false, liveMode = 'off';
+let pose = null, info = null, state = null, sending = false, shown, selected = null, lastPath = 0, wasStopped = false, chipKey = '', holdTimer = 0, camOn = false, lastMsg = 0, wasDone = null, wasHolding = null, wanted = null, switching = false, liveMode = 'off', heard = null, lang = '';
 
-// ---- sound: short tones made in the browser ----
-let audio = null, muted = store.get('muted') === '1';
-function tone(...notes) { if (muted || !audio) return; notes.forEach(([f, at, len = 0.12, type = 'sine', vol = 0.07]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.02); }); }
-addEventListener('pointerdown', () => { audio ??= new AudioContext(); audio.resume(); }, {capture: true});
-const SOUND = {execute: () => tone([660, 0], [880, 0.08]), ask: () => tone([520, 0, 0.16]), refuse: () => tone([220, 0, 0.16, 'square', 0.03], [165, 0.13, 0.22, 'square', 0.03]), grab: () => tone([430, 0, 0.07, 'triangle']), drop: () => tone([300, 0, 0.09, 'triangle']), goal: () => tone([784, 0], [1047, 0.09, 0.2]), win: () => tone([523, 0], [659, 0.11], [784, 0.22], [1047, 0.33, 0.45]), stop: () => tone([180, 0, 0.3, 'sawtooth', 0.04])};
-const showMute = () => $('mute').setAttribute('aria-pressed', muted); showMute(); $('mute').onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); showMute(); };
+// ---- sound ----
+const sound = new Sound(store.get('muted') === '1'), tone = (...n) => sound.tone(...n); addEventListener('pointerdown', () => sound.wake(), {capture: true});
+const SOUND = {execute: () => tone([660, 0], [880, 0.08]), answer: () => tone([700, 0, 0.09]), ask: () => tone([520, 0, 0.16]), refuse: () => tone([220, 0, 0.16, 'square', 0.03], [165, 0.13, 0.22, 'square', 0.03]), grab: () => tone([430, 0, 0.07, 'triangle']), drop: () => tone([300, 0, 0.09, 'triangle']), goal: () => tone([784, 0], [1047, 0.09, 0.2]), win: () => tone([523, 0], [659, 0.11], [784, 0.22], [1047, 0.33, 0.45]), stop: () => tone([180, 0, 0.3, 'sawtooth', 0.04])};
+const showMute = () => $('mute').setAttribute('aria-pressed', sound.muted); showMute(); $('mute').onclick = () => { sound.muted = !sound.muted; store.set('muted', sound.muted ? '1' : '0'); showMute(); };
 
 // ---- 3D view ----
-const stage = (() => { try { return new Stage($('stage'), {hover, click, aim: p => { wanted = p; }, grab}); } catch (e) { console.error(e); say('refuse', 'No 3D graphics.', 'This browser cannot show the robot.'); return null; } })();
+const stage = (() => { try { return new Stage($('stage'), {hover, click, press, aim: p => { wanted = p; }}); } catch (e) { console.error(e); say('refuse', 'No 3D graphics.', 'This browser cannot show the robot.'); return null; } })();
 const live = () => pose && pose.live !== 'off', ready = () => pose && !pose.stopped && !pose.busy && !pose.thinking && !sending && !live() && !switching, carried = () => pose?.holding || selected;
 function hover(h) {
-  const tip = $('tip'), c = carried(), isObj = h && info?.objects.includes(h.part); let t = null;
+  const tip = $('tip'), a = carried(), isObj = h && info?.objects.includes(h.part); let s = null;
   if (h && ready()) {
-    if (h.part === 'vessel') t = `${cap(info.zone)}. The robot keeps 1.5 cm away.`; else if (h.part === 'arm') t = null;
-    else if (c) t = h.part === 'table' ? stage.reachable(h) ? `Put the ${c} here` : 'Out of reach' : isObj ? info.stack ? `Put the ${c} on the ${h.part}` : cap(h.part) : `Put the ${c} ${info.places[h.part] || 'here'}`;
-    else if (isObj) t = `${cap(h.part)}. Click to choose it.`; else if (h.part === 'tray') t = cap(info.tray);
+    if (h.part === 'vessel') s = t('{z:Le}. The robot keeps 1.5 cm away.', {z: info.zone}); else if (h.part === 'arm') s = null;
+    else if (a) s = h.part === 'table' ? stage.reachable(h) ? t('Put {a:le} here', {a}) : t('Out of reach') : isObj ? info.stack ? t('Put {a:le} on {b:le}', {a, b: h.part}) : cap(names(h.part)) : info.places[h.part] ? t('Put {a:le} here: {b}', {a, b: h.part}) : null;
+    else if (isObj) s = t('{b}. Click to choose it.', {b: h.part}); else if (h.part === 'tray') s = cap(names(info.tray));
   }
-  tip.hidden = !t; if (t) { tip.textContent = t; tip.style.left = Math.min(h.px, innerWidth - tip.offsetWidth - 24) + 'px'; tip.style.top = h.py + 'px'; }
+  tip.hidden = !s; if (s) { tip.textContent = cap(s); tip.style.left = Math.min(h.px, innerWidth - tip.offsetWidth - 24) + 'px'; tip.style.top = h.py + 'px'; }
 }
-function select(n) { selected = n; if (n) { say('', cap(n) + '.', `Now click where the ${n} should go.`); SOUND.grab(); } }
+function select(n) { selected = n; if (n) { say('', cap(names(n)) + '.', t('Now click where it should go.')); SOUND.grab(); } }
 function click(h) {
   $('tip').hidden = true; if (!ready()) return; const c = carried(), isObj = h && info.objects.includes(h.part);
   if (!h || h.part === 'arm') return select(null);
   if (isObj && !pose.holding && !(info.stack && selected && selected !== h.part)) return select(h.part);
-  if (!c) return h.part === 'vessel' ? act({action: 'move', target: 'vessel'}) : say('', 'Nothing chosen.', 'Click an object first.');
+  if (!c) return h.part === 'vessel' ? act({action: 'move', target: 'vessel'}) : info.objects.length && say('', 'Nothing chosen.', 'Click an object first.');
   if (h.part === 'table') act({action: 'pick_and_place', object: c, position_cm: {x: h.x, y: h.y}}); else act({action: 'pick_and_place', object: c, target: h.part});
 }
-async function grab() { if (pose?.live !== 'mouse' || pose.busy) return; try { const r = await call('/api/grab', {}); if (r.decision) answer(r); } catch { /* the pose loop reports lost connections */ } }
+// The mouse button: over paper it draws, over a key it plays. When it is not used for that, it picks up or puts down.
+let pressing = null;
+async function press(down, p) {
+  if (pose?.live !== 'mouse') return; wanted = p; if (stage) stage.drawing = down;
+  if (down) { pressing = call('/api/press', {down: true, ...p}).catch(() => ({used: true})); return; }
+  const used = (await pressing)?.used; pressing = null; if (used) return call('/api/press', {down: false, ...p}).catch(() => {}); if (used === undefined || pose.busy) return;
+  try { const r = await call('/api/grab', {}); if (r.decision) answer(r); } catch { /* the pose loop reports lost connections */ }
+}
+
+// ---- the camera on the arm: a small picture that can change places with the big one ----
+let eyeOn = store.get('eye') !== '0', big = false, look = 0;
+$('eye').onclick = () => { look = 0; big = !big; }; $('eyeBtn').onclick = () => { eyeOn = !eyeOn; big = false; store.set('eye', eyeOn ? '1' : '0'); };
+function eye(p) {
+  const has = !!info?.camera && !!stage; $('eyeBtn').hidden = !has; $('eyeBtn').setAttribute('aria-pressed', eyeOn); const on = has && (eyeOn || look); $('eye').hidden = !on; if (p.live !== 'off') { big = false; look = 0; }
+  if (look && !p.busy && performance.now() > look) { look = 0; big = false; } if (look && p.busy) look = performance.now() + 4500;
+  if (!stage) return; const b = on && $('eyeView').getBoundingClientRect(); stage.setEye(on ? {x: b.left, y: b.top, w: b.width, h: b.height} : null, big); $('viewName').hidden = !stage.swap;
+  $('eyeName').textContent = t(stage.swap ? 'Room view' : 'Arm camera'); const seen = on ? stage.inView() : [], text = stage.swap ? t('Click to swap back') : info?.objects.length ? seen.length ? t('In the picture: {l}', {l: seen.map(n => names(n)).join(', ')}) : t('Nothing to pick up in the picture') : t('Click to enlarge'); if ($('eyeSees').textContent !== text) $('eyeSees').textContent = text;
+}
+
+// ---- the view moves closer while the robot draws, plays, pours or wipes ----
+let near = null, until = 0;
+function follow(p) {
+  const mid = b => [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2], k = info.keys, ink = p.step === 'draw' || p.step === 'write', c = ink ? mid(info.paper) : p.step === 'wipe' ? mid(info.spill) : p.step === 'pour' ? info.glass : p.step === 'press' || p.step === 'play' ? k.F && Math.hypot(k.drum[0] - p.tcp[0], k.drum[1] - p.tcp[1]) > 0.09 ? k.F : k.drum || k.bell : null;
+  if (c && p.busy) { near = [c[0], c[1], ink ? 0.56 : 0.66]; until = performance.now() + 3500; } else if (p.live !== 'off' || p.stopped || performance.now() > until) near = null; stage?.look_at(near);
+}
 
 // ---- commands and answers ----
-function say(kind, head, text, said = '') { $('said').textContent = said; $('kind').className = kind; $('kind').textContent = head; $('reason').textContent = text; }
+function say(kind, head, text, said = '') { $('said').textContent = said; $('kind').className = kind; $('kind').textContent = t(head); $('reason').textContent = kind === 'execute' || kind === 'answer' ? text : t(text); }
 async function run(said, request) {
   if (sending) return; sending = true; selected = null; say('think', 'Understanding…', '', said && `“${said}”`);
   try { answer(await request()); } catch { say('refuse', 'Not sent.', 'Check that the robot program is running, then try again.'); } finally { sending = false; }
 }
-const send = t => t && run(t, () => call('/api/command', {text: t})), act = c => run('', () => call('/api/act', c));
+const send = s => s && run(s, () => call('/api/command', {text: s})), act = c => run('', () => call('/api/act', c));
 function answer(d, quiet) {
   if (!d || d.at === shown) return; shown = d.at; const stop = d.source === 'stop words';
-  say(stop ? 'refuse' : d.decision, stop ? 'Stopped.' : VERDICT[d.decision], stop ? '' : d.reason, `“${d.text}”${d.via === 'spoken' ? ' (heard)' : d.via === 'demo' ? ' (demo)' : ''}`); if (!quiet) SOUND[stop ? 'stop' : d.decision]?.();
+  say(stop ? 'refuse' : d.decision, stop ? 'Stopped.' : VERDICT[d.decision], stop ? '' : d.reason, `“${d.text}”${d.via === 'spoken' ? ` (${t('heard')})` : d.via === 'demo' ? ` (${t('demo')})` : ''}`); if (!quiet) SOUND[stop ? 'stop' : d.decision]?.();
   const seen = Object.fromEntries(d.checks.map(c => [c.name, c])), rows = d.checks.some(c => CHECKS.includes(c.name)) ? CHECKS.map(n => seen[n] || {name: n, skip: true}) : [];
-  $('checks').replaceChildren(...rows.map(c => { const li = document.createElement('li'); li.className = c.skip ? 'skip' : c.ok ? 'y' : 'n'; li.innerHTML = c.skip ? ICON.s : c.ok ? ICON.y : ICON.n; const t = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = c.name; s.textContent = c.skip ? 'Not reached' : c.ok ? c.detail : 'This is where it was stopped'; t.append(b, s); li.append(t); return li; }));
-  $('json').textContent = `${JSON.stringify(d.command, null, 1)}\n\nFrom: ${d.source}${d.parse_ms >= 1 ? `, ${(d.parse_ms / 1000).toFixed(1)} s` : ''}\nSafety check: ${Math.round(d.check_ms)} ms${d.note ? '\n' + d.note : ''}`;
-  if (d.decision === 'refuse' && /zone|wall|cable/i.test(d.reason)) stage?.warn();
+  $('checks').replaceChildren(...rows.map(c => { const li = make('li', undefined, c.skip ? 'skip' : c.ok ? 'y' : 'n'), box = make('div'); li.innerHTML = c.skip ? ICON.s : c.ok ? ICON.y : ICON.n; box.append(make('b', t(c.name)), make('span', c.skip ? t('Not reached') : c.ok ? c.detail : t('This is where it was stopped'))); li.append(box); return li; }));
+  const from = [d.english && d.english !== d.text ? `${t('Read as')}: ${d.english}` : '', `${t('From')}: ${t(d.source)}${d.parse_ms >= 1 ? `, ${(d.parse_ms / 1000).toFixed(1)} s` : ''}`, `${t('Safety check')}: ${Math.round(d.check_ms)} ms`, d.note].filter(Boolean).join('\n');
+  $('json').textContent = `${d.command ? JSON.stringify(d.command, null, 1) + '\n\n' : ''}${from}`;
+  if (d.decision === 'refuse' && d.zone) stage?.warn(); if (!quiet && d.decision === 'execute' && d.command?.action === 'look' && info?.camera) { look = performance.now() + 4500; big = true; }
 }
-const hello = () => { $('checks').replaceChildren(); $('json').textContent = 'No command yet.'; say('', 'Ready.', live() ? '' : 'Click an object, type, or use your hand.'); };
+const hello = () => { $('checks').replaceChildren(); $('json').textContent = t('No command yet.'); say('', 'Ready.', live() ? '' : 'Click an object, type, or use your hand.'); };
 
 // ---- stop and resume ----
 const halt = () => call('/api/stop', {}).catch(() => {}); $('stop').onclick = halt;
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(); });
-const resume = $('resume'), up = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; resume.classList.remove('held'); $('haltText').textContent = 'Keep holding until the button is full.'; } };
+const resume = $('resume'), up = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; resume.classList.remove('held'); $('haltText').textContent = t('Keep holding until the button is full.'); } };
 const down = () => { if (resume.disabled || holdTimer) return; resume.classList.add('held'); holdTimer = setTimeout(async () => { holdTimer = 0; resume.classList.remove('held'); const r = await call('/api/resume', {confirm: 'RESUME'}).catch(() => null); if (r && !r.ok) $('haltText').textContent = r.message; else if (r && liveMode !== 'off') { const back = await call('/api/live', {mode: liveMode}).catch(() => null); if (back?.ok) introduce(liveMode); } }, 1100); };
 resume.onpointerdown = down; resume.onpointerup = resume.onpointerleave = resume.onpointercancel = resume.onblur = up;
 resume.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(); } }; resume.onkeyup = up;
 
 // ---- controls ----
-$('form').onsubmit = e => { e.preventDefault(); const t = $('text').value.trim(); if (!t || !(ready() || /stop|halt/i.test(t))) return; $('text').value = ''; send(t); };
+$('form').onsubmit = e => { e.preventDefault(); const s = $('text').value.trim(); if (!s || !pose || pose.stopped) return; $('text').value = ''; sending ? call('/api/command', {text: s}).catch(() => {}) : send(s); };      // stop words and questions never wait behind another command
 $('mic').onclick = () => call('/api/voice', {on: $('mic').getAttribute('aria-pressed') !== 'true'}); $('shapes').onchange = e => stage?.measured(e.target.checked); $('palm').onchange = e => call('/api/camera', {on: e.target.checked});
-async function fresh(fn) { $('win').hidden = true; selected = null; wasDone = null; await fn(); shown = undefined; hello(); }
-$('reset').onclick = $('again').onclick = () => fresh(() => call('/api/reset', {})); $('viewBtn').onclick = () => stage?.view(); $('demo').onclick = () => fresh(async () => { await call('/api/reset', {}); await call('/api/demo', {}); });
+async function fresh(fn) { near = null; until = 0; $('win').hidden = true; selected = null; wasDone = null; big = false; look = 0; await fn(); shown = undefined; hello(); }
+$('reset').onclick = $('again').onclick = () => fresh(() => call('/api/reset', {})); $('viewBtn').onclick = () => { big = false; stage?.view(); }; $('demo').onclick = () => fresh(async () => { await call('/api/reset', {}); await call('/api/demo', {}); });
 async function open(key) { if (switching) return; liveMode = 'off'; switching = true; try { await fresh(() => call('/api/world', {key})); } finally { switching = false; } }
 $('next').onclick = () => { const w = state.worlds; open(w[(w.findIndex(x => x.key === state.world.key) + 1) % w.length].key); };
 for (const b of $('modes').children) b.onclick = async () => { const m = b.dataset.m, wasHand = pose?.live === 'hand'; selected = null; liveMode = m; const r = await call('/api/live', {mode: m}); if (!r.ok) return say('refuse', 'Not now.', r.message); if (wasHand && m !== 'hand') call('/api/camera', {on: false}); introduce(m); };
 function introduce(m) { say('', {off: 'Ready.', hand: 'Your hand is in control.', mouse: 'You have control.'}[m], {off: 'Type, speak, or click an object.', hand: 'Follow the instructions below.', mouse: 'Move over the table. The robot follows and keeps out of the red zone.'}[m]); }
+$('lang').onchange = e => { store.set('lang', e.target.value); call('/api/lang', {lang: e.target.value}); };
+
 // ---- hand control explains itself: one instruction at a time, and a first practice ----
 const STEPS = ['Show hand', 'Move', 'Pinch', 'Let go', 'Stop'];
 let practice = store.get('taught') === '1' ? 9 : 0, coachKey = '', praise = false;
 $('cBtn').onclick = () => { practice = practice < 5 ? 9 : 0; store.set('taught', practice === 9 ? '1' : '0'); };
+const wide = () => innerWidth >= 1240 && innerHeight >= 620;
 function coach(p) {
-  const on = p.live === 'hand'; if (document.body.classList.toggle('byhand', on) !== ($('pip').parentNode === $('coach'))) on ? $('coach').prepend($('pip')) : $('tip').before($('pip'));
-  if (p.live !== 'hand') { if (practice === 4 && p.stopped && liveMode === 'hand' && p.stop_source === 'open palm') { practice = 9; store.set('taught', '1'); SOUND.win(); praise = true; } if (praise) { praise = p.stopped; $('haltTitle').textContent = 'Practice complete. That is how you stop.'; } return; }
-  const obj = p.hint?.startsWith('grab') ? p.hint.slice(5) : '';
-  if (practice === 0 && p.hand) step(); else if (practice === 1 && obj) step(); else if (practice === 2 && p.holding) step(); else if (practice === 3 && !p.holding && !p.busy) step();
-  const [pic, head, text] = !p.hand && !p.busy ? ['🤏', 'Show one hand to the camera', 'Hold it inside the white box in the camera picture.']
-    : p.busy ? ['⏳', p.holding || /close|lower|open/.test(p.step) ? 'The robot is working' : 'The robot is moving', 'Relax your hand and wait. It will follow you again in a moment.']
+  const on = p.live === 'hand', inside = on && !wide(); document.body.classList.toggle('byhand', on); if (inside !== ($('pip').parentNode === $('coach'))) inside ? $('coach').prepend($('pip')) : $('tip').before($('pip'));
+  if (!on) { if (practice === 4 && p.stopped && liveMode === 'hand' && p.stop_source === 'open palm') { practice = 9; store.set('taught', '1'); SOUND.win(); praise = true; } if (praise) { praise = p.stopped; $('haltTitle').textContent = t('Practice complete. That is how you stop.'); } return; }
+  const hint = p.hint || '', a = p.holding, pen = info?.pens.includes(a), obj = hint.startsWith('grab ') ? hint.slice(9) : '', key = /^(play|hit|ring) /.test(hint), wet = info?.wipes?.includes(a) && /[1-9a-f]/.test(p.wet || '');
+  if (practice === 0 && p.hand) step(); else if (practice === 1 && (obj || key)) step(); else if (practice === 2 && (a || key && p.pinched)) step(); else if (practice === 3 && !p.busy && (pen || !a) && !p.pinched) step();
+  const [pic, head, text, v = {a}] = !p.hand && !p.busy ? ['🤏', 'Show one hand to the camera', 'Hold it inside the white frame in the camera picture.']
+    : p.busy ? ['⏳', 'The robot is working', 'Relax your hand and wait. It will follow you again in a moment.']
     : practice === 4 ? ['🖐️', 'Last one: spread your hand wide', 'All five fingers apart. This stops the robot at any time.']
-    : p.holding ? /down here/.test(p.hint) ? ['🤏', `Carry the ${p.holding} to its place`, 'Keep pinching and move your hand. The label on the table shows where it will go.'] : ['👐', `Open your fingers to ${p.hint}`, 'Just let go of the pinch.']
-    : obj ? ['👌', `Pinch to grab ${obj}`, 'Touch your thumb with your first finger and hold for a moment.']
-    : ['✋', 'Move your hand to an object', 'Left and right moves sideways. Down brings the robot towards you.'].map((s, i) => i ? s : '🤏');
-  const key = pic + head + practice; if (key === coachKey) return; coachKey = key; $('cPic').textContent = pic; $('cHead').textContent = head; $('cText').textContent = text;
-  $('cSteps').hidden = practice > 4; $('cSteps').replaceChildren(...STEPS.map((s, i) => { const li = document.createElement('li'); li.textContent = s; li.className = i < practice ? 'ok' : i === practice ? 'at' : ''; return li; })); $('cBtn').textContent = practice > 4 ? 'Practise' : 'Skip practice';
+    : pen ? hint === 'draw' ? p.pinched ? ['✍️', 'You are drawing', 'Open your fingers to lift the pen.'] : ['👌', 'Pinch and draw', 'Keep your fingers together and move your hand. The pen follows your line.'] : hint ? ['👌', 'Pinch to put the pen back', 'It goes into its own place in the stand.'] : ['✋', 'Move over the paper', 'Or move over the pen stand to put the pen back.']
+    : hint === 'pour the pearls' ? ['👐', 'Open your fingers to pour', 'The robot tips the cup over the glass.']
+    : wet ? ['🤏', 'Wipe the wet patch', 'Keep pinching and move your hand over it. The sponge goes down by itself.']
+    : a ? hint === 'put it down here' ? ['🤏', 'Carry {a:le} to its place', 'Keep pinching and move your hand. The label on the table shows where it will go.'] : ['👐', 'Open your fingers to let go', p.hint_text + '.']
+    : key ? ['👌', 'Pinch to press', p.hint_text + '.']
+    : obj ? ['👌', 'Pinch to grab {a:le}', 'Touch your thumb with your first finger and hold for a moment.', {a: obj}]
+    : info?.objects.length ? ['✋', 'Move your hand to an object', 'Left and right moves sideways. Down brings the robot towards you.'] : ['✋', 'Move your hand over a key', 'Left and right moves sideways. Down brings the robot towards you.'];
+  const k = pic + head + text + (v.a || '') + practice + lang; if (k === coachKey) return; coachKey = k; $('cPic').textContent = pic; $('cHead').textContent = t(head, v); $('cText').textContent = cap(t(text, v));
+  $('cSteps').hidden = practice > 4; $('cSteps').replaceChildren(...STEPS.map((s, i) => make('li', t(s), i < practice ? 'ok' : i === practice ? 'at' : ''))); $('cBtn').textContent = t(practice > 4 ? 'Practise' : 'Skip practice');
 }
 function step() { practice++; SOUND.goal(); }
 const side = on => { $('side').hidden = !on; $('whyBtn').setAttribute('aria-expanded', on); }; $('whyBtn').onclick = () => side($('side').hidden); $('closeSide').onclick = () => side(false);
 
+// ---- conversation ----
+let chatOn = store.get('chat') !== '0' && innerWidth >= 1240, chatAt = 0, aloud = store.get('aloud') === '1', first = true;
+const voiceFor = l => { const v = (window.speechSynthesis?.getVoices() || []).filter(x => x.lang.toLowerCase().startsWith(l)); return v.find(x => x.localService) || v[0]; };
+$('chatBtn').onclick = () => { chatOn = !chatOn; store.set('chat', chatOn ? '1' : '0'); }; $('aloud').onclick = () => { aloud = !aloud; store.set('aloud', aloud ? '1' : '0'); if (!aloud) window.speechSynthesis?.cancel(); };
+function speak(text) { const v = voiceFor(lang); if (!aloud || !v) return; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.03; const quiet = on => call('/api/speaking', {on}).catch(() => {}); u.onstart = () => quiet(true); u.onend = u.onerror = () => quiet(false); speechSynthesis.cancel(); speechSynthesis.speak(u); }
+function chat(s) {
+  $('chat').hidden = !chatOn; $('chatBtn').setAttribute('aria-pressed', chatOn); $('aloud').setAttribute('aria-pressed', aloud); const none = aloud && !voiceFor(lang); $('noVoice').hidden = !none; if (none) $('noVoice').textContent = t('This browser has no voice for this language. Windows can add one under Settings, Time and language, Speech.');
+  const list = s.chat || [], newest = list.at(-1)?.at || 0, sig = newest + lang + list.length; if ($('talk').dataset.k === sig) return; const fresh = list.filter(m => m.at > chatAt); $('talk').dataset.k = sig; chatAt = newest;
+  $('talk').replaceChildren(...list.map(m => { const li = make('li', m.text, m.who + (m.kind ? ' ' + m.kind : '')); return li; })); $('talk').scrollTop = 1e6;
+  if (!first) { const r = fresh.filter(m => m.who === 'robot').at(-1); if (r && !r.quiet) speak(r.text); const done = fresh.find(m => m.kind === 'report'); if (done && !sending && !pose?.stopped) say('execute', 'Done.', done.text); } first = false;
+}
+
 // ---- live data: every loop retries for ever, so the page always recovers ----
-const STEP = {open: 'Opening gripper', close: 'Gripping', release: 'Letting go', lower: 'Lowering', lift: 'Lifting', retreat: 'Moving away'};
+const STEP = {open: 'Opening gripper', close: 'Gripping', release: 'Letting go', lower: 'Lowering', lift: 'Lifting', retreat: 'Moving away', draw: 'Drawing', write: 'Writing', play: 'Playing', press: 'Pressing', 'close hand': 'Making a fist', pour: 'Pouring', wipe: 'Wiping', look: 'Looking', wave: 'Waving', dance: 'Dancing'};
 async function poseLoop() {
   let misses = 0;
   for (;;) {
     try {
-      const p = await call('/api/pose'); misses = 0;
-      if (!info || p.world !== info.world || p.bodies.length !== info.bodies.length) { const s = await call('/api/scene'); $('loading').hidden = false; info = null; await stage?.open(s); info = s; $('loading').hidden = true; document.documentElement.style.setProperty('--a', LOOK[s.key].accent); lastPath = p.path; continue; }
-      pose = p; stage?.push(p); if (p.path !== lastPath) { lastPath = p.path; stage?.setPath(await call('/api/path')); } status();
-    } catch (e) { if (++misses === 8) { info = null; $('now').dataset.s = 'stop'; $('now').lastElementChild.textContent = 'Not connected. Trying again.'; } await wait(200); }
+      const k = stage?.paper, p = await call(`/api/pose?paper=${k?.id || 0}&ink=${k?.n || 0}&note=${heard ?? 1e6}`); misses = 0;
+      if (!info || p.world !== info.world || p.bodies.length !== info.bodies.length) { const s = await call('/api/scene'); $('loading').hidden = false; info = null; await stage?.open(s); info = s; heard = null; if (pose && !sending) { shown = undefined; hello(); } $('loading').hidden = true; document.documentElement.style.setProperty('--a', (LOOK[s.key] || LOOK.lab).accent); lastPath = p.path; continue; }
+      pose = p; stage?.push(p); if (p.note !== undefined) { if (heard !== null) for (const n of p.notes) sound.key(n.key, stage ? stage.heard(n) : 0); heard = p.note; }
+      if (p.path !== lastPath) { lastPath = p.path; stage?.setPath(await call('/api/path')); } status();
+    } catch (e) { if (++misses === 8) { console.error(e); info = null; $('now').dataset.s = 'stop'; $('now').lastElementChild.textContent = t('Not connected. Trying again.'); } await wait(200); }
     await wait(document.hidden ? 250 : 28);
   }
 }
 async function aimLoop() { for (;;) { if (wanted && pose?.live === 'mouse') { const w = wanted; wanted = null; await call('/api/aim', w).catch(() => {}); } await wait(30); } }
 function status() {
-  const p = pose, L = live(), s = p.stopped ? 'stop' : p.thinking ? 'think' : p.busy ? 'busy' : L ? 'live' : 'ready'; $('now').dataset.s = s;
-  $('now').lastElementChild.textContent = s === 'stop' ? 'Stopped' : s === 'think' ? 'Understanding' : s === 'busy' ? `${STEP[p.step] || 'Moving'}, ${p.vessel_cm.toFixed(1)} cm from the ${info.zone}` : L ? p.live === 'hand' && !p.hand ? 'Looking for your hand' : p.blocked ? `Held back by the ${info.zone}` : p.holding ? `Following you with the ${p.holding}` : 'Following you' : p.holding ? `Holding the ${p.holding}` : 'Ready';
+  const p = pose, L = live(), s = p.stopped ? 'stop' : p.thinking ? 'think' : p.busy ? 'busy' : L ? 'live' : 'ready', a = p.holding, z = info.zone; $('now').dataset.s = s;
+  $('now').lastElementChild.textContent = s === 'stop' ? t('Stopped') : s === 'think' ? t('Understanding') : s === 'busy' ? t('{s}, {n} cm from {z:le}', {s: t(STEP[p.step] || 'Moving'), n: p.vessel_cm.toFixed(1), z}) : L ? p.live === 'hand' && !p.hand ? t('Looking for your hand') : p.blocked ? t('Held back by {z:le}', {z}) : a ? t('Following you with {a:le}', {a}) : t('Following you') : a ? t('Holding {a:le}', {a}) : t(state?.model === 'loading' ? 'Ready. The language model is loading.' : 'Ready');
   if (p.holding !== wasHolding) { SOUND[p.holding ? 'grab' : 'drop'](); wasHolding = p.holding; }
   document.body.classList.toggle('stopped', p.stopped); $('halt').hidden = !p.stopped; resume.disabled = p.palm;
-  if (p.stopped && !holdTimer) { $('haltTitle').textContent = {'open palm': 'Stopped by your palm', voice: 'Stopped by your voice', camera: 'Stopped: camera lost', 'runtime guard': 'Stopped: too close'}[p.stop_source] || 'Stopped';
-    if (p.palm) $('haltText').textContent = 'Lower your hand first.'; else if (!wasStopped || $('haltText').textContent === 'Lower your hand first.') $('haltText').textContent = 'The motion is cancelled. Hold the button for one second to continue.'; }
-  if (p.stopped !== wasStopped) { wasStopped = p.stopped; if (p.stopped) { SOUND.stop(); $('win').hidden = true; } else say('', 'Ready again.', 'Give a new command.'); $('resume').lastElementChild.textContent = p.stopped && liveMode === 'hand' ? 'Hold to resume hand control' : 'Hold to resume'; }
+  if (p.stopped && !holdTimer) { $('haltTitle').textContent = t({'open palm': 'Stopped by your palm', voice: 'Stopped by your voice', camera: 'Stopped: camera lost', 'runtime guard': 'Stopped: too close'}[p.stop_source] || 'Stopped');
+    const low = t('Lower your hand first.'); if (p.palm) $('haltText').textContent = low; else if (!wasStopped || $('haltText').textContent === low) $('haltText').textContent = t('The motion is cancelled. Hold the button for one second to continue.'); }
+  if (p.stopped !== wasStopped) { wasStopped = p.stopped; if (p.stopped) { SOUND.stop(); $('win').hidden = true; } else say('', 'Ready again.', 'Give a new command.'); } $('resume').lastElementChild.textContent = t(p.stopped && liveMode === 'hand' ? 'Hold to resume hand control' : 'Hold to resume');
   for (const b of $('modes').children) { b.setAttribute('aria-selected', b.dataset.m === p.live); b.disabled = p.stopped; } for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== p.live;
-  const ok = ready(); $('send').disabled = !ok; $('text').disabled = p.stopped; $('text').placeholder = p.stopped ? 'Resume first' : p.busy ? 'The robot is moving' : 'Tell the robot what to do'; for (const b of $('chips').children) b.disabled = !ok;
-  $('demo').disabled = p.stopped || p.demo || p.busy; $('demo').textContent = p.demo ? 'Demo running' : 'Watch demo';
-  $('side').style.bottom = innerHeight - $('dock').getBoundingClientRect().top + 8 + 'px';      // never over the Stop button
-  if (stage) { stage.mode = ok ? carried() : null; stage.setPilot(L); const top = innerWidth > 860 ? 70 : 108; stage.setInset(top, innerHeight - $('dock').getBoundingClientRect().top + 6, innerWidth > 1100 ? 120 : 90); }
-  coach(p);
-  const showHint = L && !p.stopped && p.hint && p.aim && stage && (p.live === 'mouse' || p.hand); $('hint').hidden = !showHint;
-  if (showHint) { $('hint').textContent = `${p.live === 'mouse' ? 'Click' : p.holding ? 'Open your fingers' : 'Pinch'} to ${p.hint}`; const [x, y] = stage.screen(p.aim[0], p.aim[1], 0.02), w = $('hint').offsetWidth; $('hint').style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))}px,${y + 26}px)`; }
+  const ok = ready(); $('send').disabled = p.stopped; $('text').disabled = p.stopped; $('text').placeholder = t(p.stopped ? 'Resume first' : p.busy ? 'The robot is moving. You can still ask or say stop.' : 'Tell the robot what to do, or ask it something'); for (const b of $('chips').children) b.disabled = !ok && !b.dataset.ask;
+  $('demo').disabled = p.stopped || p.demo || p.busy; $('demo').textContent = t(p.demo ? 'Demo running' : 'Watch demo');
+  const top = $('dock').getBoundingClientRect().top; $('side').style.bottom = innerWidth >= 1240 ? '14px' : innerHeight - top + 8 + 'px';      // never over the Stop button
+  if (stage) { stage.mode = ok ? carried() : null; stage.setPilot(L); stage.setInset(innerWidth > 860 ? 70 : 108, innerHeight - top + 6, innerWidth > 1100 ? 60 : 90); }
+  coach(p); eye(p); follow(p);
+  const showHint = L && !p.stopped && p.hint && p.aim && stage && (p.live === 'mouse' || p.hand) && !(p.hint === 'draw' && (p.pinched || stage.drawing)); $('hint').hidden = !showHint;
+  if (showHint) { const pinch = p.hint === 'draw' || !p.holding || info.pens.includes(p.holding); $('hint').textContent = `${t(p.live === 'mouse' ? p.hint === 'draw' ? 'Hold the button' : 'Click' : pinch ? 'Pinch' : 'Open your fingers')}: ${p.hint_text}`; const [x, y] = stage.screen(p.aim[0], p.aim[1], 0.02), w = $('hint').offsetWidth; $('hint').style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))}px,${y + 26}px)`; }
   $('pip').classList.toggle('on', p.palm); $('pip').classList.toggle('seen', p.hand && p.live === 'hand' && !p.palm);
 }
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.800l2.800 5.900 6.400.8-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.8z"/></svg>', stars = k => +store.get('stars-' + k) || 0;
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function mission(s) {
-  const m = s.mission, key = 'best-' + s.world.key; $('mTitle').textContent = s.world.title; $('mBrief').textContent = s.world.brief; $('clock').textContent = `${time(m.seconds)} / ${time(m.par)}`; $('clock').title = 'Your time, and the time for a star';
-  const done = m.goals.map(g => g.done), sig = done.join(); if ($('goals').children.length !== done.length || $('goals').dataset.k !== s.world.key) { $('goals').dataset.k = s.world.key; $('goals').replaceChildren(...m.goals.map(g => { const li = document.createElement('li'); li.append(document.createElement('i'), g.text); return li; })); }
+  const m = s.mission, key = 'best-' + s.world.key; $('mTitle').textContent = s.world.title; $('mBrief').textContent = s.world.brief; $('clock').textContent = `${time(m.seconds)} / ${time(m.par)}`; $('clock').title = t('Your time, and the time for a star');
+  const done = m.goals.map(g => g.done), sig = done.join(), k = s.world.key + lang; if ($('goals').children.length !== done.length || $('goals').dataset.k !== k) { $('goals').dataset.k = k; $('goals').replaceChildren(...m.goals.map(g => { const li = make('li'); li.append(make('i'), g.text); return li; })); }
   [...$('goals').children].forEach((li, i) => li.classList.toggle('ok', done[i]));
   if (wasDone && wasDone.key === s.world.key && sig !== wasDone.sig && done.filter(Boolean).length > wasDone.n) SOUND.goal();
   if (m.complete && wasDone && !wasDone.complete && wasDone.key === s.world.key) {
-    let best = parseFloat(store.get(key)), got = m.stars.filter(Boolean).length, text = `${time(m.seconds)}. Closest to the ${info.zone}: ${m.closest_cm.toFixed(1)} cm.`;
-    if (!demoRan) { if (got > stars(s.world.key)) { store.set('stars-' + s.world.key, got); $('worlds').dataset.k = ''; } if (!best || m.seconds < best) { store.set(key, m.seconds); if (best) text = `New best time! ${text}`; } } $('stars').hidden = demoRan; $('stars').replaceChildren(...['Finished', `Under ${time(m.par)}`, m.slips ? `${m.slips} mistake${m.slips > 1 ? 's' : ''}` : 'No mistakes'].map((t, i) => { const li = document.createElement('li'); li.className = m.stars[i] ? 'on' : ''; li.innerHTML = STAR; li.append(t); return li; })); $('winText').textContent = text; $('win').hidden = false; stage?.party(); setTimeout(SOUND.win, 250); }
-  wasDone = {key: s.world.key, sig, n: done.filter(Boolean).length, complete: m.complete}; const b = parseFloat(store.get(key)); $('best').textContent = b ? `Best ${time(b)}` : '';
+    let best = parseFloat(store.get(key)), got = m.stars.filter(Boolean).length, text = t('{n}. Closest to {z:le}: {m} cm.', {n: time(m.seconds), z: info.zone, m: m.closest_cm.toFixed(1)});
+    if (!demoRan) { if (got > stars(s.world.key)) { store.set('stars-' + s.world.key, got); $('worlds').dataset.k = ''; } if (!best || m.seconds < best) { store.set(key, m.seconds); if (best) text = `${t('New best time!')} ${text}`; } }
+    $('stars').hidden = demoRan; $('stars').replaceChildren(...[t('Finished'), t('Under {n}', {n: time(m.par)}), m.slips ? t('Mistakes: {n}', {n: m.slips}) : t('No mistakes')].map((x, i) => { const li = make('li', undefined, m.stars[i] ? 'on' : ''); li.innerHTML = STAR; li.append(x); return li; })); $('winText').textContent = text; $('win').hidden = false; stage?.party(); setTimeout(SOUND.win, 250); }
+  wasDone = {key: s.world.key, sig, n: done.filter(Boolean).length, complete: m.complete}; const b = parseFloat(store.get(key)); $('best').textContent = b ? t('Best {n}', {n: time(b)}) : '';
 }
 let demoRan = false;
+function language(s) {
+  const mine = store.get('lang'); if (!lang && mine && mine !== s.lang && s.langs[mine]) call('/api/lang', {lang: mine}); if (s.lang === lang && names.world === s.world.key) return; const changed = lang && lang !== s.lang; lang = s.lang; names.world = s.world.key;
+  setLanguage(s.lang, s.names); if (!$('lang').children.length) $('lang').replaceChildren(...Object.entries(s.langs).map(([k, n]) => { const o = make('option', n); o.value = k; return o; })); $('lang').value = s.lang; coachKey = ''; $('worlds').dataset.k = ''; if (changed) { shown = undefined; hello(); }
+}
 async function stateLoop() {
   for (;;) {
     try {
-      const s = state = await call('/api/state'); if (pose?.demo) demoRan = true; else if (s.mission.seconds === 0) demoRan = false;
-      if (!switching) { if (!sending) { if (s.last) answer(s.last, shown === undefined && !pose?.busy); else if (shown === undefined) { shown = null; hello(); } } mission(s); }
+      const s = state = await call('/api/state'); language(s); if (pose?.demo) demoRan = true; else if (s.mission.seconds === 0) demoRan = false;
+      if (!switching && info) { if (!sending) { if (s.last) answer(s.last, shown === undefined && !pose?.busy); else if (shown === undefined) { shown = null; hello(); } } mission(s); }
       if (s.message && s.message.at !== lastMsg) { if (lastMsg) { const bad = s.message.kind === 'failed'; say(bad ? 'refuse' : 'ask', bad ? 'That did not work.' : 'Not yet.', s.message.text); if (bad) SOUND.refuse(); } lastMsg = s.message.at; } else if (!s.message) lastMsg = 1;
-      const wk = s.world.key; if ($('worlds').dataset.k !== wk) { $('worlds').dataset.k = wk; $('worlds').replaceChildren(...s.worlds.map(w => { const b = document.createElement('button'); b.type = 'button'; const n = stars(w.key), e = document.createElement('em'); b.textContent = w.short; b.title = w.title; e.textContent = n ? '★'.repeat(n) : ''; e.setAttribute('aria-label', n ? `${n} of 3 stars` : ''); b.append(e); b.setAttribute('aria-current', w.key === wk); b.onclick = () => w.key !== state.world.key && open(w.key); return b; })); }
-      const key = s.suggest.join('|'); if (key !== chipKey) { chipKey = key; $('chips').replaceChildren(...s.suggest.map(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => send(t); return b; })); }
-      const v = s.voice, on = v.status === 'listening' || v.status === 'starting'; $('mic').setAttribute('aria-pressed', on); $('mic').disabled = !v.available; $('mic').style.setProperty('--lv', on ? Math.min(12, 2 + v.level * 260) : 0); $('mic').title = !v.available ? 'The speech model is not installed' : v.status.startsWith('fault') ? 'Microphone problem: ' + v.status : on ? 'Listening. Click to turn off.' : 'Voice commands';
+      chat(s); const wk = s.world.key + lang; if ($('worlds').dataset.k !== wk) { $('worlds').dataset.k = wk; $('worlds').replaceChildren(...s.worlds.map(w => { const b = make('button', w.short), n = stars(w.key), e = make('em', n ? '★'.repeat(n) : ''); b.type = 'button'; b.title = w.title; e.setAttribute('aria-label', n ? t('{n} of 3 stars', {n}) : ''); b.append(e); b.setAttribute('aria-current', w.key === s.world.key); b.onclick = () => w.key !== state.world.key && open(w.key); return b; })); }
+      const key = s.suggest.join('|') + '#' + (s.ask || []).join('|'); if (key !== chipKey) { chipKey = key; const chip = ask => x => { const b = make('button', x, ask ? 'ask' : ''); b.type = 'button'; if (ask) b.dataset.ask = 1; b.onclick = () => send(x); return b; }; $('chips').replaceChildren(...s.suggest.map(chip(false)), ...(s.ask || []).map(chip(true))); }
+      const v = s.voice, on = v.status === 'listening' || v.status === 'starting'; $('mic').setAttribute('aria-pressed', on); $('mic').disabled = !v.available; $('mic').style.setProperty('--lv', on ? Math.min(12, 2 + v.level * 260) : 0); $('mic').title = !v.available ? t('The speech model is not installed') : v.status.startsWith('fault') ? `${t('Microphone problem')}: ${v.status}` : t(v.status === 'starting' ? 'Loading the speech model' : on ? 'Listening. Click to turn off.' : 'Voice commands');
       camOn = s.camera.status !== 'off'; $('palm').checked = camOn; $('palm').disabled = !s.camera.available; $('pip').hidden = !camOn;
-      $('camText').textContent = s.camera.palm ? 'Stop sign seen' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? pose.pinched ? 'Pinched' : 'Following your hand' : 'No hand in the picture' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status;
-      if (!$('side').hidden) $('log').replaceChildren(...s.log.slice(0, 10).map(e => { const li = document.createElement('li'), t = document.createElement('time'), x = document.createElement('span'); t.textContent = new Date(e.at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false}); x.textContent = e.text; li.append(t, x); return li; }));
-    } catch (e) { await wait(500); }
+      $('camText').textContent = t(s.camera.palm ? 'Stop sign seen' : s.camera.status === 'watching' ? pose?.live === 'hand' ? pose.hand ? pose.pinched ? 'Pinched' : 'Following your hand' : 'No hand in the picture' : 'Open palm stops the robot' : s.camera.status === 'starting' ? 'Starting camera' : s.camera.status);
+      if (!$('side').hidden) $('log').replaceChildren(...s.log.slice(0, 10).map(e => { const li = make('li'); li.append(make('time', new Date(e.at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false})), make('span', e.text)); return li; }));
+    } catch (e) { if (!(e instanceof TypeError && /fetch/i.test(e.message)) && !/^\d+$/.test(e.message)) console.error(e); await wait(500); }
     await wait(200);
   }
 }

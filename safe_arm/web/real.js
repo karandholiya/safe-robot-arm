@@ -2,6 +2,7 @@
 // stands for (the arm's cable sticks out by 2 mm). "Show measured shapes" in the details panel draws the real thing.
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
+import {surface} from './assets.js';
 
 // ---- surfaces painted in code ----
 const rand = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -15,12 +16,11 @@ function texture(size, fn, color, rep = 1) {
 const bumps = (size, h, k) => { const H = new Float32Array(size * size); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) H[y * size + x] = h(x / size, y / size); const at = (x, y) => H[((y + size) % size) * size + (x + size) % size];
   return texture(size, (u, v) => { const x = Math.round(u * size), y = Math.round(v * size), a = (at(x - 1, y) - at(x + 1, y)) * k, b = (at(x, y + 1) - at(x, y - 1)) * k, l = Math.hypot(a, b, 1); return [a / l / 2 + 0.5, -b / l / 2 + 0.5, 1 / l / 2 + 0.5]; }); };
 const hex = c => new THREE.Color(c).convertLinearToSRGB().toArray(), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const S = {
+export const S = {
   weave: () => once('weave', () => bumps(256, (u, v) => { const n = 32, a = Math.sin(u * n * 6.2832), b = Math.sin(v * n * 6.2832), over = (Math.floor(u * n * 2) + Math.floor(v * n * 2)) % 2; return (over ? Math.abs(a) : Math.abs(b)) * 0.5; }, 1.4)),
   cloth: () => once('cloth', () => bumps(512, (u, v) => { const r = Math.abs(fbm(u, v, 3, 5) - 0.47) * 2, fold = Math.exp(-((((u * 3) % 1) - 0.5) ** 2) * 9000) + Math.exp(-((((v * 3) % 1) - 0.5) ** 2) * 9000); return r * 3.2 + fbm(u, v, 5, 9, 3) * 2 - fold * 0.35; }, 3)),
   brushed: () => once('brushed', () => texture(256, (u, v) => { const g = 0.62 + 0.3 * noise(u * 4, v * 128, 128, 3) + 0.08 * noise(u * 16, v * 256, 256, 4); return [g, g, g]; })),
   smudge: () => once('smudge', () => texture(256, (u, v) => { const g = 0.72 + 0.4 * (fbm(u, v, 5, 12) - 0.3); return [g, g, g]; })),
-  wood: (a, b) => once('wood' + a + b, () => { const A = hex(a), B = hex(b); return texture(1024, (u, v) => { const board = Math.floor(v * 6), vv = v * 6 - board, s = board * 13.7, warp = fbm(u, v, 4, 21) * 0.5, ring = 0.5 + 0.5 * Math.sin((vv * 5 + warp * 9 + s + Math.sin(u * 6.2832 + s) * 0.6) * 6.2832), fine = noise(u * 24, v * 512, 512, 31), t = 0.45 * ring + 0.35 * fine + 0.25 * rand(board, 3, 8), gap = vv < 0.012 || vv > 0.988 ? 0.35 : 1; return mix(A, B, Math.min(1, t)).map(c => c * gap); }, true); }),
   grain: (c) => once('grain' + c, () => { const A = hex(c); return texture(256, (u, v) => { const n = 0.8 + 0.22 * noise(u * 5, v * 90, 90, 6) + 0.12 * noise(u * 9, v * 200, 200, 7) - 0.1 * (fbm(u, v, 6, 8) > 0.62); return A.map(x => Math.min(1, x * n)); }, true); }),
   stone: () => once('stone', () => texture(512, (u, v) => { const g = 0.18 + 0.34 * fbm(u, v, 6, 41, 5), crack = 0.72 + 0.28 * Math.min(1, Math.abs(fbm(u, v, 5, 51) - 0.47) / 0.02), spot = 0.86 + 0.28 * noise(u * 90, v * 90, 90, 44), k = g * crack * spot; return [k * 1.04, k * 0.97, k * 1.03]; }, true)),
   stoneN: () => once('stoneN', () => bumps(512, (u, v) => fbm(u, v, 6, 41, 6) * 11 - Math.max(0, 1 - Math.abs(fbm(u, v, 5, 51) - 0.47) / 0.02) * 0.5 + noise(u * 90, v * 90, 90, 44) * 0.4, 1.8)),
@@ -29,19 +29,19 @@ const S = {
   flesh: () => once('flesh', () => texture(512, (u, v) => { const n = fbm(u, v, 7, 61, 5), vein = Math.abs(fbm(u, v, 4, 71) - 0.47) < 0.012; return vein ? [0.55, 0.16, 0.2] : mix([0.62, 0.2, 0.19], [0.93, 0.56, 0.47], Math.min(1, n * 1.25)); }, true)),
   fleshN: () => once('fleshN', () => bumps(512, (u, v) => fbm(u, v, 9, 61, 5) * 7, 2)),
 };
-const rep = (t, x, y = x) => { const c = t.clone(); c.repeat.set(x, y); return c; };
-const P = o => new THREE.MeshPhysicalMaterial(o), std = (color, roughness = 0.5, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({color, roughness, metalness, ...more});
-const steel = (r = 0.28) => std('#d3d9dc', r, 1, {roughnessMap: S.brushed()}), dark = () => P({color: '#23292e', roughness: 0.5, metalness: 0.35, roughnessMap: S.smudge(), clearcoat: 0.25, clearcoatRoughness: 0.4}), paintw = () => P({color: '#e9ebea', roughness: 0.5, roughnessMap: S.smudge(), clearcoat: 0.45, clearcoatRoughness: 0.3}), rubber = () => std('#15181a', 0.85);
-const M = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
-const box = (w, d, h, m, r = 0.001, ...at) => M(new RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.01, d / 2.01, h / 2.01)), m, ...at);
-const cyl = (r, h, m, ...at) => M(new THREE.CylinderGeometry(r, r, h, 40).rotateX(Math.PI / 2), m, ...at), ball = (r, m, ...at) => M(new THREE.SphereGeometry(r, 24, 18), m, ...at);
-function turned(pts, m, seg = 64) {          // a turned part: [radius, height] pairs, with small bevels at every corner
+export const rep = (t, x, y = x) => { const c = t.clone(); c.repeat.set(x, y); return c; };
+export const P = o => new THREE.MeshPhysicalMaterial(o), std = (color, roughness = 0.5, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({color, roughness, metalness, ...more});
+export const steel = (r = 0.28) => std('#d3d9dc', r, 1, {roughnessMap: S.brushed()}), dark = () => P({color: '#23292e', roughness: 0.5, metalness: 0.35, roughnessMap: S.smudge(), clearcoat: 0.25, clearcoatRoughness: 0.4}), paintw = () => P({color: '#e9ebea', roughness: 0.5, roughnessMap: S.smudge(), clearcoat: 0.45, clearcoatRoughness: 0.3}), rubber = () => std('#15181a', 0.85);
+export const M = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
+export const box = (w, d, h, m, r = 0.001, ...at) => M(new RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.01, d / 2.01, h / 2.01)), m, ...at);
+export const cyl = (r, h, m, ...at) => M(new THREE.CylinderGeometry(r, r, h, 40).rotateX(Math.PI / 2), m, ...at), ball = (r, m, ...at) => M(new THREE.SphereGeometry(r, 24, 18), m, ...at);
+export function turned(pts, m, seg = 64) {          // a turned part: [radius, height] pairs, with small bevels at every corner
   const out = []; pts.forEach((p, i) => { const a = pts[i - 1], b = pts[i + 1]; if (!a || !b || p[2]) return out.push([p[0], p[1]]); const e = 0.0009, d = q => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(e, l / 3) / (l || 1); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }; out.push(d(a), d(b)); });
   return M(new THREE.LatheGeometry(out.map(p => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg).rotateX(Math.PI / 2).rotateZ(0.001), m);
 }
-const both = (f, ...a) => { const g = new THREE.Group(); for (const s of [-1, 1]) g.add(f(s, ...a)); return g; };
-const path = (pts, r, m, n = 40, closed = false) => M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), closed), n, r, 10, closed), m);
-function print(w, h, W, H, fn, more = {}) { const c = document.createElement('canvas'); c.width = W; c.height = H; fn(c.getContext('2d'), W, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), std('#fff', 0.55, 0, {map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, ...more})); }
+export const both = (f, ...a) => { const g = new THREE.Group(); for (const s of [-1, 1]) g.add(f(s, ...a)); return g; };
+export const path = (pts, r, m, n = 40, closed = false) => M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), closed), n, r, 10, closed), m);
+export function print(w, h, W, H, fn, more = {}) { const c = document.createElement('canvas'); c.width = W; c.height = H; fn(c.getContext('2d'), W, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), std('#fff', 0.55, 0, {map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, ...more})); }
 const wrap = (o, r, a = 0, arc = 1) => { const p = o.geometry.parameters, g = new THREE.CylinderGeometry(r, r, p.height, 24, 1, true, a - arc / 2, arc).rotateX(Math.PI / 2); o.geometry.dispose(); o.geometry = g; return o; };
 
 // ---- the robot ----
@@ -107,7 +107,7 @@ function gem(color, glowc, [a, , c]) {
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); return M(geo, P({color, emissive: glowc, emissiveIntensity: 0.10, metalness: 0.82, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, flatShading: true}));
 }
 function letterCube(color, letter, [a]) {
-  const g = new THREE.Group(); g.add(box(a * 2, a * 2, a * 2, P({map: S.grain(color), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.25}), 0.0022));
+  const g = new THREE.Group(); g.add(box(a * 2, a * 2, a * 2, surface('oak_veneer_01', 0.5, {tint: color, photo: false, relief: 0.9, rough: 0.55, clearcoat: 0.45, clearcoatRoughness: 0.3}), 0.0022));
   const faces = [[0, 0, 1, 0, 0], [0, 0, -1, Math.PI, 0], [1, 0, 0, 0, Math.PI / 2], [-1, 0, 0, 0, -Math.PI / 2], [0, 1, 0, -Math.PI / 2, 0], [0, -1, 0, Math.PI / 2, 0]];
   for (const [x, y, z, rx, ry] of faces) { const p = print(a * 1.5, a * 1.5, 128, 128, (c, w) => { c.strokeStyle = c.fillStyle = '#fff6e2'; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, w - 18); c.font = '800 88px Segoe UI'; c.textAlign = 'center'; c.fillText(letter, 64, 96); }); p.position.set(x * (a + 0.0001), y * (a + 0.0001), z * (a + 0.0001)); p.rotation.set(rx, ry, 0); if (x) p.rotation.set(0, x * Math.PI / 2, x * Math.PI / 2, 'YXZ'); g.add(p); } return g;
 }
@@ -155,10 +155,11 @@ export function tabletop(key, [a, b, c]) {
     const g = new THREE.PlaneGeometry(2 * a + 0.5, 2 * b + 0.5, 130, 146), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), ox = Math.max(0, Math.abs(x) - a), oy = Math.max(0, Math.abs(y) - b), d = Math.max(ox, oy), along = ox > oy ? y : x, f = Math.min(1, d / 0.1), wave = (Math.sin(along * 34) * 0.012 + Math.sin(along * 71 + 1.3) * 0.006) * f, lean = Math.min(d, 0.012) + d * 0.10 + wave; p.setXYZ(i, Math.sign(x) * (Math.min(Math.abs(x), a) + (ox ? lean : 0)), Math.sign(y) * (Math.min(Math.abs(y), b) + (oy ? lean : 0)), c - Math.max(0, d - 0.004) * 0.97); }
     flatUV(g, 1); const u = g.attributes.uv, q = new THREE.PlaneGeometry(2 * a + 0.5, 2 * b + 0.5, 130, 146).attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) * 1.7, q.getY(i) * 1.7); g.computeVertexNormals(); return M(g, std('#2c7d86', 0.93, 0, {normalMap: S.cloth(), normalScale: new THREE.Vector2(0.55, 0.55), side: THREE.DoubleSide}));
   }
-  const mats = {sushi: () => P({map: S.wood('#a8703c', '#6e4221'), roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.35}), tower: () => P({map: S.wood('#5a3d30', '#2f201b'), roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3}), cave: () => std('#fff', 0.92, 0, {map: S.stone(), normalMap: S.stoneN()}), space: () => std('#7d8996', 0.5, 0.75, {normalMap: S.plate(), roughnessMap: S.smudge()}), lab: () => std('#fff', 0.42, 0.75, {map: S.holes()})}, k = {sushi: 1.25, tower: 1.25, cave: 2.2, space: 1.6, lab: 10};
-  return slab(a * 2, b * 2, c * 2, (mats[key] || mats.lab)(), k[key] || 10);
+  const coat = {specularIntensity: 0.45}, mats = {sushi: () => surface('oak_veneer_01', 1, {tint: '#a9683a', rough: 0.75, ...coat}), tower: () => surface('oak_veneer_01', 1, {tint: '#dcb283', rough: 0.8, ...coat}), studio: () => surface('wood_table_worn', 1, {tint: '#e8d3c0', rough: 0.95}), music: () => surface('rosewood_veneer1', 1, {tint: '#c98a5c', rough: 0.9, ...coat}), cafe: () => surface('american_walnut_veneer', 1, {tint: '#b57f50', rough: 0.6, ...coat}),
+    cave: () => surface('rock_face_03', 1, {tint: '#a89cb4', relief: 1.3}), space: () => surface('blue_metal_plate', 1, {tint: '#c4ccd6', rough: 0.85, metalness: 0.55}), lab: () => std('#fff', 0.42, 0.75, {map: S.holes()})}, k = {cave: 1.7, studio: 1.35, lab: 10};
+  return slab(a * 2, b * 2, c * 2, (mats[key] || mats.lab)(), k[key] || 1.6);
 }
-export const tray = key => key === 'sushi' ? P({color: '#1a1214', roughness: 0.16, clearcoat: 1}) : key === 'cave' ? P({map: S.grain('#8a5524'), roughness: 0.6}) : key === 'space' ? std('#d6a03e', 0.35, 0.85, {roughnessMap: S.brushed()}) : std('#a9b2b6', 0.42, 1, {roughnessMap: S.brushed()});
+export const tray = key => key === 'sushi' ? P({color: '#1a1214', roughness: 0.16, clearcoat: 1}) : key === 'cave' ? surface('wood_table_worn', 9, {tint: '#d8a070'}) : key === 'space' ? std('#d6a03e', 0.35, 0.85, {roughnessMap: S.brushed()}) : std('#a9b2b6', 0.42, 1, {roughnessMap: S.brushed()});
 // The field of a surgical training pad: silicone tissue under the vessel.
 export const ember = () => std('#2a201c', 0.95, 0, {map: S.stone(), normalMap: S.stoneN(), emissive: '#ff5a14', emissiveMap: once('coal', () => texture(256, (u, v) => { const g = Math.max(0, 1 - Math.abs(fbm(u, v, 6, 81) - 0.47) / 0.07) ** 1.5; return [g, g * 0.75, g * 0.5]; }, true)), emissiveIntensity: 2.2});
 export const cable = () => P({map: once('cable', () => texture(256, (u, v) => ((v * 6 + u) % 1) < 0.5 ? [0.96, 0.5, 0.08] : [0.07, 0.07, 0.08], true)), roughness: 0.45, clearcoat: 0.4});
