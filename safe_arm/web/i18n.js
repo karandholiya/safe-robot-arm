@@ -41,6 +41,15 @@ Matches your words|Correspond à tes mots|Coincide con tus palabras|आपके
 Object and place|Objet et endroit|Objeto y lugar|चीज़ और जगह
 Workspace|Espace de travail|Espacio de trabajo|काम की जगह
 Whole path|Trajet entier|Todo el recorrido|पूरा रास्ता
+an earlier step|une étape prévue plus tôt|un paso previsto antes|पहले से तय चरण
+All steps|Toutes les étapes|Todos los pasos|सभी चरण
+now|maintenant|ahora|अभी
+Distance to the {z}, in centimetres|Distance de sécurité ({z}), en centimètres|Distancia de seguridad ({z}), en centímetros|सुरक्षित दूरी ({z}), सेंटीमीटर में
+Plans stay above {n} cm|Les trajets restent au-dessus de {n} cm|Los planes quedan por encima de {n} cm|योजना {n} सेमी से ऊपर रहती है
+The curve moves as soon as the robot does.|La courbe bouge dès que le robot bouge.|La curva se mueve en cuanto se mueve el robot.|रोबोट के चलते ही रेखा चलती है।
+Planned: at least {a} cm. Closest so far: {b} cm.|Prévu : au moins {a} cm. Le plus près jusqu'ici : {b} cm.|Previsto: al menos {a} cm. Lo más cerca hasta ahora: {b} cm.|योजना: कम से कम {a} सेमी। अब तक सबसे पास: {b} सेमी।
+Last job: planned at least {a} cm, measured {b} cm.|Dernière tâche : au moins {a} cm prévus, {b} cm mesurés.|Última tarea: previsto al menos {a} cm, medido {b} cm.|पिछला काम: योजना कम से कम {a} सेमी, नापा गया {b} सेमी।
+Save the record of this scene|Enregistrer le journal de cette scène|Guardar el registro de esta escena|इस दृश्य का रिकॉर्ड सहेजें
 Stop word|Mot d'arrêt|Palabra de parada|रोकने का शब्द
 No 3D graphics.|Pas de 3D.|Sin gráficos 3D.|3D नहीं चल रहा।
 This browser cannot show the robot.|Ce navigateur ne peut pas afficher le robot.|Este navegador no puede mostrar el robot.|यह ब्राउज़र रोबोट नहीं दिखा सकता।

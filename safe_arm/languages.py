@@ -573,6 +573,9 @@ def say(text: str, lang: str) -> str:
             if "{x}" in "".join(others) and say(found["x"], lang) == found["x"]:
                 continue
             return re.sub(r"\{(\w)(?::(\w+))?\}", lambda s: _slot(s.group(1), s.group(2) or "", found[s.group(1)], lang), others[COLUMN[lang]])
+    if ", then " in text:                                                    # a row of commands on a button
+        parts = [say(p, lang) for p in text.split(", then ")]
+        return {"fr": ", puis ", "es": ", luego ", "hi": ", फिर "}[lang].join([parts[0], *(p[0].lower() + p[1:] for p in parts[1:])])
     lower = text[0].lower() + text[1:]                                        # "Put it in the tray" on a button
     if lower != text and (out := say(lower, lang)) != lower:
         return out[0].upper() + out[1:]

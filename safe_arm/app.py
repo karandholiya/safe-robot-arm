@@ -9,6 +9,7 @@ Slow work, such as the language model, never runs in the simulation thread.
 from __future__ import annotations
 
 import collections
+import json
 import math
 import queue
 import threading
@@ -29,6 +30,9 @@ from .live import clamp_target
 from .llm import Parser
 from .palm import HAND_MODEL, PalmWatcher
 from .pipeline import Pipeline, Result
+from .recorder import Recorder
+from .safety import Step
+from .steps import split
 from .robot import Robot
 from .stop import StopLatch
 from .voice import Listener, model_for
@@ -59,9 +63,11 @@ class System:
         self.memory = talk.Memory()
         self.chat: collections.deque = collections.deque(maxlen=40)
         self._chats, self._began, self._due, self._rest, self._quiet_until = 0, 0, None, 0, 0.0
+        self.jobs: dict | None = None             # the steps of a longer command: texts, how far it is, how it ended
         self.thinking = self.loading = False
         self.path_id, self.path = 0, dict(id=0, ok=True, points=[])
         self.realtime = 1.0
+        self.recorder = Recorder(world.key)
         self.greet()
         self._locked: str | None = None           # what the aim is locked onto
         self._one = threading.Lock()              # one command at a time
@@ -80,6 +86,8 @@ class System:
             self.pipeline.parser.model = Parser.load().model
         except Exception as e:                    # the rules go on without it
             self.note("info", f"The language model could not be loaded: {e}")
+        if self.pipeline.parser.model and not C.FAST_MODEL:
+            self.note("info", "Little free memory, so the language model runs in its small and slower form. Close heavy programs and start again for full speed.")
         self.loading = False
 
     def close(self) -> None:
@@ -112,20 +120,24 @@ class System:
         text = text.strip()[:300]
         if text:
             self.tell(text, who="you")
-        english = read(text, self.lang, self.world)
         if is_stop(text):                         # never waits behind another command
             at_rest = self.latch.is_set() or not (self.robot.busy or self.robot.live)
             if not (at_rest and self._asks_why(text)):
                 return self._record(self.pipeline.handle(text), via)
-            english = "why did you stop"
-        if what := talk.intent(english):
+            texts = ["why did you stop"]
+        else:
+            texts = split(text, self.lang, self.world)
+        english = "; ".join(texts)
+        if len(texts) > 1:
+            pass                                  # several commands in one sentence
+        elif what := talk.intent(english):
             return self._answer(what, text, english, via)
-        if self.memory.open and time.time() - self.memory.open[2] < 90 and not sounds_like_command(english, self.world.skills):
+        elif self.memory.open and time.time() - self.memory.open[2] < 90 and not sounds_like_command(english, self.world.skills):
             english = talk.complete(self.memory.open[0], english, self.world, self.robot.holding) or english
         with self._one:
             self.thinking = True
             try:
-                result = self.pipeline.handle(english, stops=stops)
+                result = self.pipeline.handle_row(texts, stops=stops) if len(texts) > 1 else self.pipeline.handle(english, stops=stops)
             finally:
                 self.thinking = False
         return self._record(result, via, text)
@@ -151,16 +163,20 @@ class System:
         d["zone"] = any(k in d["reason"] for k in ("forbidden", self.world.tell("vessel zone"), self.world.zone))
         d["text"] = said or d["text"]
         self.last, go = d, d["decision"] == "execute"
-        d["parts"] = [d["reason"], *["The direct way was not safe, so I go around."] * bool(go and d["detour"])]
-        stopping = d["source"] == "stop words"
+        n, more = len(d["row"]), via == "next step"
+        d["parts"] = [*[f"I checked all {n} steps before I start."] * bool(go and n), d["reason"], *["The direct way was not safe, so I go around."] * bool(go and d["detour"])]
+        if not more and not stopping_words(d):
+            self.jobs = dict(texts=[d["row"][0], *(s.text for s in result.decision.then)], at=0, state="running") if go and n else None
+        stopping = stopping_words(d)
         if go and not stopping:
-            self.memory.last, self._began = d, self.robot.steps
+            self.memory.last, self._began = d, self._began if more else self.robot.steps
         elif not go:
             self.memory.refused = d
-        self.memory.open = (result.command, d["reason"], time.time()) if d["decision"] == "ask" and result.command else None
+        self.memory.open = (result.command, d["reason"], time.time()) if d["decision"] == "ask" and result.command and not n else None
         if not (go and self.robot.live and via == "clicked"):       # what you do by hand needs no words
             self.tell(*d["parts"], kind=d["decision"] if not stopping else "refuse")
-        self._follow_up(result.decision.then)
+        self.recorder.command(d, self._seconds(), result.decision.clearance_m, self.robot.vessel_now)
+        self._follow_up(result.decision.then, result.decision.plan is not None)
         plan = result.decision.plan or result.decision.rejected
         if plan is not None:
             pts = [fk(q).round(4).tolist() for m in plan.moves for q in m.q[::2]]
@@ -179,27 +195,40 @@ class System:
         with self._one:
             return self._record(self.pipeline.act(command, stops), "clicked")
 
-    def _follow_up(self, steps: list[Command]) -> None:
+    def _seconds(self) -> float:
+        return self.robot.steps * self.robot.scene.model.opt.timestep
+
+    def _follow_up(self, steps: list[Step], moves: bool) -> None:
         """"Tidy up" is several steps. Each one goes through the checker when its turn comes, and any stop, problem or new command ends the row."""
         if steps:
-            threading.Thread(target=self._row, args=(steps, self.demo_id, self.latch.count), name="follow-up", daemon=True).start()
+            threading.Thread(target=self._row, args=(steps, moves, self.demo_id, self.latch.count), name="follow-up", daemon=True).start()
 
-    def _row(self, steps, me: int, stops: int) -> None:
-        self._rest = len(steps)                   # no report before the last step
+    def _row(self, steps, moves: bool, me: int, stops: int) -> None:
+        self._rest, jobs, ended = len(steps), self.jobs, False      # no report before the last step
         try:
             for step in steps:
                 while self.robot.busy:
                     time.sleep(0.05)
                 out = self.robot.outcome
-                if me != self.demo_id or self.latch.count != stops or out is None or out.status != "done":
+                if me != self.demo_id or self.latch.count != stops or moves and (out is None or out.status != "done"):
                     return
                 time.sleep(0.3)
                 self._rest -= 1
+                if jobs:
+                    jobs["at"] += 1
                 with self._one:
-                    if me != self.demo_id or self._record(self.pipeline.act(step, stops), "next step")["decision"] != "execute":
+                    if me != self.demo_id or self._record(result := self.pipeline.act(step.command, stops, step.text), "next step")["decision"] != "execute":
                         return
+                    moves = result.decision.plan is not None
+            while self.robot.busy:
+                time.sleep(0.05)
+            ended = me == self.demo_id and self.latch.count == stops and (not moves or bool(self.robot.outcome and self.robot.outcome.status == "done"))
         finally:
             self._rest = 0
+            if jobs:
+                jobs["state"] = "done" if ended else "ended"
+                if not ended and jobs is self.jobs:
+                    self.tell(f"I ended the row at step {jobs['at'] + 1} of {len(jobs['texts'])}.", kind="refuse")
 
     def _heard(self, text: str) -> None:
         """Called in the voice thread. Hand over quickly so listening for 'stop' goes on."""
@@ -232,6 +261,7 @@ class System:
                 self.robot.tick()
             n += batch
             self.palm.check_alive()
+            self.recorder.tick(self._seconds(), self.robot.vessel_now)
             turns += 1
             if turns % 10 == 0:
                 rb = self.robot
@@ -243,10 +273,12 @@ class System:
             if now_set and not was_set and self.latch.info:
                 self.note("stop", f"Stopped by {self.latch.info.source}.")
                 self.memory.stop = self.latch.info.source
+                self.recorder.stop(self.latch.info.source, self._seconds())
             was_set = now_set
             out = self.robot.outcome
             if out is not None and out is not self._outcome_seen:
                 self._outcome_seen = out
+                self.recorder.finish(out, self._seconds())
                 if out.status != "stopped":
                     self.note(out.status, out.reason or "Finished the motion.")
                 if out.status == "failed":
@@ -271,6 +303,8 @@ class System:
         """After a job the robot tells how it went, with measured numbers."""
         (_, steps, result, closest, before), self._due = self._due, None
         parts = talk.report(result, steps * self.robot.scene.model.opt.timestep, closest, self.world)
+        if self.jobs and self.jobs["at"] == len(self.jobs["texts"]) - 1:
+            parts.insert(0, f"All {len(self.jobs['texts'])} steps are done.")
         self.memory.report = parts
         done = sum(self.mission.done)
         self.tell(*parts, *[f"That is goal {done} of {len(self.mission.done)}."] * (done > before), kind="report")
@@ -324,7 +358,9 @@ class System:
         if st.holding:
             use = ["Pour the pearls into the glass"] * (st.holding in w.pours[:1]) + ["Wipe the counter"] * (st.holding in w.wipes)
             return [*use, *[w.tell("Put it in the tray")] * w.tray, *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
-        return [*w.ideas, "Go home"]
+        second = "Put the green cube on the blue cube" if w.stack else w.ideas[1]
+        both = [f"{w.ideas[0]}, then {second[0].lower()}{second[1:]}"] if w.skills else []                # several steps in one sentence
+        return [w.ideas[0], *both, *w.ideas[1:], "Go home"]
 
     def questions(self) -> list[str]:
         """Two questions that fit this moment, as buttons."""
@@ -362,13 +398,14 @@ class System:
 
     def _fresh(self) -> None:
         self.last, self.message, self.mission = None, None, Mission(self.world)
-        self.memory, self._due = talk.Memory(), None
+        self.memory, self._due, self.jobs = talk.Memory(), None, None
         self.chat.clear()
         self.greet()
         self.pilot.reset()
         self.palm.steering = False
         self.path = dict(id=self.path_id + 1, ok=True, points=[])
         self.path_id += 1
+        self.recorder = Recorder(self.world.key)
 
     def play_demo(self) -> None:
         self.robot.set_live(False)
@@ -538,6 +575,7 @@ class System:
             camera=dict(status=self.palm.status, palm=self.palm.palm, fps=round(self.palm.fps), available=HAND_MODEL.exists()),
             voice=dict(status=self.voice.status, level=round(self.voice.level, 4), text=self.voice.last_text,
                        available=(model_for(self.lang) / "model.bin").exists()),
+            jobs=self.jobs and self.jobs | dict(texts=[say(s, self.lang) for s in self.jobs["texts"]]),
             suggest=[say(s, self.lang) for s in self.suggestions()], ask=[say(s, self.lang) for s in self.questions()],
             message=self.message and self.message | dict(text=say(self.message["text"], self.lang)),
             lang=self.lang, langs=LANGS, names=names(self._things(), self.lang),
@@ -547,6 +585,10 @@ class System:
             chat=[dict(who=m["who"], kind=m["kind"], at=m["at"], text=m["parts"][0] if m["who"] == "you" else self.words(*m["parts"]),
                        quiet=any(is_stop(say(p, self.lang)) for p in m["parts"])) for m in list(self.chat)[-24:]],
             log=[dict(kind=e["kind"], at=e["at"], text=(f"\u201c{e['said']}\u201d \u2014 " if e["said"] else "") + say(e["text"], self.lang)) for e in list(self.log)[:12]])
+
+
+def stopping_words(d: dict) -> bool:
+    return d["source"] == "stop words"
 
 
 def create_app(system: System, port: int = PORT) -> Flask:
@@ -587,6 +629,16 @@ def create_app(system: System, port: int = PORT) -> Flask:
     @app.get("/api/path")
     def path():
         return jsonify(system.path)
+
+    @app.get("/api/trace")
+    def trace():
+        return jsonify(system.recorder.since(request.args.get("since", -1.0, float)))
+
+    @app.get("/api/record")
+    def record():
+        """Everything that was asked, decided and measured in this scene, as a file. It never leaves this computer by itself."""
+        return Response(json.dumps(system.recorder.document(), indent=1, ensure_ascii=False), mimetype="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="safe-arm-{system.world.key}.json"', "Cache-Control": "no-store"})
 
     @app.get("/api/camera.jpg")
     def camera_picture():

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import config as C
-from .kinematics import ik, to_cyl, wrap
+from .kinematics import fk, ik, to_cyl, wrap
 from .scene import TRAY_FLOOR
 from .worlds import OBJECTS
 
@@ -77,6 +77,21 @@ class RobotState:
     facts: dict = field(default_factory=dict)          # what has really happened: ink, notes, pearls
     tray_floor: float = TRAY_FLOOR
     slip: tuple[float, float] = (0.0, 0.0)             # where the held object sits in the hand, off the middle
+
+
+def snapshot(scene, data, q, width: float, holding: str | None, facts: dict, live: bool = False) -> RobotState:
+    """Reads the state out of simulator data: the real robot's, or the checker's private copy after a rehearsal."""
+    x, y, z = fk(q) if live else data.site_xpos[scene.tcp]       # in live control the arm may still move: start from the command
+    r, _ = to_cyl(x, y)
+    objs = {}
+    for o in scene.objects:
+        p, yaw = scene.object_pose(data, o)
+        objs[o] = (float(p[0]), float(p[1]), float(p[2]), yaw)
+    w, tilt, slip = scene.world, math.pi - float(q[1] + q[2] + q[3]), (0.0, 0.0)
+    if holding and w.skills and abs(tilt) < 0.02:
+        slip = tuple(turned((objs[holding][0] - x, objs[holding][1] - y), float(q[4] - q[0])))
+    return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4]), tilt if abs(tilt) > 0.02 else 0.0),
+                      width, holding, objs, scene.objects, w.stack, w.high, tuple(w.solid), facts, w.tray_floor, slip)
 
 
 def leg(a: Pose, b: Pose) -> np.ndarray:

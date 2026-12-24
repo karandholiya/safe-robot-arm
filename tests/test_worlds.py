@@ -135,3 +135,13 @@ def test_a_command_given_while_moving_live_starts_without_a_jump():
         most, before = max(most, np.abs(rb.cmd_q - before).max()), rb.cmd_q.copy()
     assert rb.outcome.status == "done" and most / 0.002 < C.MAX_JOINT_SPEED * 1.3
     assert rb.live is not None                                               # and live control continues
+
+
+@pytest.mark.parametrize("seed", [0, 2])
+def test_jammed_pearls_come_out(seed):
+    """From these two starts the pearls once jammed in the tipped cup, and only 13 and 17 of 18 came out."""
+    import sys
+    sys.path.insert(0, str(C.ROOT / "scripts"))
+    from activities import trial
+    r = trial(("pour", "cafe", "pour the pearls into the glass", seed))
+    assert r["ok"] and r["count"] == r["of"] == 18, r

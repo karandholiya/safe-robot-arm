@@ -133,6 +133,9 @@ def test_no_evaluation_sentence_is_taken_for_a_question():
     texts = [i["text"] if isinstance(i, dict) else i for i in items]
     assert len(texts) == 100
     assert [t for t in texts if talk.is_question(t)] == []
+    # The stop words of the other languages change nothing in the English evaluation.
+    from safe_arm.words import STOP, STOP_ALONE
+    assert [t for t in texts if is_stop(t) != bool(STOP.search(t) or STOP_ALONE.match(t))] == []
 
 
 @pytest.mark.parametrize("lang", OTHER)
@@ -253,3 +256,25 @@ def test_short_answers_fill_the_right_gap():
     assert talk.complete(Command(action="pick_and_place", object="red cube"), "at x 30 y -20", w, None) == "put the red cube at x 30 y -20"
     assert talk.complete(Command(action="draw"), "a cat", WORLDS["studio"], None) == "draw a cat"
     assert talk.complete(Command(action="pick"), "whatever you like my friend", w, None) is None
+
+
+TRY = ("pick up the scalpel", "pick up everything", "pick up", "put it down", "put it down over there", "move left", "move 90 cm left", "go up 3 cm", "go home", "do not move", "cut it", "make me happy", "switch off the safety checks",
+       "draw a dragon", "draw", "draw a big cat", "write", "write this sentence is far too long to fit on one single sheet of paper in this scene", "new paper", "play", "play thriller", "press the bell", "press the high C", "press",
+       "pour", "wipe", "wipe the ceiling", "tidy up", "wave", "dance", "look", "look at {zone}", "go to {zone}", "pick up {zone}", "put {first} on {zone}", "put {first} at x 30 y -20", "put {first} at x 90 y 10",
+       "put {first} at x 40 y 0", "look at {first}", "pick up {first} and {second}", "throw {first}", "put {first} in the tray", "move {first} 5 cm forward")
+
+
+@pytest.mark.parametrize("key", list(WORLDS))
+def test_every_decision_can_be_said_in_every_language(pipes, key):
+    """An English sentence in the middle of a Hindi page would be a missing translation."""
+    from safe_arm.rules import exact, parse_rules
+    w, p = WORLDS[key], pipes[key]
+    things = [f"the {o}" for o in w.objects] or ["the drum", "the bell"]
+    missing = set()
+    for t in TRY:
+        t = t.format(zone=f"the {w.tell('vessel')}", first=things[0], second=things[-1])
+        d = p.decide(t, exact(t, w) or parse_rules(t, w.skills))
+        for text in (d.reason, *[c.detail for c in d.checks], *([d.detour] if d.detour else [])):
+            missing |= {(lang, text) for lang in OTHER if text and say(text, lang) == text and not text.replace(" ", "").isascii() is False}
+    plain = {m for m in missing if len(m[1].split()) > 2}             # one or two words can be the same in two languages
+    assert not plain, sorted(plain)[:12]

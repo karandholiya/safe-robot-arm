@@ -17,14 +17,20 @@ from safe_arm.robot import Robot
 from safe_arm.worlds import WORLDS
 
 
+def words(g) -> str:
+    """The sentence that asks for a goal."""
+    return {"draw": f"draw a {g.object or 'flower'}", "write": "write hello", "play": f"play {g.object or 'ode to joy'}", "press": f"press the {g.object}",
+            "pour": "pour the pearls into the glass", "wipe": "wipe the counter"}.get(g.kind) or f"put the {g.object} in the {g.spot or 'tray'}"
+
+
 def jobs():
     for w in WORLDS.values():
         if w.stack:
             for order in itertools.permutations(w.objects):
                 yield w.key, tuple(f"put the {b} on the {a}" for a, b in zip(order, order[1:]))
         else:
-            tasks = [f"put the {g.object} in the {g.spot or 'tray'}" for g in w.goals]
-            yield from ((w.key, o) for o in itertools.permutations(tasks))
+            tasks, last = [words(g) for g in w.goals if g.kind != "home"], ("tidy up",) * any(g.kind == "home" for g in w.goals)
+            yield from ((w.key, o + last) for o in itertools.permutations(tasks))
 
 
 def play(job):
@@ -34,6 +40,10 @@ def play(job):
     for t in texts:
         d = p.handle(t, start=False).decision
         out = p.robot.run(d.plan) if d.plan else None
+        for c in d.then:                                     # "tidy up" is several jobs; each one is checked when its turn comes
+            if out and out.status == "done":
+                d = p.decide(*c)
+                out = p.robot.run(d.plan) if d.plan else None
         rows.append(dict(scene=key, text=t, ok=bool(out and out.status == "done"), why=out.reason if out else d.reason,
                          gap_mm=round(p.robot.min_vessel * 1000, 1)))
         rows[-1]["seconds"] = round(p.robot.steps * p.robot.scene.model.opt.timestep, 1)

@@ -13,7 +13,7 @@ from .commands import Command
 from .llm import Parsed, Parser
 from .robot import Robot
 from .rules import exact
-from .safety import Check, Decision, SafetyChecker
+from .safety import Check, Decision, SafetyChecker, Step
 from .words import SKILLS, is_stop
 
 
@@ -45,13 +45,14 @@ class Result:
     note: str = ""
     parse_ms: float = 0.0
     check_ms: float = 0.0
+    row: list[str] = field(default_factory=list)      # the single commands, if the sentence had several
     at: float = field(default_factory=time.time)
 
     def as_dict(self) -> dict:
         d = self.decision
         return dict(text=self.text, source=self.source, command=self.command.compact() if self.command else None,
                     decision=d.kind, reason=d.reason, checks=[c.__dict__ for c in d.checks], raw=self.raw,
-                    steps=len(d.then), detour=d.detour, note=self.note, parse_ms=round(self.parse_ms, 1), check_ms=round(self.check_ms, 1), at=self.at)
+                    steps=len(d.then), row=self.row, detour=d.detour, note=self.note, parse_ms=round(self.parse_ms, 1), check_ms=round(self.check_ms, 1), at=self.at)
 
 
 class Pipeline:
@@ -73,31 +74,70 @@ class Pipeline:
             return Result(text, "stop words", Command(action="stop"), Decision("execute", "Stopped.", ok))
         if not text:
             return Result(text, "none", None, Decision("ask", "Please type or say a command."))
+        return self._decide_and_start(text, self._read(text), start, stops)
+
+    def _read(self, text: str) -> Parsed:
         t0, w = time.perf_counter(), self.robot.scene.world
         if known := exact(text, w):             # plain orders in the scenes, never in the lab
-            parsed = Parsed(known, "known sentence", "", "", (time.perf_counter() - t0) * 1000)
-        else:
-            parsed = self.parser.parse(text, w.skills)
-        return self._decide_and_start(text, parsed, start, stops)
+            return Parsed(known, "known sentence", "", "", (time.perf_counter() - t0) * 1000)
+        return self.parser.parse(text, w.skills)
 
-    def act(self, command: Command, stops: int | None = None) -> Result:
-        """A click in the interface. No language model is needed, but the checker is not skipped."""
+    def handle_row(self, texts: list[str], start: bool = True, stops: int | None = None) -> Result:
+        """Several commands from one sentence. Nothing starts before every one of them has passed the checker."""
         stops = self.robot.latch.count if stops is None else stops
-        return self._decide_and_start(sentence(command), Parsed(command, "click", "", "", 0.0), True, stops)
+        read = [self._read(t.strip()[:300]) for t in texts]
+        if any(p.command.action == "stop" for p in read):
+            return self.handle("stop")
+        first = read[0]
+        words = [p for p in read if p.source != "known sentence"] or [first]
+        whole = Parsed(first.command, words[0].source, "\n".join(p.raw for p in read if p.raw), " ".join(p.note for p in read if p.note), sum(p.ms for p in read))
+        row = [Step(t, p.command) for t, p in zip(texts, read)]
+        return self._decide_and_start("; ".join(texts), whole, start, stops, row)
 
-    def _decide_and_start(self, text: str, parsed: Parsed, start: bool, stops: int) -> Result:
+    def rehearse(self, row: list[Step]) -> Decision:
+        """Checks a whole row in advance: each step on the table that the steps before it should leave behind."""
+        rb = self.robot
+        if rb.busy:
+            return Decision("refuse", "The robot is still moving. Wait until it finishes, or say stop.")
+        with rb.lock:
+            state, qpos = rb.state(), rb.data.qpos.copy()
+        todo, first, rest = [(i, s) for i, s in enumerate(row, 1)], None, []
+        while todo:
+            i, step = todo.pop(0)
+            d = self.checker.check(step.text, step.command, state, qpos, rb.latch.is_set())
+            if d.kind != "execute":
+                if not (rb.latch.is_set() or i == 1):
+                    d.reason = f"Step {i} of {len(row)}: {d.reason} So I have not started anything."
+                d.checks.append(Check("All steps", False, f"{i - 1} of {len(row)} steps passed"))
+                return d
+            todo = [(i, Step(sentence(c), c)) for c in d.then] + todo        # "tidy up" is a row of its own
+            state, qpos = self.checker.after(d, state, qpos)
+            if first is None:
+                first = d
+            else:
+                rest.append(step)
+        first.then = rest
+        first.checks.append(Check("All steps", True, f"all {len(row)} steps passed before the first one starts"))
+        return first
+
+    def act(self, command: Command, stops: int | None = None, text: str = "") -> Result:
+        """A click in the interface, or the next step of a row. No language model is needed, but the checker is not skipped."""
+        stops = self.robot.latch.count if stops is None else stops
+        return self._decide_and_start(text or sentence(command), Parsed(command, "an earlier step" if text else "click", "", "", 0.0), True, stops)
+
+    def _decide_and_start(self, text: str, parsed: Parsed, start: bool, stops: int, row: list[Step] | None = None) -> Result:
         live = self.robot.live
         if live:
             live.paused = True                  # the plan must start where the arm really is
         try:
-            return self._decide(text, parsed, start, stops)
+            return self._decide(text, parsed, start, stops, row)
         finally:
             if live:
                 live.paused = False
 
-    def _decide(self, text: str, parsed: Parsed, start: bool, stops: int) -> Result:
+    def _decide(self, text: str, parsed: Parsed, start: bool, stops: int, row: list[Step] | None = None) -> Result:
         t0 = time.perf_counter()
-        decision = self.decide(text, parsed.command)
+        decision = self.rehearse(row) if row else self.decide(text, parsed.command)
         if decision.kind == "execute" and self.robot.latch.count != stops:
             decision = Decision("refuse", "The robot was stopped after you gave this command, so it was cancelled. Please give it again.",
                                 decision.checks)
@@ -110,7 +150,7 @@ class Pipeline:
             elif not self.robot.start(decision.plan):
                 decision = Decision("refuse", "The robot was stopped or became busy, so nothing was started.", decision.checks)
         return Result(text, parsed.source, parsed.command, decision, parsed.raw, parsed.note, parsed.ms,
-                      (time.perf_counter() - t0) * 1000)
+                      (time.perf_counter() - t0) * 1000, [s.text for s in row or ()])
 
     def decide(self, text: str, command: Command) -> Decision:
         rb = self.robot
@@ -118,4 +158,6 @@ class Pipeline:
             return Decision("refuse", "The robot is still moving. Wait until it finishes, or say stop.")
         with rb.lock:
             state, qpos = rb.state(), rb.data.qpos.copy()
-        return self.checker.check(text, command, state, qpos, rb.latch.is_set())
+        d = self.checker.check(text, command, state, qpos, rb.latch.is_set())
+        d.then = [Step(sentence(c), c) for c in d.then]
+        return d

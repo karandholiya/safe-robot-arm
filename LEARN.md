@@ -254,3 +254,83 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
    The needle became a syringe and the clamp became forceps. Their physical shapes changed, so the old results no longer applied to them.
 3. *Why not check distances against the detailed models?*
    They have thousands of small faces. Simple shapes are faster and easier to test.
+
+*Later note: in stage 14 some of these code-made models were replaced by photographs and scanned models.*
+
+## Stage 13: more than picking up
+
+**What we built.** Three new scenes and ten new skills: drawing, writing, playing tunes, pressing keys, pouring, wiping, looking closely, waving, dancing and tidying up. The language model gets a longer form for these scenes. The lab keeps the short one, word for word, so the evaluation stays valid.
+
+**A skill is a path like any other.** "Draw a star" becomes a list of points for the pen tip. The planner turns them into joint angles, and the same checker measures every pose against the forbidden zone. No skill has a way around the check.
+
+**Success is measured, not assumed.** A small watcher reads the simulator. The pen leaves ink only where its tip is within 2 mm of the paper. A key counts only when its spring is pressed down 4 mm. Pearls count only when they lie inside the glass. A mission goal and the robot's own report both use these facts.
+
+**What went wrong.** Goals were only checked when the gripper was empty, so a finished drawing did not count while the robot still held the pen. For "the needle is in the tray" the rule is right, because an object in the gripper is not delivered yet. For "a drawing exists" it is wrong. Now each kind of goal has the rule that fits it.
+
+**Interview questions**
+
+1. *How do you add a skill without weakening the safety check?*
+   A skill may only return a list of arm poses. Starting them is the job of the pipeline, after the check. A skill that forgets the zone is refused by the same code as every other command.
+2. *How do you know a drawing is good?*
+   The ink in the simulator is compared with the wanted line, point by point. The robot reports the average and the largest distance.
+3. *Why does the robot say "I hit 14 of 14 notes" and not "Done"?*
+   A plan can finish and still fail, for example when a key is missed. The number comes from the keys that really went down.
+
+## Stage 14: two cameras and real rooms
+
+**What we built.** A second camera on the arm, and rooms made from 360 degree photographs with matching light. The sources are free pictures from Poly Haven and NASA, listed in `safe_arm/web/assets/CREDITS.md`.
+
+**How a photo becomes a room.** The photo is wrapped around a large dome whose lower half is pressed flat, so the table stands on the floor of the photo. A second, very small picture stores how bright each direction is. It lights the robot, so metal reflects the room it stands in.
+
+**What went wrong.** Memory. On a 15 GB laptop with a busy browser, one command suddenly took 29 seconds instead of 2. Two causes were mine:
+
+- The library behind the language model kept a second copy of all weights to be faster. Without it, the ready model needs 2.8 GB instead of 5.3 GB, but writes about 1.6 times slower. So the app looks at the free memory when it starts and chooses. My first comparison, on another model, said "only a fifth slower". A second one, on four layers of the real model, corrected me.
+- The page kept the pictures of every room you had visited on the graphics chip. Now it gives them back when you leave.
+
+**Interview questions**
+
+1. *Tell me about a performance problem you solved.*
+   The app was slow only sometimes. I measured memory step by step while loading, and saw 4.5 GB for a 1.5 GB file. The library's own log said "packed: true". I compared speed and memory with and without it. Each is better in one situation, so the free memory at the start now decides.
+2. *Can the robot see with the arm camera?*
+   No. It is a view for the person. The robot gets exact positions from the simulator. I say so in the limitations, because finding objects in a picture is a hard problem of its own.
+
+## Stage 15: a conversation in four languages
+
+**What we built.** The robot answers questions, reports what it did and asks when something is missing. The page, the commands, the answers and the stop words work in English, French, Spanish and Hindi.
+
+**The answers are facts.** A small language model that explains itself will sometimes invent a reason. So the answers are sentences with gaps, filled with facts from the simulator and from the last safety check. This is less chatty, and it is true.
+
+**Translation without a model.** Phrase tables turn a sentence into plain English, and the English goes through the same reader and the same checker as before. So there is one safety checker, not four. A word that is not in the table stays as it is, and the checker then asks.
+
+**All stop words are always active.** Someone who has chosen French may still shout "stop", and a visitor may shout "alto". There is no reason to wait for the right setting.
+
+**"Why did you stop?" contains a stop word.** While the robot moves, it stops at that word. While it rests, it is a question and gets an answer. When in doubt, stopping wins.
+
+**How it was tested.** I wrote 96 sentences before the phrase tables and froze the file. The first complete run is the one reported in the README. The misses are listed there and were not fixed afterwards.
+
+**Interview questions**
+
+1. *Why not let the language model translate?*
+   A model of this size makes mistakes in Hindi, and a wrong translation would look like a correct English command. The checker compares the JSON with the user's words, so those words have to be reliable.
+2. *What is the weakness of phrase tables?*
+   They only know what somebody wrote down. Slang and long sentences lead to a question. I am not a stranger to these sentences either, because I wrote both the tables and the test.
+
+## Stage 16: a quick reader for plain sentences
+
+**What we built.** A sentence such as "pick up the red pen", in which every word is known, is read by fixed patterns in a few milliseconds. Everything else goes to the language model.
+
+**Why this way.** The model needs seconds and is not better at the easy sentences. It is useful for free wording such as "could you maybe grab that needle and drop it in the tray". Both ways end in the same JSON and the same checker.
+
+**The rule that keeps it safe.** The whole sentence must match. One unknown word, a "not" or an extra number, and the reader steps aside.
+
+**Two mistakes a last check found.**
+
+- For "play the high C" the model answered "C", and the checker accepted it, because the letter C does appear in the sentence. Now the longest key name in the sentence counts.
+- When the webcam was switched off, the picture that was still being looked at could switch its state on again. The camera was off, but the page said it was watching. Now every camera run has its own number, and an old run cannot change anything.
+
+**Interview questions**
+
+1. *Is this still a language model project if patterns read the easy sentences?*
+   Yes. The model handles free wording, and the evaluation uses the model for every sentence. Using a model only where it helps is a design decision, and Details shows who read each sentence.
+2. *What is a race condition? Give an example.*
+   Two things happen at the same time and the result depends on which one is later. Switching the camera off and finishing a picture is one. A command that is still being understood while someone presses stop is another. Both are fixed by a number that changes with every new start or stop.

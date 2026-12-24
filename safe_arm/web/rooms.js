@@ -49,7 +49,7 @@ function screen(g, x, y, z, turn, tilt, draw) {
 
 function theatre(g) {
   place(g, 'theatre', {turn: TURN.theatre, gain: 0.95}); const steel = std('#c9d0d2', 0.3, 1), white = std('#e8ecec', 0.4);
-  g.add(at(box(0.09, 0.09, 0.62, steel, 0.01), 0.25, 0, -0.42), at(box(0.62, 0.07, 0.045, steel, 0.01), 0.25, 0, -0.70), at(box(0.07, 0.56, 0.045, steel, 0.01), 0.25, 0, -0.70)); for (const [x, y] of [[-0.02, 0], [0.52, 0], [0.25, -0.24], [0.25, 0.24]]) { const w = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.022, 28), std('#24292b', 0.7))); g.add(at(w, x, y, FLOOR + 0.034)); }
+  const foot = std('#6f797d', 0.55, 0.8); g.add(at(box(0.09, 0.09, 0.62, foot, 0.01), 0.25, 0, -0.42), at(box(0.62, 0.07, 0.045, foot, 0.01), 0.25, 0, -0.70), at(box(0.07, 0.56, 0.045, foot, 0.01), 0.25, 0, -0.70)); for (const [x, y] of [[-0.02, 0], [0.52, 0], [0.25, -0.24], [0.25, 0.24]]) { const w = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.022, 28), std('#24292b', 0.7))); g.add(at(w, x, y, FLOOR + 0.034)); }
   shelf(g, steel, steel); g.add(onShelf('medical_box', {at: [-0.44, -0.40, Z], turn: 1.9, scale: 0.62, only: ['latch', 'rings', 'lid', 'box', 'handle']}));
   for (let i = 0; i < 3; i++) g.add(at(box(0.11, 0.15, 0.022, surface('scuba_suede', 2, {tint: ['#4e9da4', '#59a9ae', '#478f97'][i]}), 0.009, 6), -0.36, 0.02 + i * 0.003, Z + 0.012 + i * 0.022));          // folded drapes
   const dish = solid(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.002], [0.03, 0.002], [0.045, 0.012], [0.05, 0.03], [0.054, 0.031], [0.054, 0.034], [0.048, 0.033], [0.042, 0.014], [0.028, 0.005], [0, 0.005]].map(p => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2), std('#cfd6d8', 0.18, 1, {side: THREE.DoubleSide}))); g.add(at(dish, -0.33, -0.17, Z));

@@ -22,6 +22,7 @@ PRESS = 0.0065                     # how far a key is pushed down
 WIPE_SPEED = 0.22
 POUR_TILT = math.radians(114)
 POUR_OUT = 0.042                   # how far beyond the glass the cup is held
+SWINGS, BACK = 2, 0.72             # how often the cup tips back to free jammed pearls, and how far
 JOINT_TOP = C.MAX_JOINT_SPEED * 0.92
 
 
@@ -221,9 +222,10 @@ def plan_pour(state: RobotState, world, about: dict, route: str) -> Plan:
     start = Pose(r + POUR_OUT, th, height, th)
     b.travel(start, z=max(b.high, height))
     b.to(start, "line up", ("glass",))
-    # Tip slowly, shake a little, and come back upright. The mouth of the cup turns towards the arm.
-    tilt = [0, 0.6, 1.0, 1.0, 1.05, 0.97, 1.05, 0.97, 1.05, 1.0, 0]
-    when = np.cumsum([0, 2.3, 1.8, 0.4, 0.25, 0.25, 0.25, 0.25, 0.25, 0.3, 3.7])
+    # Tip slowly, then twice tip back a little and out again: pearls jam in a narrow cup like grain in a
+    # funnel, and only a real swing lets them fall into a new order. The mouth of the cup turns towards the arm.
+    tilt = [0, 0.6, 1.0, 1.0, *(BACK, 1.05, 1.05) * SWINGS, 0]
+    when = np.cumsum([0, 2.3, 1.8, 0.3, *(0.45, 0.45, 0.3) * SWINGS, 3.7])
     t = np.arange(0, when[-1] + 0.01, 0.02)
     k = np.clip(np.searchsorted(when, t, "right") - 1, 0, len(when) - 2)
     a, e = np.array(tilt)[k], np.array(tilt)[k + 1]

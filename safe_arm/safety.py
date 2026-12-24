@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import NamedTuple
 
 import mujoco
 import numpy as np
@@ -42,6 +43,12 @@ class Check:
     detail: str
 
 
+class Step(NamedTuple):
+    """One command of a row, with the words that it must match."""
+    text: str
+    command: Command
+
+
 @dataclass
 class Decision:
     kind: str                       # "execute", "ask" or "refuse"
@@ -50,7 +57,7 @@ class Decision:
     plan: P.Plan | None = None
     clearance_m: float | None = None
     rejected: P.Plan | None = None  # a planned path that failed, so the interface can show why
-    then: list[Command] = field(default_factory=list)      # further steps; each one is checked when its turn comes
+    then: list[Step] = field(default_factory=list)         # further steps; each one is checked again when its turn comes
     detour: str = ""                # why the direct route was not taken
 
 
@@ -289,7 +296,7 @@ class SafetyChecker:
                 refuse("That would go over the edge of the paper. Choose a place nearer to its middle.")
             if why:
                 ask("That is too long for the paper, or has letters I cannot write. Try a shorter text.")
-            return f"{name} with the {pen}", (a, pen, lines, name)
+            return f"{a}: {name}, {pen}", (a, pen, lines, name)
         if a == "erase":
             return "a new sheet", ("erase",)
         if a == "play":
@@ -545,6 +552,27 @@ class SafetyChecker:
                 return f"{n} arm poses checked, closest to the vessel {gap*100:.1f} cm, route '{route}'", (plan, gap)
             problem, self._failed = bad, plan
         refuse(problem)
+
+    def after(self, d: Decision, state: P.RobotState, qpos: np.ndarray) -> tuple[P.RobotState, np.ndarray]:
+        """The table as it should look once an approved plan is done, so that the next step can be checked before
+        anything moves. Call it right after check(): the private copy then stands at the end of that plan."""
+        facts = dict(state.facts)
+        if d.plan is None:                                # a new sheet of paper
+            return replace(state, facts=facts | dict(paper=[])), qpos
+        held, width, about = state.holding, state.width, d.plan.about
+        for st in d.plan.steps:
+            if isinstance(st, P.Grip):
+                held, width = st.grasp or (None if st.release else held), st.width
+        kind = about.get("kind")
+        if kind in ("draw", "write"):
+            facts["paper"] = [*facts.get("paper", []), *(p for line in about["lines"] for p in line)]
+        if kind == "pour":
+            facts["in_glass"] = facts["pearls"]
+        if kind == "wipe":
+            facts["wiped"] = 1.0
+        facts["done"] = [*facts.get("done", []), dict(kind=kind, name=about.get("name", ""), ok=True)]
+        q = self.scratch.qpos.copy()
+        return P.snapshot(self.scene, self.scratch, q[self.scene.arm_q], width, held, facts), q
 
     def measure(self, plan: P.Plan, qpos: np.ndarray, state: P.RobotState) -> tuple[str | None, float]:
         """Moves a private copy of the robot through every pose and measures the gaps.

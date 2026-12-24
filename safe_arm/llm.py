@@ -123,5 +123,5 @@ class Parser:
                 raw = self.model.ask(text, True) if skills else self.model.ask(text)
                 return Parsed(parse_json(raw, skills), "language model", raw, "", (time.perf_counter() - t0) * 1000)
             except Exception as e:
-                note = f"language model reply rejected: {str(e).splitlines()[0]}"
+                note = f"language model reply rejected: {(str(e) or type(e).__name__).splitlines()[0]}"
         return Parsed(parse_rules(text, skills), "rules", raw, note, (time.perf_counter() - t0) * 1000)

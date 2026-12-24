@@ -9,6 +9,24 @@ SCENE_XML = Path(__file__).resolve().parent / "assets" / "scene.xml"
 # Models are large, so they live outside the repository and never reach git.
 MODEL_DIR = Path(os.environ.get("SAFE_ARM_MODELS", Path.home() / ".safe-arm" / "models"))
 
+
+def free_memory_gb() -> float:
+    """Memory that programs can use right now. Unknown systems count as having enough."""
+    if os.name != "nt":
+        return 99.0
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [(n, ctypes.c_uint64) for n in ("total", "free", "a", "b", "c", "d", "e")]
+    s = Status(size=ctypes.sizeof(Status))
+    return s.free / 2**30 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)) else 99.0
+
+
+# The library behind the language model can keep a second copy of all weights. Writing is then about 1.6 times
+# faster, but the model needs 5.3 GB instead of 2.8 GB. A laptop that runs out of memory is far slower than that,
+# so the free memory at the start decides. It is the same model with the same weights in both cases.
+FAST_MODEL = os.environ.setdefault("CT2_PACKED_GEMM", "1" if free_memory_gb() > 6 else "0") != "0"
+
 # --- arm geometry (a test checks these against the MuJoCo model) ---
 SHOULDER_Z = 0.30
 UPPER = 0.30

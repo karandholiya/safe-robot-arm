@@ -274,6 +274,91 @@ Los controles de seguridad no se pueden desactivar con una orden.
 «{v}»: este robot no puede hacer eso. Puede {l}, volver a la base y parar.
 '{v}' यह रोबोट नहीं कर सकता। यह ये काम कर सकता है: {l}, वापस जाना और रुकना।
 
+{a} to the {b}
+{a} → {b}
+{a} → {b}
+{a} → {b}
+
+{a} to a table position
+{a} → une position sur la table
+{a} → una posición en la mesa
+{a} → मेज़ पर एक जगह
+
+draw: {a}, {b}
+dessin : {a}, {b}
+dibujo: {a}, {b}
+चित्र: {a}, {b}
+
+write: {q}, {b}
+texte : {q}, {b}
+texto: {q}, {b}
+लिखना: {q}, {b}
+
+tune: {a}
+air : {a}
+melodía: {a}
+धुन: {a}
+
+look at {a}
+regarder {a:le}
+mirar {a:el}
+{a:o} को देखना
+
+press: {a}
+appuyer : {a}
+pulsar: {a}
+दबाना: {a}
+
+pearls into the glass
+les perles dans le verre
+las perlas en el vaso
+मोती गिलास में
+
+a new sheet
+une nouvelle feuille
+una hoja nueva
+नया कागज़
+
+Step {n} of {m}: {x} So I have not started anything.
+Étape {n} sur {m} : {x} Je n'ai donc rien commencé.
+Paso {n} de {m}: {x} Por eso no he empezado nada.
+चरण {n} / {m}: {x} इसलिए मैंने कुछ भी शुरू नहीं किया।
+
+I checked all {n} steps before I start.
+J'ai vérifié les {n} étapes avant de commencer.
+He comprobado los {n} pasos antes de empezar.
+शुरू करने से पहले मैंने सभी {n} चरण जाँच लिए।
+
+All {n} steps are done.
+Les {n} étapes sont terminées.
+Los {n} pasos están hechos.
+सभी {n} चरण पूरे हो गए।
+
+I ended the row at step {n} of {m}.
+J'ai arrêté la suite à l'étape {n} sur {m}.
+He terminado la serie en el paso {n} de {m}.
+मैंने क्रम को चरण {n} / {m} पर रोक दिया।
+
+all {n} steps passed before the first one starts
+les {n} étapes sont validées avant le départ de la première
+los {n} pasos están aprobados antes de que empiece el primero
+पहला चरण शुरू होने से पहले सभी {n} चरण पास हुए
+
+{n} of {m} steps passed
+{n} étapes sur {m} validées
+{n} de {m} pasos aprobados
+{m} में से {n} चरण पास हुए
+
+stop is always allowed
+l'arrêt est toujours permis
+parar siempre está permitido
+रुकना हमेशा संभव है
+
+Little free memory, so the language model runs in its small and slower form. Close heavy programs and start again for full speed.
+Peu de mémoire libre : le modèle de langage tourne dans sa forme réduite, plus lente. Ferme les gros programmes et relance pour aller plus vite.
+Queda poca memoria: el modelo de lenguaje funciona en su forma pequeña y más lenta. Cierra los programas pesados y reinicia para ir más rápido.
+खाली मेमोरी कम है, इसलिए भाषा मॉडल अपने छोटे और धीमे रूप में चल रहा है। पूरी गति के लिए भारी प्रोग्राम बंद करके फिर शुरू करें।
+
 I did not understand that as a robot command. Try: {c}.
 Je n'ai pas compris cette commande. Essaie : {c}.
 No he entendido esa orden. Prueba: {c}.

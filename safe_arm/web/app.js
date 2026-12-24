@@ -1,6 +1,7 @@
 import {Stage} from './stage.js';
 import {LOOK} from './kits.js';
 import {Sound} from './play.js';
+import {GapChart} from './chart.js';
 import {names, setLanguage, t} from './i18n.js';
 
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
@@ -55,6 +56,8 @@ function eye(p) {
   $('eyeName').textContent = t(stage.swap ? 'Room view' : 'Arm camera'); const seen = on ? stage.inView() : [], text = stage.swap ? t('Click to swap back') : info?.objects.length ? seen.length ? t('In the picture: {l}', {l: seen.map(n => names(n)).join(', ')}) : t('Nothing to pick up in the picture') : t('Click to enlarge'); if ($('eyeSees').textContent !== text) $('eyeSees').textContent = text;
 }
 
+addEventListener('resize', () => pose && eye(pose));
+
 // ---- the view moves closer while the robot draws, plays, pours or wipes ----
 let near = null, until = 0;
 function follow(p) {
@@ -72,11 +75,16 @@ const send = s => s && run(s, () => call('/api/command', {text: s})), act = c =>
 function answer(d, quiet) {
   if (!d || d.at === shown) return; shown = d.at; const stop = d.source === 'stop words';
   say(stop ? 'refuse' : d.decision, stop ? 'Stopped.' : VERDICT[d.decision], stop ? '' : d.reason, `“${d.text}”${d.via === 'spoken' ? ` (${t('heard')})` : d.via === 'demo' ? ` (${t('demo')})` : ''}`); if (!quiet) SOUND[stop ? 'stop' : d.decision]?.();
-  const seen = Object.fromEntries(d.checks.map(c => [c.name, c])), rows = d.checks.some(c => CHECKS.includes(c.name)) ? CHECKS.map(n => seen[n] || {name: n, skip: true}) : [];
+  const seen = Object.fromEntries(d.checks.map(c => [c.name, c])), rows = d.checks.some(c => CHECKS.includes(c.name)) ? [...CHECKS.map(n => seen[n] || {name: n, skip: true}), ...d.checks.filter(c => c.name === 'All steps')] : [];
   $('checks').replaceChildren(...rows.map(c => { const li = make('li', undefined, c.skip ? 'skip' : c.ok ? 'y' : 'n'), box = make('div'); li.innerHTML = c.skip ? ICON.s : c.ok ? ICON.y : ICON.n; box.append(make('b', t(c.name)), make('span', c.skip ? t('Not reached') : c.ok ? c.detail : t('This is where it was stopped'))); li.append(box); return li; }));
   const from = [d.english && d.english !== d.text ? `${t('Read as')}: ${d.english}` : '', `${t('From')}: ${t(d.source)}${d.parse_ms >= 1 ? `, ${(d.parse_ms / 1000).toFixed(1)} s` : ''}`, `${t('Safety check')}: ${Math.round(d.check_ms)} ms`, d.note].filter(Boolean).join('\n');
   $('json').textContent = `${d.command ? JSON.stringify(d.command, null, 1) + '\n\n' : ''}${from}`;
   if (d.decision === 'refuse' && d.zone) stage?.warn(); if (!quiet && d.decision === 'execute' && d.command?.action === 'look' && info?.camera) { look = performance.now() + 4500; big = true; }
+}
+let jobsKey = '';
+function jobs(j) {                                  // the steps of a longer command
+  const key = JSON.stringify(j || 0); if (key === jobsKey) return; jobsKey = key; $('jobs').hidden = !j; if (!j) return;
+  $('jobs').replaceChildren(...j.texts.map((s, i) => { const done = i < j.at || j.state === 'done', li = make('li', s, done ? 'y' : i > j.at || j.state === 'ended' ? j.state === 'ended' ? 'off' : 'later' : 'now'); if (i === j.at) li.setAttribute('aria-current', 'step'); return li; }));
 }
 const hello = () => { $('checks').replaceChildren(); $('json').textContent = t('No command yet.'); say('', 'Ready.', live() ? '' : 'Click an object, type, or use your hand.'); };
 
@@ -123,7 +131,13 @@ function coach(p) {
   $('cSteps').hidden = practice > 4; $('cSteps').replaceChildren(...STEPS.map((s, i) => make('li', t(s), i < practice ? 'ok' : i === practice ? 'at' : ''))); $('cBtn').textContent = t(practice > 4 ? 'Practise' : 'Skip practice');
 }
 function step() { practice++; SOUND.goal(); }
-const side = on => { $('side').hidden = !on; $('whyBtn').setAttribute('aria-expanded', on); }; $('whyBtn').onclick = () => side($('side').hidden); $('closeSide').onclick = () => side(false);
+const chart = new GapChart($('gap'));
+async function trace() {                            // only while Details is open
+  if ($('side').hidden || document.hidden || !info) return; const world = pose?.world, d = await fetch(`/api/trace?since=${chart.last}`).then(r => r.json()).catch(() => null);
+  if (!d || world !== pose?.world) return; const z = names(info.zone); $('gapName').textContent = t('Distance to the {z}, in centimetres', {z}); chart.add(d, z, lang || 'en');
+}
+setInterval(trace, 250);
+const side = on => { $('side').hidden = !on; if (on) { chart.clear(); trace(); } $('whyBtn').setAttribute('aria-expanded', on); }; $('whyBtn').onclick = () => side($('side').hidden); $('closeSide').onclick = () => side(false);
 
 // ---- conversation ----
 let chatOn = store.get('chat') !== '0' && innerWidth >= 1240, chatAt = 0, aloud = store.get('aloud') === '1', first = true;
@@ -192,7 +206,7 @@ async function stateLoop() {
   for (;;) {
     try {
       const s = state = await call('/api/state'); language(s); if (pose?.demo) demoRan = true; else if (s.mission.seconds === 0) demoRan = false;
-      if (!switching && info) { if (!sending) { if (s.last) answer(s.last, shown === undefined && !pose?.busy); else if (shown === undefined) { shown = null; hello(); } } mission(s); }
+      if (!switching && info) { if (!sending) { if (s.last) answer(s.last, shown === undefined && !pose?.busy); else if (shown === undefined) { shown = null; hello(); } } jobs(s.jobs); mission(s); }
       if (s.message && s.message.at !== lastMsg) { if (lastMsg) { const bad = s.message.kind === 'failed'; say(bad ? 'refuse' : 'ask', bad ? 'That did not work.' : 'Not yet.', s.message.text); if (bad) SOUND.refuse(); } lastMsg = s.message.at; } else if (!s.message) lastMsg = 1;
       chat(s); const wk = s.world.key + lang; if ($('worlds').dataset.k !== wk) { $('worlds').dataset.k = wk; $('worlds').replaceChildren(...s.worlds.map(w => { const b = make('button', w.short), n = stars(w.key), e = make('em', n ? '★'.repeat(n) : ''); b.type = 'button'; b.title = w.title; e.setAttribute('aria-label', n ? t('{n} of 3 stars', {n}) : ''); b.append(e); b.setAttribute('aria-current', w.key === s.world.key); b.onclick = () => w.key !== state.world.key && open(w.key); return b; })); }
       const key = s.suggest.join('|') + '#' + (s.ask || []).join('|'); if (key !== chipKey) { chipKey = key; const chip = ask => x => { const b = make('button', x, ask ? 'ask' : ''); b.type = 'button'; if (ask) b.dataset.ask = 1; b.onclick = () => send(x); return b; }; $('chips').replaceChildren(...s.suggest.map(chip(false)), ...(s.ask || []).map(chip(true))); }

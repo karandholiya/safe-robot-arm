@@ -40,7 +40,7 @@
 <div id="halt" class="glass" role="alert" hidden><strong id="haltTitle">Stopped</strong><span id="haltText"></span><button id="resume" type="button"><i></i><span>Hold to resume</span></button></div>
 <div id="win" class="glass" role="status" hidden><strong data-t="Mission complete">Mission complete</strong><ul id="stars"></ul><span id="winText"></span><div><button id="again" type="button" data-t="Play again">Play again</button><button id="next" type="button" data-t="Next scene">Next scene</button></div></div>
 <footer id="dock">
-  <div id="verdict" class="glass" aria-live="polite"><div><p id="said"></p><p id="line"><b id="kind"></b> <span id="reason"></span></p></div><button id="whyBtn" type="button" aria-expanded="false" data-t="Details">Details</button></div>
+  <div id="verdict" class="glass" aria-live="polite"><div><p id="said"></p><p id="line"><b id="kind"></b> <span id="reason"></span></p><ol id="jobs" hidden></ol></div><button id="whyBtn" type="button" aria-expanded="false" data-t="Details">Details</button></div>
   <div id="bar" class="glass">
     <div id="modes" role="tablist" aria-label="How to control the robot">
       <button type="button" role="tab" data-m="off"><svg viewBox="0 0 24 24"><path d="M4 6h16v11H9l-5 4z"/></svg><span data-t="Tell it">Tell it</span></button>
@@ -60,10 +60,11 @@
 </footer>
 <aside id="side" class="glass" hidden aria-label="Details">
   <button id="closeSide" class="ico" type="button" aria-label="Close details"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <h3 data-t="Safety checks">Safety checks</h3><ol id="checks"></ol><h3 data-t="What the parser returned">What the parser returned</h3><pre id="json">No command yet.</pre>
+  <h3 id="gapName">Distance to the forbidden zone, in centimetres</h3><div id="gap"></div><h3 data-t="Safety checks">Safety checks</h3><ol id="checks"></ol><h3 data-t="What the parser returned">What the parser returned</h3><pre id="json">No command yet.</pre>
   <label class="opt"><input id="palm" type="checkbox"><span data-t="Stop with an open palm (uses the webcam)">Stop with an open palm (uses the webcam)</span></label>
   <label class="opt"><input id="shapes" type="checkbox"><span data-t="Show the shapes the checker measures">Show the shapes the checker measures</span></label>
   <h3 data-t="Activity">Activity</h3><ul id="log"></ul>
+  <a id="record" href="/api/record" download data-t="Save the record of this scene">Save the record of this scene</a>
 </aside>
 <script type="module" src="/web/app.js"></script>
 </body>

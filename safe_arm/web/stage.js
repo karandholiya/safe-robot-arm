@@ -77,7 +77,7 @@ export class Stage {
 
   // ---- building a scene ----
   clear() {
-    for (const o of this.bits) { this.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) x.map?.dispose(); }); }     // materials stay, so their compiled shaders are reused
+    for (const o of this.bits) { this.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) for (const t of [...Object.values(x), ...Object.values(x.uniforms || {}).map(u => u?.value)]) if (t?.isTexture) t.dispose(); }); }     // the graphics card forgets the pictures of this room; materials stay, so their compiled shaders are reused
     this.eye.removeFromParent(); this.paper = this.spill = this.zone = null; this.bits = []; this.pickable = []; this.poses = []; this.bodies = []; this.offset = null; this.setPath(null);
   }
   measured(on) { this.xray.visible = on; }      // the exact shapes the safety checker uses

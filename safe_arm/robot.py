@@ -5,7 +5,6 @@ Every step looks at the stop latch first, so a stop takes effect within one
 """
 from __future__ import annotations
 
-import math
 import threading
 from dataclasses import dataclass
 
@@ -13,9 +12,9 @@ import mujoco
 import numpy as np
 
 from . import config as C
-from .kinematics import fk, ik, to_cyl
+from .kinematics import ik
 from .live import Live
-from .planner import Grip, Move, Plan, Pose, RobotState, turned
+from .planner import Grip, Move, Plan, RobotState, snapshot
 from .scene import Scene
 from .stop import StopLatch
 from .watch import Watch
@@ -92,20 +91,8 @@ class Robot:
 
     def state(self) -> RobotState:
         with self.lock:
-            q = self.cmd_q
-            # In live control the arm may still be moving, so a plan must start from the commanded pose.
-            x, y, z = fk(q) if self.live else self.data.site_xpos[self.scene.tcp]
-            r, _ = to_cyl(x, y)
-            objs = {}
-            for o in self.scene.objects:
-                p, yaw = self.scene.object_pose(self.data, o)
-                objs[o] = (float(p[0]), float(p[1]), float(p[2]), yaw)
-            w, tilt, held, slip = self.scene.world, math.pi - float(q[1] + q[2] + q[3]), self.holding, (0.0, 0.0)
-            if held and w.skills and abs(tilt) < 0.02:
-                slip = tuple(turned((objs[held][0] - x, objs[held][1] - y), float(q[4] - q[0])))
-            return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4]), tilt if abs(tilt) > 0.02 else 0.0),
-                              self.width_cmd, held, objs, self.scene.objects, w.stack, w.high, tuple(w.solid),
-                              self.watch.facts(self.data) | dict(paper=self.watch.ink), w.tray_floor, slip)
+            facts = self.watch.facts(self.data) | dict(paper=self.watch.ink)
+            return snapshot(self.scene, self.data, self.cmd_q, self.width_cmd, self.holding, facts, bool(self.live))
 
     @property
     def busy(self) -> bool:
