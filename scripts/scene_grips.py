@@ -50,7 +50,8 @@ if __name__ == "__main__":
             mine = [r for r in rows if (r["scene"], r["object"]) == (k, o)]
             summary[f"{k}: {o}"] = dict(trials=len(mine), placed=sum(r["ok"] for r in mine), refused=sum(r["refused"] for r in mine))
     bad = [r for r in rows if not r["ok"]]
-    (ROOT / "results" / "scene_grips.json").write_text(json.dumps(dict(summary=summary, failures=bad), indent=1))
+    closest = min(r["gap_mm"] for r in rows if "gap_mm" in r)
+    (ROOT / "results" / "scene_grips.json").write_text(json.dumps(dict(summary=summary, closest_mm=closest, failures=bad), indent=1))
     for k, v in summary.items():
         print(k, v)
-    print({(r["object"], r["why"]) for r in bad}, "closest", min(r["gap_mm"] for r in rows if "gap_mm" in r), "mm")
+    print({(r["object"], r["why"]) for r in bad}, "closest", closest, "mm")

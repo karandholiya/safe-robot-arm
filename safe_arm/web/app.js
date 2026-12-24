@@ -64,7 +64,7 @@ resume.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat)
 
 // ---- controls ----
 $('form').onsubmit = e => { e.preventDefault(); const t = $('text').value.trim(); if (!t || !(ready() || /stop|halt/i.test(t))) return; $('text').value = ''; send(t); };
-$('mic').onclick = () => call('/api/voice', {on: $('mic').getAttribute('aria-pressed') !== 'true'}); $('palm').onchange = e => call('/api/camera', {on: e.target.checked});
+$('mic').onclick = () => call('/api/voice', {on: $('mic').getAttribute('aria-pressed') !== 'true'}); $('shapes').onchange = e => stage?.measured(e.target.checked); $('palm').onchange = e => call('/api/camera', {on: e.target.checked});
 async function fresh(fn) { $('win').hidden = true; selected = null; wasDone = null; await fn(); shown = undefined; hello(); }
 $('reset').onclick = $('again').onclick = () => fresh(() => call('/api/reset', {})); $('viewBtn').onclick = () => stage?.view(); $('demo').onclick = () => fresh(async () => { await call('/api/reset', {}); await call('/api/demo', {}); });
 async function open(key) { if (switching) return; liveMode = 'off'; switching = true; try { await fresh(() => call('/api/world', {key})); } finally { switching = false; } }

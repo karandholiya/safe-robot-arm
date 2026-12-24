@@ -44,7 +44,7 @@ def test_command_stop_resume(web):
 
 def test_page_gets_everything_it_draws(web):
     s, c = web
-    for f in ("app.js", "stage.js", "kits.js", "app.css", "vendor/three.module.js"):
+    for f in ("app.js", "stage.js", "kits.js", "real.js", "post.js", "app.css", "vendor/three.module.js"):
         assert c.get(f"/web/{f}", **H).status_code == 200, f
     assert c.get("/web/../app.py", **H).status_code == 404
     scene, pose = c.get("/api/scene", **H).json, c.get("/api/pose", **H).json

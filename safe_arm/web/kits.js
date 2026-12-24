@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
 
+import {cable, ember, tissue} from './real.js';
+
 export const LOOK = {
-  theatre: {accent: '#6fd3c1', bg: '#0b1416', fog: [2.6, 6.2], sun: '#fff3df', sunI: 3.1, table: '#1f6a68', zone: '#ff4b3e', env: 0.32},
-  space: {accent: '#ffb347', bg: '#05070d', fog: [30, 60], sun: '#ffffff', sunI: 3.4, table: '#3c4a5c', zone: '#ff8a1f', env: 0.28},
-  tower: {accent: '#ff7a6b', bg: '#120d10', fog: [2.8, 6.5], sun: '#ffe6d6', sunI: 2.7, table: '#2b2529', zone: '#ff2e4d', env: 0.3},
-  sushi: {accent: '#ff9db0', bg: '#140d0c', fog: [2.8, 6.5], sun: '#ffe3c0', sunI: 3.0, table: '#8a5a34', zone: '#ff6a1f', env: 0.3},
+  theatre: {accent: '#6fd3c1', bg: '#0e1a1d', fog: [3.2, 9], sun: '#fff3df', sunI: 2.5, table: '#1f6a68', zone: '#ff4b3e', env: 0.32},
+  space: {accent: '#ffb347', bg: '#05070d', fog: [30, 60], blur: 0, metal: 0.4, sun: '#ffffff', sunI: 2.8, table: '#3c4a5c', zone: '#ff8a1f', env: 0.28},
+  tower: {accent: '#ff7a6b', bg: '#120d10', fog: [2.8, 6.5], sun: '#ffe6d6', sunI: 2.4, table: '#2b2529', zone: '#ff2e4d', env: 0.3},
+  sushi: {accent: '#ff9db0', bg: '#140d0c', fog: [2.8, 6.5], sun: '#ffe3c0', sunI: 2.5, table: '#8a5a34', zone: '#ff6a1f', env: 0.3},
   cave: {accent: '#b9a0ff', bg: '#0d0a10', fog: [2.6, 6.6], sun: '#ffdcb0', sunI: 2.7, table: '#4a4550', zone: '#ff5a1a', env: 0.24},
-  lab: {accent: '#8fc4ff', bg: '#0f1317', fog: [2.8, 6.5], sun: '#f3f7ff', sunI: 2.8, table: '#39434c', zone: '#ff4b3e', env: 0.36},
+  lab: {accent: '#8fc4ff', bg: '#0f1317', fog: [2.8, 6.5], sun: '#f3f7ff', sunI: 2.3, table: '#39434c', zone: '#ff4b3e', env: 0.36},
 };
 const std = (color, roughness = 0.6, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({color, roughness, metalness, ...more});
 const lit = (color, k = 1) => new THREE.MeshBasicMaterial({color: new THREE.Color(color).multiplyScalar(k), toneMapped: false});
@@ -37,10 +39,14 @@ function monitor(g, x, y, z, turn, draw, every = 60) {
   return now => { if (now - last < every) return; last = now; draw(ctx, now / 1000); t.needsUpdate = true; };
 }
 
+function wallTiles() {         // clean-room panels with a door, cupboards and a light box, softly out of focus
+  return wallTiles.t ??= paint(2048, 512, (c, w, h) => { c.fillStyle = '#5d8486'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 128) { c.fillStyle = x / 128 % 2 ? '#62898a' : '#587e80'; c.fillRect(x, 0, 126, h); } c.fillStyle = '#3d5a5d'; c.fillRect(0, h * 0.72, w, 6);
+    for (let k = 0; k < 4; k++) { const x = 90 + k * 512; c.fillStyle = '#c9d6d6'; c.fillRect(x, 170, 170, 200); c.fillStyle = '#7fa3a8'; for (let i = 0; i < 2; i++) c.fillRect(x + 8 + i * 80, 178, 74, 184); c.fillStyle = '#eef6f6'; for (let i = 0; i < 9; i++) c.fillRect(x + 14 + i * 17, 236 + (i % 3) * 8, 10, 32); c.fillStyle = '#dfeeff'; c.fillRect(x + 240, 150, 150, 96); c.fillStyle = '#6f8fa8'; c.beginPath(); c.ellipse(x + 285, 198, 24, 36, 0, 0, 7); c.ellipse(x + 345, 198, 24, 36, 0, 0, 7); c.fill(); } });
+}
 function theatre(g) {
   floor(g, '#142326', '#1c2f33'); pedestal(g, std('#3a4649', 0.4, 0.6));
-  const sheet = std('#17595a', 0.95); g.add(at(box(0.86, 1.02, 0.20, sheet, 0.03), 0.25, 0, -0.145));
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.2, 48, 1, true), std('#1a2c30', 0.85, 0, {side: THREE.BackSide})); wall.rotation.x = Math.PI / 2; wall.position.z = 0.8; g.add(wall);
+  g.add(at(box(0.70, 0.86, 0.09, std('#39474b', 0.5, 0.5), 0.02), 0.25, 0, -0.09));
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.2, 48, 1, true), new THREE.MeshStandardMaterial({map: wallTiles(), roughness: 0.6, side: THREE.BackSide, emissive: '#ffffff', emissiveMap: wallTiles(), emissiveIntensity: 0.30})); wall.rotation.x = Math.PI / 2; wall.position.z = 0.8; g.add(wall);
   const strip = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.05, 0.025, 64, 1, true), new THREE.MeshBasicMaterial({color: '#3d7f7c', side: THREE.BackSide})); strip.rotation.x = Math.PI / 2; strip.position.z = 0.35; g.add(strip);
   const steel = std('#c9d2d4', 0.25, 0.8), shell = std('#dfe6e6', 0.35);
   for (const [x, y, z, r] of [[-0.42, 0.52, 1.12, 0.25], [-0.55, -0.42, 1.22, 0.2]]) {          // surgical lamps
@@ -60,8 +66,8 @@ function theatre(g) {
   });
   g.add(rod([-0.55, -0.95, -0.78], [-0.55, -0.95, 0.95], 0.012, stand), rod([-0.65, -0.95, 0.95], [-0.45, -0.95, 0.95], 0.008, stand));   // drip stand
   const bag = at(box(0.10, 0.035, 0.17, new THREE.MeshPhysicalMaterial({color: '#d7ecef', transparent: true, opacity: 0.55, roughness: 0.15}), 0.016), -0.47, -0.95, 0.82); g.add(bag);
-  const field = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.25, 0.092)), std('#b9786a', 0.6)), 0.40, 0, 0.0006); field.receiveShadow = true;
-  const rim = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.285, 0.122)), std('#e9efed', 0.95)), 0.40, 0, 0.0003); rim.receiveShadow = true; g.add(rim, field);
+  const field = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.25, 0.092)), tissue()), 0.40, 0, 0.0006); field.receiveShadow = true;
+  const rim = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.285, 0.122)), std('#8fb9bd', 0.95)), 0.40, 0, 0.0003); rim.receiveShadow = true; g.add(rim, field);
   return tick;
 }
 function pill(w, h) { const s = new THREE.Shape(), r = h / 2, x = w / 2 - r; s.absarc(x, 0, r, -Math.PI / 2, Math.PI / 2); s.absarc(-x, 0, r, Math.PI / 2, Math.PI * 1.5); return s; }
@@ -97,15 +103,17 @@ function tower(g) {
 }
 
 function lab(g) {
-  floor(g, '#171d22', '#212a31'); pedestal(g, std('#414c55', 0.4, 0.5));
+  floor(g, '#1c242a', '#29343c'); pedestal(g, std('#414c55', 0.4, 0.5));
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 3.2, 48, 1, true), new THREE.MeshStandardMaterial({map: wallTiles(), color: '#8ea2b8', side: THREE.BackSide, roughness: 0.7, emissive: '#7f93ad', emissiveMap: wallTiles(), emissiveIntensity: 0.32})); wall.rotation.x = Math.PI / 2; wall.position.z = 0.8; g.add(wall);
   for (const y of [-1.2, 1.2]) { const p = at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.10, 1.5), lit('#cfe3ff', 0.9)), -1.7, y, 0.35), h = glow('#9cc4ff', 1.7, 0.3); h.position.copy(p.position); g.add(p, h); }
   return () => {};
 }
 
 // Flames or lava bubbles inside the forbidden zone: soft lights that rise and fade.
-function embers(g, n, height, colors) {
+const flatten = m => { for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) { m[k] = m[k].clone(); m[k].repeat.set(9, 9); } return m; };       // for shapes measured in metres
+function embers(g, n, height, colors, size = 1) {
   const bits = Array.from({length: n}, (_, i) => { const s = glow(colors[i % colors.length], 0.06, 0); s.userData = {x: 0.295 + Math.random() * 0.21, y: (Math.random() - 0.5) * 0.06, p: Math.random(), v: 0.5 + Math.random() * 0.6}; g.add(s); return s; });
-  return now => { for (const s of bits) { const {x, y, p, v} = s.userData, u = (now / 1400 * v + p) % 1; s.position.set(x + Math.sin(u * 5 + p * 9) * 0.006, y, 0.012 + u * height); s.scale.setScalar(0.075 * (1 - u * 0.65)); s.material.opacity = Math.sin(Math.min(1, u * 3) * Math.PI / 2) * (1 - u) * 0.75; } };
+  return now => { for (const s of bits) { const {x, y, p, v} = s.userData, u = (now / 1400 * v + p) % 1; s.position.set(x + Math.sin(u * 5 + p * 9) * 0.006, y, 0.012 + u * height); s.scale.set(0.075 * size * (1 - u * 0.65), 0.075 * size * (1.5 - u * 0.6), 1); s.material.opacity = Math.sin(Math.min(1, u * 3) * Math.PI / 2) * (1 - u) * 0.75; } };
 }
 
 function sushi(g) {
@@ -118,15 +126,16 @@ function sushi(g) {
     const t = paint(128, 128, (c, w) => { c.fillStyle = '#8f2a2a'; c.fillRect(0, 0, w, w); c.strokeStyle = '#f1d9c0'; c.lineWidth = 5; for (const r of [14, 26, 38]) { c.beginPath(); c.arc(64, 78, r, Math.PI, 0); c.stroke(); } });
     g.add(at(box(0.012, 0.54, 0.34, new THREE.MeshStandardMaterial({map: t, roughness: 1}), 0.004), -1.36, -1.14 + i * 0.57, 1.12)); }
   g.add(rod([-1.36, -1.6, 1.3], [-1.36, 1.6, 1.3], 0.014, dark));
+  for (const z of [0.155, 0.595]) g.add(at(box(0.02, 3.1, 0.012, lit('#ffb066', 2.2), 0.004), -1.48, 0, z)); const back = new THREE.PointLight('#ff9a55', 1.6, 3, 1.4); back.position.set(-1.1, 0, 0.55); g.add(back);
   const lamps = [[-0.75, -0.95, 0.72], [-0.95, -0.42, 0.86], [-0.95, 0.48, 0.86], [-0.75, 1.02, 0.72]].map(([x, y, z]) => {
     const o = new THREE.Group(); o.position.set(x, y, z); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.10, 32, 20), std(red, 0.8, 0, {emissive: '#ff5a30', emissiveIntensity: 0.75})); ball.scale.z = 1.2; o.add(ball);
     for (let k = -3; k <= 3; k++) { const a = Math.sqrt(1 - (k / 4) ** 2) * 0.101, r = at(new THREE.Mesh(new THREE.TorusGeometry(a, 0.0018, 6, 40), dark), 0, 0, k * 0.03); o.add(r); }
     for (const s of [-1, 1]) o.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24).rotateX(Math.PI / 2), dark), 0, 0, s * 0.118)); o.add(glow('#ff7a40', 0.62, 0.35), rod([0, 0, 0.12], [0, 0, 1.4], 0.003, dark)); g.add(o); return o; });
-  const coals = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.25, 0.092)), new THREE.MeshBasicMaterial({color: '#7a1f08', toneMapped: false})), 0.40, 0, 0.0006), rim = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.285, 0.122)), std('#17120f', 0.5, 0.6)), 0.40, 0, 0.0003); g.add(rim, coals);
+  const coals = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.25, 0.092)), flatten(ember())), 0.40, 0, 0.0006), rim = at(new THREE.Mesh(new THREE.ShapeGeometry(pill(0.285, 0.122)), std('#17120f', 0.5, 0.6)), 0.40, 0, 0.0003); g.add(rim, coals);
   const steel = std('#5b5552', 0.35, 0.9); for (let i = 0; i < 11; i++) g.add(rod([0.29 + i * 0.022, -0.043, 0.022], [0.29 + i * 0.022, 0.043, 0.022], 0.0016, steel));
   g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.034, 0.002, 48).rotateX(Math.PI / 2), std('#e9e4da', 0.3)), 0.14, -0.33, 0.0002), at(new THREE.Mesh(new THREE.CircleGeometry(0.031, 48), std('#2a100a', 0.1)), 0.14, -0.33, 0.00135));   // soy dish
-  const fire = embers(g, 26, 0.17, ['#ff7a1f', '#ffb03a', '#ff4a1a']);
-  return now => { fire(now); lamps.forEach((o, i) => o.rotation.x = Math.sin(now / 1700 + i) * 0.025); coals.material.color.setRGB(0.62 + 0.18 * Math.sin(now / 260), 0.13, 0.03); };
+  const fire = embers(g, 24, 0.12, ['#ff8a2a', '#ffc04a', '#ff5a1a'], 1.3);
+  return now => { fire(now); lamps.forEach((o, i) => o.rotation.x = Math.sin(now / 1700 + i) * 0.025); coals.material.emissiveIntensity = 2.6 + 0.7 * Math.sin(now / 260); };
 }
 
 function cave(g) {
@@ -181,7 +190,7 @@ export function skin(n, look) {
   if (n === 'fuse_body') return P({color: '#e8f4f7', roughness: 0.12, clearcoat: 1});
   if (n === 'battery_body') return P({color: '#23282d', roughness: 0.45, clearcoat: 0.4});
   if (n === 'crystal_body') return P({color: '#8feaff', roughness: 0.05, emissive: '#29b6e8', emissiveIntensity: 0.7, clearcoat: 1});
-  if (n === 'vessel_tube') return look === LOOK.space || look === LOOK.sushi || look === LOOK.cave ? P({color: '#33210c', roughness: 0.5, emissive: '#ff8a1f', emissiveIntensity: 0.5}) : look === LOOK.tower ? P({color: '#331018', emissive: '#ff2e4d', emissiveIntensity: 0.9}) : P({color: '#c4141e', roughness: 0.2, clearcoat: 1});
+  if (n === 'vessel_tube') return look === LOOK.space ? cable() : look === LOOK.sushi || look === LOOK.cave ? ember() : look === LOOK.tower ? P({color: '#331018', emissive: '#ff2e4d', emissiveIntensity: 0.9}) : P({color: '#c4141e', roughness: 0.2, clearcoat: 1});
   if (n.startsWith('pad_')) return P({color: '#14191c', roughness: 0.7});
   if (['shoulder', 'elbow', 'wrist_hub', 'palm', 'base_column'].includes(n)) return P({color: '#20272c', roughness: 0.32, metalness: 0.55, clearcoat: 0.6});
   return P({color: '#f1f3f4', roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.15});

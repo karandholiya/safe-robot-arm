@@ -28,6 +28,8 @@ Say or type "put the needle in the tray", click the needle and then the tray, or
 
 Live control has its own safety filter. A hundred times a second it measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker.
 
+**What you see and what is measured.** The robot, the syringe, the sushi and the gems are detailed models drawn over the simple shapes the physics and the checker use. Open Details and tick "Show the shapes the checker measures" to see those shapes on top. In hand control a glove above the table copies your fingers. The picture lowers its own resolution if the graphics chip cannot keep up.
+
 Every mission has three stars: finished, under the time limit, and no refused commands or dropped objects. Pressing stop never costs a star.
 
 ## How it works
@@ -169,7 +171,7 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 | Pick and place from random layouts not used while fixing bugs | 200 of 200, worst error 2.9 mm |
 | 960 random commands with the runtime guard off | 598 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
 | Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run |
-| New scenes: every object from 10 random starts each | 190 of 190 placed, closest 22.2 mm to the zone |
+| New scenes: every object from 10 random starts each | 190 of 190 placed, closest 23.7 mm to the zone |
 | New scenes and lab: every task order | 104 of 104 completed |
 | Typical delay from the end of a spoken stop word to the stop | about 0.5 s |
 | Webcam palm check | about 20 pictures per second |

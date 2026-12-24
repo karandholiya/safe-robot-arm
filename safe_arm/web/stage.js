@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
+import {Post} from './post.js';
+import {Glove, model, tabletop, tray} from './real.js';
 import {LOOK, detail, glow, skin, surroundings} from './kits.js';
 
 const DELAY = 70;                    // ms behind the newest pose, so movement stays smooth
@@ -15,13 +17,14 @@ export class Stage {
   constructor(box, on) {
     Object.assign(this, {box, on, poses: [], bodies: [], pickable: [], mode: null, offset: null, flash: -1e9, trailEnd: 0, inset: [0, 0, 0], pilot: false, bits: []});
     const r = this.r = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    this.sharp = Math.min(devicePixelRatio, 1.5); this.pace = {sum: 0, n: 0, good: 0, need: 4}; r.setPixelRatio(this.sharp); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; box.prepend(r.domElement);
-    const s = this.scene = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentRotation.x = Math.PI / 2;
-    this.sun = new THREE.SpotLight('#fff', 9, 0, 0.62, 0.75, 0); this.sun.position.set(0.35, -0.75, 1.9); this.sun.target.position.set(0.27, 0, 0); this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.radius = 5; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.004; this.sun.shadow.camera.near = 0.5; this.sun.shadow.camera.far = 4;
+    const s = this.scene = new THREE.Scene(); s.environment = this.env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentRotation.x = Math.PI / 2;
+    this.sun = new THREE.SpotLight('#fff', 9, 0, 0.52, 0.85, 0); this.sun.position.set(0.35, -0.75, 1.9); this.sun.target.position.set(0.27, 0, 0); this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(4096, 4096); this.sun.shadow.radius = 4; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.004; this.sun.shadow.camera.near = 0.5; this.sun.shadow.camera.far = 4;
     this.back = new THREE.DirectionalLight('#fff', 1.1); this.back.position.set(-1.4, 0.9, 1.1); s.add(this.sun, this.sun.target, this.back);
     this.cam = new THREE.PerspectiveCamera(33, 1, 0.05, 80); this.cam.up.set(0, 0, 1);
+    this.post = new Post(r); this.glove = new Glove(); s.add(this.glove.group); this.xray = new THREE.MeshBasicMaterial({color: '#7fe9ff', transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, visible: false});
     this.orbit = new OrbitControls(this.cam, r.domElement);
     Object.assign(this.orbit, {enableDamping: true, dampingFactor: 0.09, minDistance: 0.7, maxDistance: 3.0, maxPolarAngle: 1.5, enablePan: false});
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -50,7 +53,7 @@ export class Stage {
   }
   resize() {
     const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
-    this.r.setSize(w, h); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, -this.inset[2] / 2, (this.inset[1] - this.inset[0]) / 2, w, h); this.cam.updateProjectionMatrix();
+    this.r.setSize(w, h); this.post.size(w * this.r.getPixelRatio(), h * this.r.getPixelRatio()); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, -this.inset[2] / 2, (this.inset[1] - this.inset[0]) / 2, w, h); this.cam.updateProjectionMatrix();
     if (this.fit && this.move.t >= 1) { const [p, a] = this.spot(); this.cam.position.copy(p); this.orbit.target.copy(a); this.orbit.update(); }
   }
 
@@ -59,6 +62,7 @@ export class Stage {
     for (const o of this.bits) { this.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) x.map?.dispose(); }); }     // materials stay, so their compiled shaders are reused
     this.bits = []; this.pickable = []; this.poses = []; this.bodies = []; this.offset = null; this.setPath(null);
   }
+  measured(on) { this.xray.visible = on; }      // the exact shapes the safety checker uses
   shape(g) {
     const [a, b, c] = g.size;
     if (g.kind === 'box') return new RoundedBoxGeometry(a * 2, b * 2, c * 2, 4, Math.min(a, b, c) * (g.name === 'gauze_pad' || g.name === 'roll_body' ? 0.75 : g.name.endsWith('_cube') ? 0.16 : 0.32));
@@ -69,10 +73,10 @@ export class Stage {
     pts.push([0, b]); return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 56).rotateX(Math.PI / 2);
   }
   // Compiling shaders can take seconds. Do it in the background and draw only when they are ready.
-  async open(data) { this.hold = true; try { this.build(data); for (const b of this.bodies) b.visible = true; await this.r.compileAsync(this.scene, this.cam); for (const b of this.bodies) b.visible = false; } finally { this.hold = false; } }
+  async open(data) { this.hold = true; try { this.build(data); for (const b of this.bodies) b.visible = true; this.r.setRenderTarget(this.post.main); await this.r.compileAsync(this.scene, this.cam); for (const b of this.bodies) b.visible = false; } finally { this.hold = false; } }
   build(data) {
     this.clear(); this.info = data; this.names = data.bodies; const look = this.look = LOOK[data.key] || LOOK.lab, s = this.scene, keep = o => { s.add(o); this.bits.push(o); return o; };
-    s.background = new THREE.Color(look.bg); s.fog = new THREE.Fog(look.bg, ...look.fog); s.environmentIntensity = look.env; this.sun.color.set(look.sun); this.sun.intensity = look.sunI; this.back.color.set(look.accent);
+    s.background = new THREE.Color(look.bg); s.fog = new THREE.Fog(look.bg, ...look.fog); s.environmentIntensity = look.env; this.sun.color.set(look.sun); this.sun.intensity = look.sunI; this.back.color.set('#ffffff').lerp(new THREE.Color(look.accent), 0.3); this.back.intensity = 0.45;
     this.kit = keep(surroundings(data.key));
     this.lamp = new THREE.MeshBasicMaterial({color: STATUS.ready, toneMapped: false});
     this.bodies = data.bodies.map(n => { const o = new THREE.Group(); o.name = n; o.visible = false; return keep(o); });
@@ -81,17 +85,20 @@ export class Stage {
       if (zone) m.material.side = THREE.DoubleSide;
       m.position.set(...g.pos); m.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]); m.castShadow = !zone && g.name !== 'table'; m.receiveShadow = !zone;
       const own = data.bodies[g.body]; m.userData.part = zone || g.name === 'vessel_tube' ? 'vessel' : own === 'tray' ? 'tray' : data.objects.includes(own) ? own : g.name === 'table' ? 'table' : 'arm';
-      this.pickable.push(m); this.bodies[g.body].add(m); detail(g.name, m, g.size);
+      this.pickable.push(m); this.bodies[g.body].add(m); const real = g.name === 'table' ? tabletop(data.key, g.size) : model(g.name, g.size, this.lamp);
+      if (real) { m.material = this.xray; m.castShadow = m.receiveShadow = false; m.renderOrder = 5; m.add(real); } else if (own === 'tray') m.material = tray(data.key); else detail(g.name, m, g.size);
       if (zone) { this.zone = m; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({color: look.zone, transparent: true, opacity: 0.8, toneMapped: false}))); }
-      if (['shoulder', 'elbow', 'wrist_hub'].includes(g.name)) for (const k of [-1, 1]) {
+      if (!real && ['shoulder', 'elbow', 'wrist_hub'].includes(g.name)) for (const k of [-1, 1]) {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(g.size[0] * 0.64, g.size[0] * 0.05, 12, 48), this.lamp); ring.position.z = k * g.size[1]; m.add(ring);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(g.size[0] * 0.5, g.size[0] * 0.5, 0.002, 40).rotateX(Math.PI / 2), skin('', look)); cap.position.z = k * g.size[1]; m.add(cap);
       }
-      if (g.name === 'base_column') {
+      if (!real && g.name === 'base_column') {
         const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.084, 0.014, 56).rotateX(Math.PI / 2), skin('base_column', look)); foot.position.z = -g.size[1] + 0.007; foot.castShadow = foot.receiveShadow = true;
         const band = new THREE.Mesh(new THREE.TorusGeometry(g.size[0] + 0.0005, 0.0025, 10, 64), this.lamp); band.position.z = g.size[1] - 0.022; m.add(foot, band);
       }
     }
+    // Metal, glass and gems live from reflections, so they get the room at full strength.
+    this.scene.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial || !(m.metalness > 0.6 || m.envMapIntensity > 1)) return; m.envMap = this.env; m.envMapRotation.x = Math.PI / 2; m.envMapIntensity = m.metalness > 0.6 ? look.metal ?? 0.85 : m.userData.k ??= 0.3 * m.envMapIntensity; });
     for (const o of data.objects) {      // bigger invisible targets, so small things are easy to click
       const easy = new THREE.Mesh(new THREE.SphereGeometry(data.stack ? 0.022 : 0.034), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false})); easy.userData.part = o; this.bodies[this.names.indexOf(o)].add(easy); this.pickable.push(easy);
     }
@@ -144,9 +151,17 @@ export class Stage {
     this.ghost.visible = !!(this.mode && h && h.part === 'table' && this.reachable(h)); if (this.ghost.visible) this.ghost.position.set(h.x / 100, h.y / 100, 0.0014); this.on.hover(h);
   }
 
+  // Slow frames make the picture a little less sharp; a long run of fast ones makes it sharper again.
+  keepPace(ms) {
+    const p = this.pace; if (this.hold || document.hidden || ms > 250) { p.sum = p.n = 0; return; }
+    p.sum += ms; if (++p.n < 45) return; const mean = p.sum / p.n, now = this.r.getPixelRatio(); p.sum = p.n = 0; let to = now;
+    if (mean > 24) { to = Math.max(0.7, now * 0.85); if (p.raised) { p.need = Math.min(64, p.need * 2); p.raised = false; } p.good = 0; }
+    else if (mean < 18.5) { if (++p.good >= p.need) { to = Math.min(this.sharp, now / 0.85); p.raised = to > now; p.good = 0; } } else p.good = 0;
+    if (Math.abs(to - now) > 0.001) { this.r.setPixelRatio(to); this.resize(); }
+  }
   frame() {
     if (this.hold) return;
-    const now = performance.now(), t = now - DELAY, P = this.poses, dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
+    const now = performance.now(), t = now - DELAY, P = this.poses, dt = Math.min(0.05, (now - (this.last || now)) / 1000); if (this.last) this.keepPace(now - this.last); this.last = now;
     if (P.length && this.bodies.length) {
       let i = P.length - 1; while (i > 0 && P[i - 1].at > t) i--;
       const b = P[i], a = P[Math.max(0, i - 1)], k = b.at > a.at ? Math.min(1, Math.max(0, (t - a.at) / (b.at - a.at))) : 1, q = this.q ??= new THREE.Quaternion(), v = this.v ??= new THREE.Vector3();
@@ -158,12 +173,13 @@ export class Stage {
       this.reach.visible = live || !!this.mode; if (b.blocked && live) this.flash = Math.max(this.flash, now - 900);
       if (live && !b.holding && !b.busy) { const [ax, ay] = b.aim || b.tcp; let best = 0.05, n = null; for (const o of this.info.objects) { const p = this.bodies[this.names.indexOf(o)].position, d = Math.hypot(p.x - ax, p.y - ay); if (d < best) { best = d; n = o; } } this.near = n; } else this.near = null;
     }
+    const newest = P.at(-1); this.glove.update(newest?.glove, newest?.aim, newest?.pinched);
     const mark = this.mode || this.near, o = mark && this.bodies[this.names?.indexOf(mark)]; this.halo.visible = !!o; if (o) this.halo.position.set(o.position.x, o.position.y, Math.max(0.0016, o.position.z - 0.02));
     for (const line of [...this.trail.children]) { const left = this.trailEnd - now; line.material.opacity = line.userData.o * Math.min(1, Math.max(0, left / 700)); if (left <= 0) { this.setPath(null); break; } }
     if (this.zone) { const f = Math.max(0, 1 - (now - this.flash) / 1800); this.zone.material.opacity = 0.12 + 0.4 * f * (0.65 + 0.35 * Math.cos((now - this.flash) / 90)); }
     if (this.confetti) { const g = this.confetti, age = (now - g.userData.t) / 1000; for (const m of g.children) { m.userData.v.z -= 1.5 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += 6 * dt; m.rotation.y += 4 * dt; m.material.opacity = Math.max(0, 1 - age / 2.6); } if (age > 2.6) { this.scene.remove(g); g.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); this.confetti = null; } }
     this.kit?.userData.tick?.(now);
     if (this.move.t < 1) { this.move.t = Math.min(1, this.move.t + dt / 0.8); const e = this.move.t ** 2 * (3 - 2 * this.move.t), [p, a] = this.spot(); this.cam.position.lerpVectors(this.move.from, p, e); this.orbit.target.lerpVectors(this.move.aim, a, e); this.cam.lookAt(this.orbit.target); if (this.move.t >= 1) this.orbit.update(); } else this.orbit.update();
-    this.r.render(this.scene, this.cam);
+    const far = this.look?.blur === 0 ? 1e4 : this.cam.position.distanceTo(this.orbit.target) + 0.7; this.post.render(this.scene, this.cam, [far, far + 1.9]);
   }
 }

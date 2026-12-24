@@ -231,3 +231,26 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
    No. It only changes the wished point. The safety filter and the five checks come after it.
 3. *How do you know the label is right?*
    The label and the action come from the same function, so they cannot disagree.
+
+## Stage 12: making it look real
+
+**What we built.** Detailed models of the robot and every object, surfaces such as cloth, wood and stone, camera effects, and a glove that copies your fingers. Everything is made in code, so there are no model files to download.
+
+**Two sets of shapes.** The physics and the safety checker still use simple boxes, cylinders and capsules. The detailed models are only drawn on top. This is common in robotics: simple shapes make distances fast and exact. The risk is a picture that shows something other than what is measured, so a switch in Details draws the measured shapes on top. We also measured how far the drawing sticks out: at most 4.4 mm on the moving links (the cable) and 2.2 mm on objects. That is less than the 5 mm guard used while moving and the 15 mm margin used when planning. The foot (27.5 mm) and the turret collar (5.4 mm) stick out more, but they stay in place far from the zone.
+
+**The camera effects.**
+
+- *Contact shadows:* corners and gaps receive less light, so objects look as if they rest on the table. The effect is worked out from the distance of each pixel to the camera.
+- *Background blur:* only things well behind the table are blurred. The blur leaves out pixels in focus, otherwise the bright robot leaks a halo into the background.
+- *Glow:* only very bright pixels spread light.
+
+**The price.** These effects cost time on a laptop graphics chip. The page measures its own frame time, and draws fewer pixels when it is too slow. The robot does not depend on this: physics, checks and the stop run in Python, not in the picture.
+
+**Interview questions**
+
+1. *Can the nicer picture make the robot less safe?*
+   Not by changing a decision, because the checker never reads the picture. It could mislead a person if model and measured shape differed, which is why the switch exists.
+2. *Why did you repeat the grip tests?*
+   The needle became a syringe and the clamp became forceps. Their physical shapes changed, so the old results no longer applied to them.
+3. *Why not check distances against the detailed models?*
+   They have thousands of small faces. Simple shapes are faster and easier to test.

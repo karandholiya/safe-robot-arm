@@ -27,13 +27,16 @@ class HandPilot:
     def reset(self) -> None:
         self.point: tuple[float, float] | None = None
         self.closed, self._count, self._known = False, 0, False
+        self.shape: list | None = None               # the hand's outline for the 3D glove; only for drawing
 
     def update(self, hands, width: int, height: int, palm: bool):
         """Returns (point on the table or None, "grab", "release" or None)."""
         if not hands or palm:
-            self.point, self._count = None, 0
+            self.point, self.shape, self._count = None, None, 0
             return None, None
         p = max(hands, key=hand_size)         # the nearest hand
+        s = hand_size(p)
+        self.shape = [[round(-(q[0] - p[5][0]) / s, 3), round((q[1] - p[5][1]) / s, 3), round((q[2] - p[5][2]) / s, 3)] for q in p]
         # The knuckle hardly moves during a pinch, so grabbing does not shift the aim.
         u, v = 1 - p[5][0] / width, p[5][1] / height                 # mirrored, like a mirror
         y = ((u - LEFT) / (RIGHT - LEFT) * 2 - 1) * Y_HALF

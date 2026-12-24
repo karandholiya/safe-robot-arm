@@ -195,7 +195,7 @@ class System:
         return dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
-                    live=self.live_mode if live else "off", aim=aim, hint=hint, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
+                    live=self.live_mode if live else "off", aim=aim, hint=hint, glove=self.pilot.shape if live and self.live_mode == "hand" else None, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
                     demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:

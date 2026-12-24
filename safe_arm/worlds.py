@@ -88,20 +88,22 @@ LAB = World(
 
 THEATRE = World(
     "theatre", "Operating theatre", "Closing time. Count every instrument back into the tray, and keep clear of the vessel.",
-    {"needle": ObjectSpec("needle", 0.014, 0.012, (0.300, 0.185), ("needle_hub", "needle_shaft"), 0.027),
+    {"needle": ObjectSpec("needle", 0.014, 0.008, (0.300, 0.185), ("needle_hub", "needle_push", "needle_shaft"), 0.012),
      "gauze": ObjectSpec("gauze", 0.040, 0.010, (0.337, 0.260), ("gauze_pad",)),
-     "clamp": ObjectSpec("clamp", 0.012, 0.010, (0.300, 0.335), ("clamp_grip", "clamp_a", "clamp_b"), 0.022),
+     "clamp": ObjectSpec("clamp", 0.012, 0.008, (0.300, 0.335), ("clamp_grip", "clamp_rings", "clamp_a", "clamp_b")),
      "vial": ObjectSpec("vial", 0.024, 0.022, (0.263, 0.260), ("vial_glass",))},
     tuple(Goal(f"{n.capitalize()} back in the tray", "tray", n) for n in ("needle", "gauze", "clamp", "vial")),
     ("put the needle in the tray", "put the vial on the vessel", "put the vial in the tray", "put the clamp in the tray",
      "put the gauze in the tray", "go home"),
     ("Put the clamp in the tray", "Pick up the vial", "Put the vial on the vessel"),
-    _body("needle", 0.38, -0.20, 0.012, _shape("needle_hub", "box", "0.012 0.007 0.012", 0.010)
-          + _shape("needle_shaft", "capsule", "0.0015", 0.001, 'fromto="0.012 0 0 0.065 0 0"'))
+    _body("needle", 0.38, -0.20, 0.008, _shape("needle_hub", "box", "0.022 0.007 0.008", 0.010)       # a syringe
+          + _shape("needle_push", "box", "0.007 0.006 0.006", 0.001, 'pos="-0.029 0 0"')
+          + _shape("needle_shaft", "capsule", "0.0015", 0.001, 'fromto="0.022 0 0 0.060 0 0"'))
     + _body("gauze", 0.26, -0.28, 0.010, _shape("gauze_pad", "box", "0.022 0.020 0.010"))
-    + _body("clamp", 0.22, -0.16, 0.010, _shape("clamp_grip", "box", "0.011 0.006 0.010")
-            + _shape("clamp_a", "capsule", "0.002", 0.001, 'fromto="0.011 0.003 0 0.055 0.0015 0"')
-            + _shape("clamp_b", "capsule", "0.002", 0.001, 'fromto="0.011 -0.003 0 0.055 -0.0015 0"'))
+    + _body("clamp", 0.22, -0.16, 0.008, _shape("clamp_grip", "box", "0.026 0.006 0.008")              # artery forceps
+            + _shape("clamp_rings", "box", "0.012 0.019 0.004", 0.001, 'pos="-0.0425 0 0"')
+            + _shape("clamp_a", "capsule", "0.002", 0.0005, 'fromto="0.026 0.002 0 0.054 0.0015 0"')
+            + _shape("clamp_b", "capsule", "0.002", 0.0005, 'fromto="0.026 -0.002 0 0.054 -0.0015 0"'))
     + _body("vial", 0.35, -0.30, 0.022, _shape("vial_glass", "box", "0.012 0.012 0.022")),
     _names(needle=SYNONYMS["needle"], gauze=SYNONYMS["gauze"], clamp=("clamp", "forceps"), vial=("vial", "bottle")), par=110)
 
