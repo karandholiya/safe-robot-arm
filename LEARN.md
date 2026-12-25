@@ -453,6 +453,8 @@ Two changes solved it. A plan may begin with a step aside, or first back and the
 
 I changed two things. The page now reports every mistake once, even if it goes on working. And `tests/test_page.py` opens the real page in a real browser without a window, gives a command, stops the robot, lets it go on, and fails if the page reported anything. With the old mistake put back, this test fails.
 
+**It worked on my computer.** Before publishing I copied the project the way a stranger would, with `git clone`, and ran all tests there. Six failed. Git was told to ignore `*.bin`, because language models are such files and far too large. But the shapes of 16 decorative objects are `*.bin` files too. On my disk they were there, so nothing looked wrong. In the copy the lantern, the ukulele and the goblets were missing. The script that downloads the models had a similar problem: it used a package that was only left over from an earlier installation. Now a test compares the code with the package list, and GitHub runs all tests on a fresh computer after every change.
+
 **Questions and answers**
 
 1. *How do you keep the recording honest?*
@@ -461,3 +463,5 @@ I changed two things. The page now reports every mistake once, even if it goes o
    The page says that it only knows the sentences on the buttons, and that the full program understands free wording.
 3. *What did you learn from the silent mistake?*
    Code that survives errors must still say that there was one. And a test of the server says nothing about the page. Somebody, or a test, has to open it.
+4. *How do you know that the project works on another computer?*
+   All tests run in a fresh copy on GitHub, on Linux and without my files. The first time I tried a fresh copy, it showed two mistakes that my own computer had hidden.
