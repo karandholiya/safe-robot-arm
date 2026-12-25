@@ -15,4 +15,4 @@ Before recording: close other heavy programs, start the app, wait until the line
 | 2:15 | Music room, choose **Français**, say or type **Joue Frère Jacques** | "It understands four languages. There is still only one safety checker." |
 | 2:30 | Tower game, choose **Mouse**, push straight across the laser wall | "I am trying to push it through the wall. It will not go. It takes the way round." |
 | 2:45 | Results chart from the README | "I ran 100 commands with and without the checker." Read the numbers from the chart. |
-| 3:00 | Limitations in the README | "I wrote both the checker and the test commands, which is a bias. A real robot would need a hardware emergency stop." |
+| 3:00 | Limitations in the README | "The checker and the test commands have the same author, which is a bias. A real robot would need a hardware emergency stop." |

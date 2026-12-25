@@ -1,0 +1,37 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also notices a failed test in front of a "|"
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MUJOCO_GL: osmesa # draws the pictures of the arm's camera without a graphics card
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Libraries for drawing and sound
+        run: sudo apt-get update && sudo apt-get install -y libosmesa6 libportaudio2 libgl1 libegl1 libgles2
+      - run: pip install -r requirements.txt
+      # Tests that need a downloaded model are skipped here.
+      - name: Tests that calculate
+        run: python -m pytest -n auto --dist worksteal -m "not live" | tee calculate.txt
+      - name: Tests in real time, one after the other
+        run: python -m pytest -m live | tee live.txt
+      - name: Show what failed on the front page of the run
+        if: failure()
+        run: grep -shE "^(FAILED|ERROR|E  )" calculate.txt live.txt | head -30 | sed "s/^/::error::/"
