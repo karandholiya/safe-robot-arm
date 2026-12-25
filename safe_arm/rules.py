@@ -60,6 +60,8 @@ def _skill(text: str, t: str, skills: tuple) -> Command | None:
             return Command(action=a, object=rest[:40] or None, tool=tool, position_cm=pos)
     if asks("tidy"):
         return Command(action="tidy")
+    if asks("scan"):
+        return Command(action="scan")
     if asks("wave") or "wave" in skills and re.fullmatch(r"(hi|hello|hey)( there| robot)?", t):
         return Command(action="wave")
     if asks("dance"):
@@ -146,7 +148,7 @@ def _any(words) -> str:
 def _sentences(key: str) -> tuple:
     """The plain orders of one scene as patterns for the whole sentence, with only names that this scene has."""
     from .worlds import WORLDS
-    w, s = WORLDS[key], WORLDS[key].skills
+    w, s = WORLDS[key], WORLDS[key].able
     things = {n for o in w.objects for n in (o, *w.words.get(o, ()))}
     spots = {"tray", w.tell("tray"), *w.words.get("tray", ()), *w.spots, *(n for p in w.spots for n in w.words.get(p, ()))} | (things if w.stack else set())
     names = things | spots | {k.lower() for k in w.keys} | {n for k, v in w.words.items() for n in (k, *v)}
@@ -166,7 +168,8 @@ def _sentences(key: str) -> tuple:
     if "press" in s:
         rows += [(rf"(?:press|hit|ring|tap|play) {the}(?:key |note )?(?P<o>{_any(w.keys)})(?: key)?", "press")]
     rows += [r for skill, r in (("pour", (r"pour (?:the )?pearls (?:in|into|in to) (?:the )?glass", "pour")), ("wipe", (rf"(?:wipe|clean) {the}(?:counter|spill)(?: up)?", "wipe")),
-                                ("look", (rf"look at {the}(?P<t>{_any(names)})", "look")), ("tidy", ("tidy up|tidy|clean up", "tidy")), ("wave", ("wave|say hello|say hi", "wave")), ("dance", ("dance|do a dance", "dance"))) if skill in s]
+                                ("look", (rf"look at {the}(?P<t>{_any(names)})", "look")), ("tidy", ("tidy up|tidy|clean up", "tidy")), ("wave", ("wave|say hello|say hi", "wave")), ("dance", ("dance|do a dance", "dance")),
+                                ("scan", (r"(?:scan|search|look around)(?: (?:the|whole|entire|table|everything|with|your|camera|for|all|things|objects))*|find (?:all |the |everything|things|objects|on|table| )+", "scan"))) if skill in s]
     return tuple((re.compile(p, re.I), a) for p, a in rows)
 
 

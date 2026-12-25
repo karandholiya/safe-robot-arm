@@ -31,7 +31,8 @@ VAGUE_PLACES = {"table", "side", "left", "right", "corner", "edge", "middle", "c
                 "spot", "other side", "somewhere", "there", "here", "front", "back"}
 VAGUE_THINGS = {"it", "that", "this", "thing", "object", "one", "something", "item", "stuff", "them", "everything", "anything"}
 DO = {"draw": "draw", "write": "write", "erase": "take a new sheet", "play": "play tunes", "press": "press things", "pour": "pour", "wipe": "wipe",
-      "look": "look at things", "wave": "wave", "dance": "dance", "tidy": "tidy up"}
+      "look": "look at things", "wave": "wave", "dance": "dance", "tidy": "tidy up", "scan": "scan the table"}
+LOST = -1.0                       # metres: a thing that was never seen is kept far below the table
 SIZES = {"big": "big|large|huge|giant", "small": "small|tiny|little|mini"}
 STEP = {"left": (0, 1, 0), "right": (0, -1, 0), "forward": (1, 0, 0), "back": (-1, 0, 0), "up": (0, 0, 1), "down": (0, 0, -1)}
 
@@ -77,7 +78,7 @@ def refuse(reason: str):
 class SafetyChecker:
     def __init__(self, scene: Scene) -> None:
         self.scene = scene
-        self.world, self.skills = scene.world, scene.world.skills
+        self.world, self.skills = scene.world, scene.world.able
         self.known, self.seen = scene.world.words, ", ".join(scene.objects) or "nothing that can be picked up"
         self._then: list[Command] = []
         self._detour = ""
@@ -119,7 +120,7 @@ class SafetyChecker:
             if cmd.action == "stop":
                 return Decision("execute", "Stopping.", [Check("Action", True, "stop is always allowed")])
             if stopped:
-                refuse("The robot is stopped. Press and hold the green button to resume, then give the command again.")
+                refuse("The robot is stopped. Hold a thumbs up to the webcam, or hold the button, and then give the command again.")
             step("Action allowed", self._action, text, cmd)
             step("Matches your words", self._words, text, cmd)
             goal = step("Object and place", self._resolve, cmd, state)
@@ -153,7 +154,7 @@ class SafetyChecker:
         """A skill that belongs to another scene: say where to find it."""
         if not self.skills or skill in self.skills:
             return
-        there = [w.title for w in WORLDS.values() if skill in w.skills]
+        there = [w.title for w in WORLDS.values() if skill in w.able]
         if there:
             refuse(f"There is nothing here to {DO[skill].split()[0]}. Open the scene '{there[0]}' for that.")
 
@@ -229,6 +230,7 @@ class SafetyChecker:
     def _resolve(self, cmd: Command, state: P.RobotState):
         a, obj, target = cmd.action, canonical(cmd.object, self.known), canonical(cmd.target, self.known)
         obj, target = self._which(obj, state), self._which(target, state)
+        self._found(state, obj, target)
         if a in SKILLS:
             return self._skill(cmd, a, obj, target, state)
         obj = None if obj in VAGUE_THINGS else obj
@@ -259,6 +261,12 @@ class SafetyChecker:
             return f"{obj} to {where}", ("place", obj, xy, on_tray, carrying, base)
         return "gripper target", ("move", self._gripper_target(cmd, target, state))
 
+    def _found(self, state, *names) -> None:
+        """When the robot works from its own camera, it knows only the things that it has found."""
+        for n in names:
+            if n in state.objects and state.objects[n][2] < LOST:
+                ask(f"I have not found the {n} with my camera. Say: scan the table.")
+
     def _which(self, name, state) -> str | None:
         """'the pen' when there are four pens: the one in the hand, or a question."""
         if name is None or name in self.known:
@@ -276,6 +284,7 @@ class SafetyChecker:
             pen = canonical(cmd.tool, self.known) if cmd.tool else held if held in w.pens else w.pens[-1]
             if pen not in w.pens:
                 refuse(f"There is no '{cmd.tool}' here. I have: {', '.join(w.pens)}.")
+            self._found(state, pen)
             if held and held not in w.pens:
                 refuse(f"The gripper is already holding the {held}. Put it down first.")
             if a == "draw":
@@ -321,12 +330,14 @@ class SafetyChecker:
                 refuse(f"The gripper is already holding the {held}. Put it down first.")
             if state.facts["in_glass"] >= 0.8 * state.facts["pearls"]:
                 refuse("The pearls are already in the glass. Press Reset to start again.")
+            self._found(state, w.pours[0])
             return "pearls into the glass", ("pour",)
         if a == "wipe":
             if obj not in (None, "spill", "table") and target not in ("spill", "table"):
                 refuse(f"I can only wipe the spill. I cannot wipe the {obj}.")
             if held not in (None, *w.wipes):
                 refuse(f"The gripper is already holding the {held}. Put it down first.")
+            self._found(state, *w.wipes)
             return "the spill", ("wipe",)
         if a == "look":
             target = target or obj
@@ -334,8 +345,14 @@ class SafetyChecker:
                 ask(f"What should I look at? I can see: {', '.join([*self.scene.objects, *w.spots, *w.keys])}.")
             if target == "vessel":
                 refuse("I would have to hold the camera over the vessel, and that is a forbidden zone. You can see it from the side in the big view.")
+            if target and target == held:
+                refuse(f"The {target} is in my hand, right in front of my camera. You see it in the arm camera's picture.")
             return f"look at {target or 'a position'}", ("look", target, self._where(cmd, target, state))
+        if a == "scan":
+            self._empty(state)
+            return "the whole table", ("scan",)
         if a == "tidy":
+            self._found(state, *state.objects)
             self._then = self.leftovers(state)
             if not self._then:
                 refuse("Everything is already in its place.")
@@ -524,7 +541,7 @@ class SafetyChecker:
             return K.plan_wipe(state, w, dict(kind="wipe"), route)
         if kind == "look":
             return K.plan_look(state, *goal[2], route)
-        if kind in ("wave", "dance"):
+        if kind in ("wave", "dance", "scan"):
             return getattr(K, f"plan_{kind}")(state, route)
         if kind == "home":
             return P.plan_home(state, route)
@@ -539,7 +556,10 @@ class SafetyChecker:
     def _path(self, goal, state, qpos):
         problem = ""
         # Outside the lab the way round the zone may also be one flowing move.
-        for route in P.ROUTES if not self.skills else ("sweep", "direct") if goal[0] == "home" else ("direct", "sweep", "around"):
+        routes = P.ROUTES if not self.skills else ("sweep", "direct") if goal[0] == "home" else ("direct", "sweep", "around")
+        if self.pose_gap(qpos, qpos[self.scene.arm_q], state.holding) < C.VESSEL_MARGIN + 0.045:      # near the zone: turning a long object on the spot can bring it 4 cm closer
+            routes += tuple(P.ASIDE + r for r in routes)
+        for route in routes:
             try:
                 plan = self._plan(goal, state, route)
             except Unreachable as e:
@@ -681,6 +701,7 @@ class SafetyChecker:
         skill = {"draw": lambda: f"Drawing: {goal[3]}, with the {goal[1]}", "write": lambda: f"Writing '{goal[3]}' with the {goal[1]}",
                  "keys": lambda: f"Playing: {goal[2]['name']}" if goal[2]["kind"] == "play" else f"Pressing: {goal[2]['name']}",
                  "pour": lambda: "Pouring the pearls into the glass", "wipe": lambda: "Wiping the counter", "wave": lambda: "Hello! Waving", "dance": lambda: "Dancing",
+                 "scan": lambda: "Looking over the whole table with my camera",
                  "look": lambda: f"Looking at the {goal[1]}" if goal[1] else "Looking at that spot"}.get(kind)
         if skill:
             return f"{skill()}. The whole path stays at least {gap*100:.1f} cm from the vessel zone."

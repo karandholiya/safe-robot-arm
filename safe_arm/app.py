@@ -4,6 +4,7 @@ Only reachable from this computer. Threads:
   simulation  steps the physics in real time and checks the stop latch every step
   palm        watches the webcam (optional)
   voice       listens to the microphone (optional)
+  lookout     works out the pictures of the arm's camera while the table is scanned
 Slow work, such as the language model, never runs in the simulation thread.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from flask import Flask, Response, jsonify, request, send_from_directory
 from . import config as C
 from . import talk
 from .commands import Command
+from .eye import Lookout, agree
 from .hand import HandPilot
 from .kinematics import fk
 from .languages import LANGS, names, read, say, text_of, why_stopped
@@ -34,7 +36,7 @@ from .recorder import Recorder
 from .safety import Step
 from .steps import split
 from .robot import Robot
-from .stop import StopLatch
+from .stop import RESUME_WORD, StopLatch
 from .voice import Listener, model_for
 from .words import is_stop, sounds_like_command
 from .worlds import LAB, WORLDS, Mission, World
@@ -50,7 +52,8 @@ class System:
         self.robot = Robot(self.latch, world=world)
         self.pipeline = Pipeline(self.robot, parser or Parser.load())
         self.palm = PalmWatcher(self.latch)
-        self.palm.on_hands = self._hands
+        self.palm.on_hands, self.palm.on_thumb = self._hands, self._thumb
+        self.mode, self.cheers = "off", 0         # how you want to control the robot (it outlives a stop and a new scene); thumbs up outside a stop
         self.pilot, self.live_mode, self.hand_seen = HandPilot(), "mouse", False
         self._grabs: queue.Queue = queue.Queue(maxsize=1)
         self.mission, self.world_id = Mission(world), 1
@@ -68,6 +71,8 @@ class System:
         self.path_id, self.path = 0, dict(id=0, ok=True, points=[])
         self.realtime = 1.0
         self.recorder = Recorder(world.key)
+        self.lookout = Lookout()
+        self._scan, self._fed, self.found, self.missing, self.found_id = None, 0, {}, [], 0      # the scan that is going on, and what the last one found
         self.greet()
         self._locked: str | None = None           # what the aim is locked onto
         self._one = threading.Lock()              # one command at a time
@@ -94,6 +99,7 @@ class System:
         self._alive.clear()
         self.palm.stop()
         self.voice.stop()
+        self.lookout.close()
 
     def note(self, kind: str, text: str, said: str = "") -> None:
         self.log.appendleft(dict(kind=kind, text=text, said=said, at=time.time()))
@@ -126,7 +132,7 @@ class System:
                 return self._record(self.pipeline.handle(text), via)
             texts = ["why did you stop"]
         else:
-            texts = split(text, self.lang, self.world)
+            texts = split(text, self.lang, self.world, self.robot.holding)
         english = "; ".join(texts)
         if len(texts) > 1:
             pass                                  # several commands in one sentence
@@ -134,6 +140,7 @@ class System:
             return self._answer(what, text, english, via)
         elif self.memory.open and time.time() - self.memory.open[2] < 90 and not sounds_like_command(english, self.world.skills):
             english = talk.complete(self.memory.open[0], english, self.world, self.robot.holding) or english
+        self._wait_for_eyes()
         with self._one:
             self.thinking = True
             try:
@@ -141,6 +148,62 @@ class System:
             finally:
                 self.thinking = False
         return self._record(result, via, text)
+
+    # ---- finding things with the arm's camera ----
+    @property
+    def looking(self) -> bool:
+        """True from the start of a scan until its last picture has been worked out."""
+        return self._scan is not None
+
+    def _wait_for_eyes(self) -> None:
+        end = time.time() + 15
+        while self.looking and not self.robot.busy and time.time() < end:
+            time.sleep(0.02)
+
+    def _see(self) -> None:
+        """Called by the simulation thread: hands over new pictures, and collects the result when all are done."""
+        rb, look = self.robot, self.lookout
+        plan = rb.plan
+        if plan is not None and plan is not self._scan and plan.about.get("kind") == "scan":
+            self._scan, self._fed = plan, 0
+            look.begin(rb.scene)
+        if self._scan is None:
+            return
+        for view in rb.views[self._fed:]:
+            look.look(view)
+            self._fed += 1
+        if rb.plan is self._scan or look.busy:
+            return
+        with rb.lock:
+            self._scan, true, found = None, rb.state(truth=True).objects, agree(look.sightings)
+            self.found = {o: dict(x=round(s.x, 4), y=round(s.y, 4), z=round(s.z, 4), mm=round(1000 * math.dist((s.x, s.y), true[o][:2]), 2), match=round(s.match, 2)) for o, s in found.items()}
+            self.missing, self.found_id = [o for o in rb.scene.objects if o not in found], self.found_id + 1
+            if rb.sight is not None:
+                rb.sight |= {o: (s.x, s.y, s.z, s.yaw) for o, s in found.items()}
+
+    def _scan_report(self) -> list[str]:
+        if self.lookout.error:
+            return ["I could not work out my camera pictures on this computer."]
+        n, m = len(self.found), len(self.world.objects)
+        return [f"My camera found {n} of {m} things in {self.lookout.pictures} pictures.",
+                *([f"I could not find: {', '.join(self.missing)}."] if self.missing else []),
+                *([f"The largest error is {max(f['mm'] for f in self.found.values()):.1f} mm, measured in the simulator."] if n else [])]
+
+    def by_camera(self, on: bool) -> tuple[bool, str]:
+        """With this on, the robot plans only with what its own camera has found."""
+        if on and "scan" not in self.world.able:
+            return False, "There is nothing to find with the camera in this scene."
+        if on and self.latch.is_set():
+            return False, "The robot is stopped. Let it go on first."
+        if not self.robot.by_camera(on):
+            return False, "Put down what the gripper holds first." if self.robot.holding else "The robot is still moving. Wait until it finishes, or say stop."
+        self.found, self.missing, self.found_id = {}, [], self.found_id + 1
+        if on:
+            self.tell("From now on I use only what my own camera finds. I look over the table first.", kind="answer")
+            self.act(dict(action="scan"))
+        else:
+            self.tell("I use the exact positions from the simulator again.", kind="answer")
+        return True, ""
 
     def _asks_why(self, text: str) -> bool:
         """"Why did you stop?" is a question, but only while the robot rests. A moving robot stops at the word."""
@@ -192,6 +255,7 @@ class System:
         stops = self.latch.count
         self.demo_id += 1
         command = Command.model_validate(data)
+        self._wait_for_eyes()
         with self._one:
             return self._record(self.pipeline.act(command, stops), "clicked")
 
@@ -207,7 +271,7 @@ class System:
         self._rest, jobs, ended = len(steps), self.jobs, False      # no report before the last step
         try:
             for step in steps:
-                while self.robot.busy:
+                while self.robot.busy or self.looking:
                     time.sleep(0.05)
                 out = self.robot.outcome
                 if me != self.demo_id or self.latch.count != stops or moves and (out is None or out.status != "done"):
@@ -260,13 +324,14 @@ class System:
             for _ in range(batch):
                 self.robot.tick()
             n += batch
+            self._see()
             self.palm.check_alive()
             self.recorder.tick(self._seconds(), self.robot.vessel_now)
             turns += 1
             if turns % 10 == 0:
                 rb = self.robot
                 with rb.lock:
-                    st = rb.state()
+                    st = rb.state(truth=True)              # the mission is judged by what really happened
                     moving = rb.busy or (rb.live is not None and float(np.abs(rb.live.vel[:3]).max()) > 0.02)
                     self.mission.update(st, moving, rb.vessel_now, rb.steps * dt)
             now_set = self.latch.is_set()
@@ -287,7 +352,7 @@ class System:
                     self.tell(out.reason + " Please try again.", kind="refuse")
                 elif out.status == "done" and not self._rest and (out.result or not self.robot.live):
                     self._due = (self.robot.steps + 200, self.robot.steps - self._began, out.result, self.robot.min_vessel, sum(self.mission.done))
-            if self._due and self.robot.steps > self._due[0]:
+            if self._due and self.robot.steps > self._due[0] and not self.looking:
                 self._report()
             clock += dt * batch
             wait = clock - time.perf_counter()
@@ -303,6 +368,8 @@ class System:
         """After a job the robot tells how it went, with measured numbers."""
         (_, steps, result, closest, before), self._due = self._due, None
         parts = talk.report(result, steps * self.robot.scene.model.opt.timestep, closest, self.world)
+        if result and result.get("kind") == "scan":
+            parts = self._scan_report() + parts
         if self.jobs and self.jobs["at"] == len(self.jobs["texts"]) - 1:
             parts.insert(0, f"All {len(self.jobs['texts'])} steps are done.")
         self.memory.report = parts
@@ -330,6 +397,7 @@ class System:
             d = rb.data
             bodies = np.round(np.hstack([d.xpos, d.xquat]), 5).tolist()
             tcp, busy, held = d.site_xpos[rb.scene.tcp].round(4).tolist(), rb.busy, rb.holding
+            looking = self.looking
             step = rb._step.label if busy else ""
             progress = (rb._index + 1) / (len(rb.plan.steps) + 1) if busy else 0
             gap, live = rb.vessel_now, rb.live
@@ -345,10 +413,11 @@ class System:
                 more |= dict(wet=np.packbits(w.wet).tobytes().hex(), wet_size=w.wet.shape)
             if live and (live.lines or live.strikes):
                 more |= dict(queue=len(live.lines) or len(live.strikes))
-        return more | dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy, holding=held, step=step, progress=round(progress, 2),
+        return more | dict(t=time.perf_counter(), bodies=bodies, tcp=tcp, busy=busy or looking, looking=looking, holding=held, step="scan" if looking and not busy else step, progress=round(progress, 2),
                     vessel_cm=round(gap * 100, 1), stopped=self.latch.is_set(), stop_source=info.source if info else "",
                     palm=self.palm.palm, thinking=self.thinking, path=self.path_id, world=self.world_id,
-                    live=self.live_mode if live else "off", aim=aim, hint=hint, hint_text=say(hint[:1].upper() + hint[1:], self.lang), glove=self.pilot.shape if live and self.live_mode == "hand" else None, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
+                    live=self.live_mode if live else "off", aim=aim, hint=hint, hint_text=say(hint[:1].upper() + hint[1:], self.lang), grip=round(self.pilot.grip, 2) if live and self.live_mode == "hand" and self.pilot.point else None, mode=self.mode,
+                    sign=round(self.palm.sign.progress, 2) if self.palm.status == "watching" else None, thumb=self.palm.sign.up, cheers=self.cheers, blocked=bool(live and live.blocked), hand=self.hand_seen, pinched=self.pilot.closed,
                     demo=bool(self.demo_on and self.demo_on == self.demo_id))
 
     def suggestions(self) -> list[str]:
@@ -360,7 +429,10 @@ class System:
             return [*use, *[w.tell("Put it in the tray")] * w.tray, *[f"Put it {w.place(s)}" for s in w.spots], "Go home"]
         second = "Put the green cube on the blue cube" if w.stack else w.ideas[1]
         both = [f"{w.ideas[0]}, then {second[0].lower()}{second[1:]}"] if w.skills else []                # several steps in one sentence
-        return [w.ideas[0], *both, *w.ideas[1:], "Go home"]
+        scan = ["Scan the table"] * ("scan" in w.able)
+        if scan and self.robot.sight is not None and not self.robot.sight:
+            return [*scan, "Go home"]                                                                       # it knows nothing yet
+        return [w.ideas[0], *both, *w.ideas[1:], *scan, "Go home"]
 
     def questions(self) -> list[str]:
         """Two questions that fit this moment, as buttons."""
@@ -389,16 +461,46 @@ class System:
             self._fresh()
             self.world_id += 1
         self.note("info", f"{self.world.title} opened.")
+        self._go_on()
 
     def reset(self) -> None:
         self.demo_id += 1
         self.robot.reset()
         self._fresh()
         self.note("info", "Scene reset.")
+        self._go_on()
+
+    def _go_on(self) -> None:
+        """Your way of control comes back. A robot that works from its camera does not know a new table yet, so it looks first."""
+        if self.latch.is_set():
+            return
+        if self.mode != "off":
+            self.live(self.mode)
+        if self.robot.sight is not None and "scan" in self.world.able and not self.robot.sight:
+            self.act(dict(action="scan"))
+
+    def resume(self, confirm: str, how: str = "button") -> tuple[bool, str]:
+        """The only way back after a stop. What was moving stays cancelled."""
+        stopped = self.latch.is_set()
+        ok, message = self.latch.resume(confirm)
+        self.note("info", message)
+        if ok and stopped:
+            self.recorder.resume(how, self._seconds())
+            if self.mode != "off":
+                self.live(self.mode)
+        return ok, message
+
+    def _thumb(self) -> None:
+        """Called by the camera thread when a thumbs up was held for a second."""
+        if self.latch.is_set():
+            self.resume(RESUME_WORD, "thumbs up")
+        else:
+            self.cheers += 1                      # the page takes it as "next scene" when a mission is complete
 
     def _fresh(self) -> None:
         self.last, self.message, self.mission = None, None, Mission(self.world)
         self.memory, self._due, self.jobs = talk.Memory(), None, None
+        self._scan, self.found, self.missing, self.found_id = None, {}, [], self.found_id + 1
         self.chat.clear()
         self.greet()
         self.pilot.reset()
@@ -416,6 +518,8 @@ class System:
         """Types the scene's demo sentences. They go through the same parser and checker as yours."""
         self.demo_on = me
         try:
+            while self.robot.busy or self.looking:
+                time.sleep(0.05)
             for text in [say(t, self.lang) for t in self.world.demo]:
                 if me != self.demo_id or self.latch.count != stops:
                     return
@@ -426,6 +530,8 @@ class System:
         finally:
             if self.demo_on == me:
                 self.demo_on = 0
+                if me == self.demo_id and self.mode != "off" and not self.latch.is_set():
+                    self.live(self.mode)              # after the show it is your turn again
 
     # ---- live control ----
     def live(self, mode: str) -> tuple[bool, str]:
@@ -435,14 +541,15 @@ class System:
         self.palm.steering = mode == "hand"
         if mode == "off":
             self.robot.set_live(False)
+            self.mode = mode
             return True, ""
         if mode == "hand":
             if not HAND_MODEL.exists():
                 return False, "The hand tracking model is not installed."
             self.palm.start()
         if not self.robot.set_live(True):
-            return False, "The robot is stopped. Hold the green button first."
-        self.live_mode = mode
+            return False, "The robot is stopped. Let it go on first."
+        self.live_mode = self.mode = mode
         return True, ""
 
     def aim(self, x: float, y: float) -> None:
@@ -470,6 +577,10 @@ class System:
         """Called by the camera thread for every picture, so it must stay quick."""
         if self.robot.live is None or self.live_mode != "hand":
             return
+        if self.palm.sign.up:                     # a sign, not steering
+            self.pilot.rest()
+            self.hand_seen = True
+            return
         point, event = self.pilot.update(hands, width, height, palm)
         self.hand_seen = point is not None
         if point:
@@ -488,8 +599,23 @@ class System:
                 event, stops = self._grabs.get(timeout=0.3)
             except queue.Empty:
                 continue
-            if self.latch.count == stops:
-                self.grab(event)
+            if self.latch.count != stops:
+                continue
+            d = self.grab(event)
+            if event == "release" and d.get("decision") == "refuse" and d["checks"][-1]["name"] == "Whole path":
+                self._let_go_later(stops)
+
+    def _let_go_later(self, stops: int) -> None:
+        """The way from here was refused, and your fingers are open. One more try from the place you point at."""
+        goal, end = self._choice()[0], time.time() + 6
+        while time.time() < end and self.latch.count == stops and not self.pilot.closed and not self.robot.busy and self.robot.holding:
+            live = self.robot.live
+            if live is None or self._choice()[0] != goal:
+                return
+            if live.target and math.dist(self.robot.state().pose.xyz[:2], live.target) < 0.01:
+                self.grab("release")
+                return
+            time.sleep(0.05)
 
     def press(self, down: bool) -> bool:
         """A pinch or a mouse button. With a pen over the paper it draws, over a key it plays. False: something else is meant."""
@@ -575,6 +701,8 @@ class System:
             camera=dict(status=self.palm.status, palm=self.palm.palm, fps=round(self.palm.fps), available=HAND_MODEL.exists()),
             voice=dict(status=self.voice.status, level=round(self.voice.level, 4), text=self.voice.last_text,
                        available=(model_for(self.lang) / "model.bin").exists()),
+            sight=dict(on=rb.sight is not None, able="scan" in w.able, looking=self.looking, id=self.found_id, pictures=self.lookout.pictures, now=self.lookout.names if self.looking else [],
+                       found=[dict(name=o, **f) for o, f in self.found.items()], missing=self.missing),
             jobs=self.jobs and self.jobs | dict(texts=[say(s, self.lang) for s in self.jobs["texts"]]),
             suggest=[say(s, self.lang) for s in self.suggestions()], ask=[say(s, self.lang) for s in self.questions()],
             message=self.message and self.message | dict(text=say(self.message["text"], self.lang)),
@@ -645,6 +773,17 @@ def create_app(system: System, port: int = PORT) -> Flask:
         jpeg = system.palm.jpeg
         return Response(jpeg, mimetype="image/jpeg", headers={"Cache-Control": "no-store"}) if jpeg else ("", 204)
 
+    @app.get("/api/eye.jpg")
+    def eye_picture():
+        """The newest picture of the arm's camera, with an outline around what was recognised."""
+        jpeg = system.lookout.jpeg
+        return Response(jpeg, mimetype="image/jpeg", headers={"Cache-Control": "no-store"}) if jpeg else ("", 204)
+
+    @app.post("/api/sight")
+    def sight():
+        ok, message = system.by_camera(body("on", bool, False))
+        return jsonify(ok=ok, message=say(message, system.lang))
+
     @app.post("/api/act")
     def act():
         try:
@@ -667,8 +806,7 @@ def create_app(system: System, port: int = PORT) -> Flask:
 
     @app.post("/api/resume")
     def resume():
-        ok, message = system.latch.resume(body("confirm", str, ""))
-        system.note("info", message)
+        ok, message = system.resume(body("confirm", str, ""))
         return jsonify(ok=ok, message=say(message, system.lang))
 
     @app.post("/api/reset")

@@ -90,6 +90,11 @@ class World:
         return self.tell("in the tray") if name == "tray" else f"{'in' if name in self.into else 'on'} the {name}"
 
     @property
+    def able(self) -> tuple:
+        """The skills, and scanning the table wherever the arm has a camera and there is something to find."""
+        return self.skills + ("scan",) * bool(self.skills and self.camera and self.objects)
+
+    @property
     def zone(self) -> str:
         """What the forbidden zone is here: "vessel", "live cable", "lava" ..."""
         return self.tell("The vessel is")[4:-3]

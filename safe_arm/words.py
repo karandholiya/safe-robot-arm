@@ -50,6 +50,7 @@ SKILLS = {
     "play": r"play|perform", "press": r"press|push|tap|ring|hit|touch|play|bang|beat", "pour": r"pour|tip|empty|fill|serve",
     "wipe": r"wipe|clean|mop|scrub|dry", "look": r"look|show|inspect|examine|zoom|see|view|watch", "wave": r"wave|greet|say (hi|hello)",
     "dance": r"dance|groove|boogie", "tidy": r"tidy|clean up|(put|bring|clear) everything|put (it|them) all|sort everything|finish",
+    "scan": r"scan|look around|search|find",
 }
 ACTION_VERBS |= SKILLS
 NUMBER_WORDS = {w: i for i, w in enumerate(

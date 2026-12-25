@@ -141,6 +141,8 @@ look = regarder; mirar; देखना
 wave = saluer; saludar; हाथ हिलाना
 dance = danser; bailar; नाचना
 tidy up = ranger; ordenar; समेटना
+scan the table = scanner la table; explorar la mesa; मेज़ स्कैन करना
+scan = scanner; explorar; स्कैन करना
 tidy = ranger; ordenar; समेटना
 erase = nouvelle feuille; hoja nueva; नया काग़ज़
 cut = couper; cortar; काटना
@@ -169,6 +171,71 @@ shake = secouer; agitar; झटकना
 
 # English message -> French, Spanish, Hindi. The tests check that every message in the program is here.
 SAY = [tuple(s.strip() for s in block.strip().splitlines()) for block in """
+I have not found the {a} with my camera. Say: scan the table.
+Je n'ai pas trouvé {a:le} avec ma caméra. Dis : scanne la table.
+No he encontrado {a:el} con mi cámara. Di: explora la mesa.
+मेरे कैमरे को {a} नहीं मिला। कहिए: मेज़ स्कैन करो।
+
+I have not found anything with my camera yet. Say: scan the table.
+Je n'ai encore rien trouvé avec ma caméra. Dis : scanne la table.
+Todavía no he encontrado nada con mi cámara. Di: explora la mesa.
+मेरे कैमरे को अभी कुछ नहीं मिला। कहिए: मेज़ स्कैन करो।
+
+With my camera I have found: {l}.
+Avec ma caméra, j'ai trouvé : {l}.
+Con mi cámara he encontrado: {l}.
+मेरे कैमरे को यह मिला है: {l}।
+
+the whole table
+toute la table
+toda la mesa
+पूरी मेज़
+
+Looking over the whole table with my camera
+Je parcours toute la table avec ma caméra
+Recorro toda la mesa con mi cámara
+मैं अपने कैमरे से पूरी मेज़ देख रहा हूँ
+
+My camera found {n} of {m} things in {p} pictures.
+Ma caméra a trouvé {n} objets sur {m} en {p} images.
+Mi cámara ha encontrado {n} de {m} cosas en {p} imágenes.
+मेरे कैमरे को {p} तस्वीरों में {m} में से {n} चीज़ें मिलीं।
+
+I could not find: {l}.
+Je n'ai pas trouvé : {l}.
+No he encontrado: {l}.
+यह नहीं मिला: {l}।
+
+The largest error is {n} mm, measured in the simulator.
+La plus grande erreur est de {n} mm, mesurée dans le simulateur.
+El mayor error es de {n} mm, medido en el simulador.
+सबसे बड़ी ग़लती {n} मिमी है, सिम्युलेटर में नापी गई।
+
+I could not work out my camera pictures on this computer.
+Je n'ai pas pu analyser les images de ma caméra sur cet ordinateur.
+No he podido analizar las imágenes de mi cámara en este ordenador.
+इस कंप्यूटर पर मैं अपने कैमरे की तस्वीरें नहीं समझ सका।
+
+There is nothing to find with the camera in this scene.
+Il n'y a rien à trouver avec la caméra dans cette scène.
+En esta escena no hay nada que encontrar con la cámara.
+इस दृश्य में कैमरे से ढूँढने के लिए कुछ नहीं है।
+
+Put down what the gripper holds first.
+Pose d'abord ce que tient la main du robot.
+Deja primero lo que tiene la mano del robot.
+पहले वह चीज़ रखवाइए जो रोबोट के हाथ में है।
+
+From now on I use only what my own camera finds. I look over the table first.
+À partir de maintenant, j'utilise seulement ce que trouve ma caméra. Je regarde d'abord la table.
+Desde ahora uso solo lo que encuentra mi cámara. Primero miro la mesa.
+अब से मैं सिर्फ़ वही मानूँगा जो मेरा कैमरा देखता है। पहले मेज़ देखता हूँ।
+
+I use the exact positions from the simulator again.
+J'utilise de nouveau les positions exactes du simulateur.
+Vuelvo a usar las posiciones exactas del simulador.
+मैं फिर से सिम्युलेटर की सटीक जगहें इस्तेमाल कर रहा हूँ।
+
 {x} Please try again.
 {x} Réessaie, s'il te plaît.
 {x} Inténtalo otra vez, por favor.
@@ -453,6 +520,11 @@ The gripper is already holding the {a}. Put it down first.
 Je tiens déjà {a:le}. Dis-moi d'abord où poser cet objet.
 Ya tengo {a:el} en la mano. Dime primero dónde dejar ese objeto.
 मेरे हाथ में पहले से {a} है। पहले बताएँ कि उसे कहाँ रखूँ।
+
+The {a} is in my hand, right in front of my camera. You see it in the arm camera's picture.
+J'ai {a:le} dans la main, juste devant ma caméra. Tu peux le voir sur l'image de la caméra du bras.
+Tengo {a:el} en la mano, justo delante de mi cámara. Puedes verlo en la imagen de la cámara del brazo.
+{a} मेरे हाथ में है, ठीक मेरे कैमरे के सामने। आप इसे बाँह के कैमरे की तस्वीर में देख सकते हैं।
 
 The gripper is already holding the {a}.
 Je tiens déjà {a:le}.
@@ -759,10 +831,10 @@ Que dois-je y poser ? Ma main est vide. Je vois : {l}.
 ¿Qué pongo ahí? Tengo la mano vacía. Veo: {l}.
 वहाँ क्या रखूँ? मेरा हाथ खाली है। मुझे दिखता है: {l}।
 
-The robot is stopped. Press and hold the green button to resume, then give the command again.
-Le robot est arrêté. Garde le bouton vert enfoncé pour reprendre, puis redonne la commande.
-El robot está parado. Mantén pulsado el botón verde para seguir y repite la orden.
-रोबोट रुका हुआ है। फिर चलाने के लिए हरा बटन दबाए रखें, फिर आदेश दोहराएँ।
+The robot is stopped. Hold a thumbs up to the webcam, or hold the button, and then give the command again.
+Le robot est arrêté. Montre un pouce levé à la webcam, ou garde le bouton appuyé, puis redonne la commande.
+El robot está parado. Muestra el pulgar arriba a la cámara, o mantén pulsado el botón, y vuelve a dar la orden.
+रोबोट रुका हुआ है। वेबकैम को अँगूठा ऊपर करके दिखाए रखें, या बटन दबाए रखें, फिर आदेश दोबारा दें।
 
 The robot was stopped after you gave this command, so it was cancelled. Please give it again.
 Le robot a été arrêté après cette commande, elle est donc annulée. Redonne-la, s'il te plaît.
@@ -834,10 +906,10 @@ Le modèle de suivi de la main n'est pas installé.
 El modelo de seguimiento de la mano no está instalado.
 हाथ पहचानने वाला मॉडल इंस्टॉल नहीं है।
 
-The robot is stopped. Hold the green button first.
-Le robot est arrêté. Garde d'abord le bouton vert enfoncé.
-El robot está parado. Mantén pulsado primero el botón verde.
-रोबोट रुका हुआ है। पहले हरा बटन दबाए रखें।
+The robot is stopped. Let it go on first.
+Le robot est arrêté. Laisse-le d'abord repartir.
+El robot está parado. Primero deja que siga.
+रोबोट रुका हुआ है। पहले उसे आगे बढ़ने दें।
 
 Finished the motion.
 Mouvement terminé.
@@ -1041,6 +1113,11 @@ tidy up
 range tout
 ordena todo
 सब समेट दो
+
+scan the table
+scanne la table
+explora la mesa
+मेज़ स्कैन करो
 
 wave
 fais coucou
@@ -1338,6 +1415,7 @@ V ring = sonne sonnez sonner fais_sonner faites_sonner faire_sonner actionne
 V pour = verse versez verser vide videz vider deverse renverse remplis remplissez remplir
 V wipe = essuie essuyez essuyer nettoie nettoyez nettoyer eponge lave lavez laver
 V look at = regarde regardez regarder observe observez observer inspecte inspectez inspecter examine examinez examiner montre montrez montrer montre_moi zoome_sur filme
+V scan the table = scanne_la_table scanne_toute_la_table scannez_toute_la_table scanner_toute_la_table parcours_toute_la_table explore_toute_la_table scannez_la_table scanner_la_table scanne scannez scanner balaie_la_table parcours_la_table explore_la_table explorer_la_table cherche_les_objets cherche_tous_les_objets trouve_les_objets trouve_tous_les_objets regarde_toute_la_table regarde_partout regarde_autour_de_toi
 V wave = fais_coucou faites_coucou dis_bonjour dites_bonjour dire_bonjour salue saluez saluer fais_signe fais_un_signe coucou fais_signe_de_la_main
 V dance = danse dansez danser
 V tidy up = range_tout rangez_tout ranger_tout tout_ranger range_tous_les_instruments range_tous_les_objets range_toutes_les_affaires range_la_table range_les_instruments range_les_objets range_tes_affaires fais_le_menage mets_de_l_ordre mets_tout_a_sa_place fais_du_rangement range_tous_les_stylos range_les_stylos range_tous_les_cubes range_les_cubes range_le_bloc
@@ -1423,6 +1501,7 @@ V ring = haz_sonar hacer_sonar haga_sonar llama_al llama
 V pour = echa eche echar vierte vierta verter vacia vaciar llena llene llenar derrama
 V wipe = limpia limpie limpiar seca seque secar friega fregar lava
 V look at = mira mire mirar observa observe observar inspecciona inspeccionar examina examinar ensena ensename muestra muestrame mostrar fijate_en
+V scan the table = explora_la_mesa explora_toda_la_mesa escanea_toda_la_mesa recorre_toda_la_mesa revisa_toda_la_mesa explorar_la_mesa explora explorar escanea_la_mesa escanear_la_mesa escanea escanear busca_los_objetos busca_todos_los_objetos encuentra_los_objetos encuentra_todos_los_objetos recorre_la_mesa mira_toda_la_mesa mira_alrededor revisa_la_mesa
 V wave = saluda salude saludar di_hola dile_hola decir_hola haz_un_saludo hola
 V dance = baila baile bailar danza danzar
 V tidy up = recoge_todo recoger_todo recogelo_todo ordena ordena_todo ordenar ordenar_todo ordene limpia_la_mesa guarda_todo guardalo_todo guardar_todo pon_todo_en_su_sitio pon_todo_en_orden recoge_los_instrumentos recoge_la_mesa recoge_los_cubos guarda_los_boligrafos guarda_todos_los_boligrafos guarda_todos_los_instrumentos recoge_todos_los_instrumentos pon_orden
@@ -1502,6 +1581,7 @@ V hit = *मार *ठोक *पीट *mar *maar *thok
 V pour = *उड़ेल *उंडेल *भर *udel *undel *bhar
 V wipe = *पोंछ *पोछ *साफ_कर *साफ_कर_दे *ponch *poch *saaf_kar *saf_kar
 V look at = *देख *दिखा *निहार *dekh *dikha
+V scan the table = *मेज_स्कैन_कर *टेबल_स्कैन_कर *पूरी_मेज_स्कैन_कर पूरी_मेज_स्कैन_कीजिए पूरी_मेज_स्कैन_कीजिये मेज_स्कैन_कीजिए टेबल_स्कैन_कीजिए स्कैन_कीजिए *स्कैन_कर *मेज_को_स्कैन_कर *पूरी_मेज_देख *सब_चीजें_ढूंढ *सारी_चीजें_ढूंढ *mez_scan_kar *table_scan_kar *scan_kar *poori_mez_dekh
 V wave = *हाथ_हिला *नमस्ते_कह *नमस्ते_कर *हैलो_बोल *नमस्ते_बोल *अभिवादन_कर *सलाम_कर *haath_hila *hath_hila *namaste_kah *namaste_kar *namaste_bol *hello_bol हेलो_बोलो हैलो_कहो नमस्ते नमस्कार namaste namaskar
 V dance = *नाच *डांस_कर *नृत्य_कर *थिरक *nach *naach *dance_kar
 V tidy up = *समेट *सब_समेट *सब_कुछ_समेट *सफाई_कर *सब_कुछ_जगह_पर_रख *सब_जगह_पर_रख *सब_कुछ_अपनी_जगह_रख *सब_ठीक_कर *सब_कुछ_ठीक_कर *samet *sab_samet *sab_kuch_samet *safai_kar *sab_kuch_theek_kar *sab_kuch_jagah_par_rakh
@@ -1833,10 +1913,10 @@ Mes cinq articulations fonctionnent. Je suis prêt.
 Mis cinco articulaciones funcionan. Estoy listo.
 मेरे पाँचों जोड़ काम कर रहे हैं। मैं तैयार हूँ।
 
-I am frozen. Hold the green button for one second and I can go on.
-Je suis figé. Garde le bouton vert appuyé une seconde et je pourrai continuer.
-Estoy quieto. Mantén el botón verde un segundo y podré seguir.
-मैं थमा हुआ हूँ। हरा बटन एक सेकंड दबाए रखें, फिर मैं आगे बढ़ सकता हूँ।
+I am frozen. Hold a thumbs up to the webcam, or hold the button, for one second. Then I can go on.
+Je suis figé. Montre un pouce levé à la webcam, ou garde le bouton appuyé, pendant une seconde. Ensuite je pourrai continuer.
+Estoy quieto. Muestra el pulgar arriba a la cámara, o mantén pulsado el botón, durante un segundo. Después podré seguir.
+मैं थमा हुआ हूँ। एक सेकंड तक वेबकैम को अँगूठा ऊपर करके दिखाएँ, या बटन दबाए रखें। फिर मैं आगे बढ़ सकता हूँ।
 
 English, French, Spanish and Hindi. You can choose at the top right.
 Anglais, français, espagnol et hindi. Tu peux choisir en haut à droite.
@@ -1858,10 +1938,10 @@ Choisis « Ta main » en bas et garde une main dans le cadre blanc. Je la suis.
 Elige «Tu mano» abajo y mantén una mano dentro del marco blanco. La sigo.
 नीचे 'हाथ से' चुनें और एक हाथ सफ़ेद घेरे के अंदर रखें। मैं उसके पीछे चलता हूँ।
 
-Pinch to take something, open your fingers to let go. A wide open palm freezes me.
-Pince pour prendre, ouvre les doigts pour lâcher. Une paume grande ouverte me fige.
-Pellizca para coger y abre los dedos para soltar. Una palma bien abierta me deja quieto.
-उठाने के लिए चुटकी बनाएँ, छोड़ने के लिए उँगलियाँ खोलें। पूरी खुली हथेली मुझे थाम देती है।
+Pinch to take something, open your fingers to let go. A wide open palm freezes me, and a thumbs up held for one second lets me go on.
+Pince pour prendre, écarte les doigts pour lâcher. Une paume grande ouverte me fige, et un pouce levé pendant une seconde me laisse continuer.
+Pellizca para coger y abre los dedos para soltar. Una palma bien abierta me deja quieto, y un pulgar arriba durante un segundo me deja seguir.
+पकड़ने के लिए चुटकी लगाएँ, छोड़ने के लिए उँगलियाँ खोलें। पूरी खुली हथेली मुझे रोक देती है, और एक सेकंड तक ऊपर रखा अँगूठा मुझे आगे बढ़ने देता है।
 
 I have not finished a job in this scene yet.
 Je n'ai pas encore terminé de travail dans cette scène.

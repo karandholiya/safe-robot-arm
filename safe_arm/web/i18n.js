@@ -147,6 +147,13 @@ Wiping|J'essuie|Limpio|पोंछ रहा हूँ
 Looking|Je regarde|Miro|देख रहा हूँ
 Waving|Je fais signe|Saludo|हाथ हिला रहा हूँ
 Dancing|Je danse|Bailo|नाच रहा हूँ
+Scanning the table|Je scanne la table|Exploro la mesa|मेज़ स्कैन कर रहा हूँ
+Work only from the arm's camera|Travailler seulement avec la caméra du bras|Trabajar solo con la cámara del brazo|सिर्फ़ बाँह के कैमरे से काम करें
+What the arm's camera found|Ce que la caméra du bras a trouvé|Lo que encontró la cámara del brazo|बाँह के कैमरे को क्या मिला
+What the robot recognises|Ce que le robot reconnaît|Lo que reconoce el robot|रोबोट क्या पहचानता है
+The robot works from this camera|Le robot travaille avec cette caméra|El robot trabaja con esta cámara|रोबोट इसी कैमरे से काम कर रहा है
+{n} mm off, {m} % match|écart {n} mm, accord {m} %|a {n} mm, coincide {m} %|{n} मिमी का फ़र्क़, {m} % मेल
+Not found|Pas trouvé|No encontrado|नहीं मिला
 Not connected. Trying again.|Pas de connexion. Nouvel essai.|Sin conexión. Reintentando.|संपर्क नहीं है। फिर कोशिश हो रही है।
 Stopped|Arrêté|Parado|रुका हुआ
 Understanding|Je réfléchis|Pensando|समझ रहा हूँ
@@ -166,6 +173,15 @@ Lower your hand first.|Baisse d'abord la main.|Baja primero la mano.|पहल�
 The motion is cancelled. Hold the button for one second to continue.|Le mouvement est annulé. Garde le bouton appuyé une seconde pour continuer.|El movimiento se ha cancelado. Mantén el botón un segundo para seguir.|काम रद्द हो गया। जारी रखने के लिए बटन एक सेकंड दबाए रखें।
 Ready again.|De nouveau prêt.|Listo otra vez.|फिर से तैयार।
 Give a new command.|Donne une nouvelle commande.|Da una orden nueva.|नया आदेश दें।
+Hold a thumbs up to go on.|Garde le pouce levé pour continuer.|Mantén el pulgar arriba para seguir.|आगे बढ़ने के लिए अँगूठा ऊपर रखें।
+Or hold here|Ou garde appuyé ici|O mantén pulsado aquí|या यहाँ दबाए रखें
+Thumbs up seen|Pouce levé|Pulgar arriba|अँगूठा ऊपर
+Or hold a thumbs up for the next scene|Ou garde le pouce levé pour la scène suivante|O mantén el pulgar arriba para la siguiente escena|या अगले दृश्य के लिए अँगूठा ऊपर रखें
+Nothing moves until you give the sign.|Rien ne bouge tant que tu ne fais pas le signe.|Nada se mueve hasta que hagas la señal.|जब तक आप इशारा नहीं करते, कुछ नहीं हिलेगा।
+Good. Now relax your hand|Bien. Détends ta main|Bien. Relaja la mano|अच्छा। अब हाथ ढीला करें
+The robot follows it again.|Le robot la suit de nouveau.|El robot la sigue de nuevo.|रोबोट फिर से उसके पीछे चलेगा।
+Pinch to take hold again|Pince pour reprendre|Pellizca para volver a sujetar|फिर से पकड़ने के लिए चुटकी बनाएँ
+Then open your fingers where {a:le} should go.|Puis ouvre les doigts là où {a:le} doit aller.|Luego abre los dedos donde debe ir {a:el}.|फिर उँगलियाँ वहाँ खोलें जहाँ {a:o} को रखना है।
 Hold to resume|Garder appuyé pour reprendre|Mantener para continuar|जारी रखने के लिए दबाए रखें
 Hold to resume hand control|Garder appuyé pour reprendre avec la main|Mantener para seguir con la mano|हाथ से जारी रखने के लिए दबाए रखें
 Resume first|Reprends d'abord|Continúa primero|पहले जारी रखें

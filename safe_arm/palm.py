@@ -1,4 +1,4 @@
-"""Webcam stop: an open palm sets the stop latch directly.
+"""Webcam stop: an open palm sets the stop latch directly. A thumbs up, held for a second, is the way back.
 
 Runs in its own thread and imports nothing from the language side. If the camera
 is switched on and then stops delivering pictures, that also stops the robot.
@@ -16,8 +16,6 @@ HAND_MODEL = MODEL_DIR / "hand_landmarker.task"
 FRAMES_NEEDED = 2          # pictures in a row, so one bad detection does not stop the robot
 CAMERA_TIMEOUT = 1.0       # seconds without a picture before we stop
 AREA = (0.12, 0.88, 0.16, 0.82)          # left, right, top, bottom: as large as pinch and stop palm still allow at its edges
-BONES = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14),
-         (14, 15), (15, 16), (13, 17), (0, 17), (17, 18), (18, 19), (19, 20))
 _FINGERS = ((5, 6, 8), (9, 10, 12), (13, 14, 16), (17, 18, 20))   # knuckle, middle joint, tip
 
 
@@ -41,7 +39,7 @@ def is_open_palm(p, picture: tuple = ()) -> bool:
 SPREAD = 0.95              # thumb tip to index tip, compared with the size of the hand
 FAN = 1.25                 # outer fingertips apart, compared with the outer knuckles
 HOLD = 0.5                 # seconds an unclear open hand must last to count as stop
-AFTER_PINCH = 0.7          # seconds after a pinch in which opening the hand first means "let go"
+AFTER_PINCH = 0.7          # seconds after a pinch or a thumbs up in which opening the hand is not yet a stop sign
 
 
 def hand_size(p) -> float:
@@ -76,7 +74,7 @@ class SteeringStop:
         self.pinched, self.since = -9.0, None
 
     def update(self, hands, now: float, picture: tuple = ()) -> bool:
-        if any(math.dist(h[4], h[8]) < 0.35 * hand_size(h) for h in hands):
+        if any(math.dist(h[4], h[8]) < 0.35 * hand_size(h) or is_thumbs_up(h) for h in hands):
             self.pinched = now
         if not any(is_spread_palm(h, picture) for h in hands):
             self.since = None
@@ -85,6 +83,45 @@ class SteeringStop:
             self.since = now
         clear = any(is_clear_stop(h, picture) for h in hands) and now - self.pinched > AFTER_PINCH
         return clear or now - self.since >= HOLD
+
+
+def is_thumbs_up(p) -> bool:
+    """A fist with a straight thumb that points up and stands well above the rest of the hand."""
+    d = lambda a, b: math.dist(p[a], p[b])
+    folded = all(d(tip, 0) < d(pip, 0) for _, pip, tip in _FINGERS)
+    a, b, c = (p[i][:2] for i in (2, 3, 4))                                    # the thumb lies in the picture, where depth is only a guess
+    straight = math.dist(a, c) > 0.9 * (math.dist(a, b) + math.dist(b, c))
+    up, side = a[1] - c[1], abs(c[0] - a[0])                                   # the picture's y runs downwards
+    rest = min(q[1] for i, q in enumerate(p) if i not in (3, 4))
+    return folded and straight and up > 1.2 * side and rest - c[1] > 0.35 * hand_size(p)
+
+
+THUMB = 1.0                # seconds a thumbs up must be held
+
+
+class ThumbSign:
+    """Going on after a stop must be deliberate. The sign has to begin after the stop, with no stop palm in sight, and be held."""
+
+    def __init__(self) -> None:
+        self.up, self.progress, self._since, self._gone, self._fresh = False, 0.0, None, 0, True
+
+    def restart(self) -> None:
+        """A thumb that is already up does not count: it has to go down first."""
+        self.progress, self._since, self._fresh = 0.0, None, False
+
+    def update(self, hands, palm: bool, now: float) -> bool:
+        """True once, when the sign has been held long enough."""
+        self.up = not palm and any(is_thumbs_up(h) for h in hands)
+        self._gone = 0 if self.up else self._gone + 1
+        if palm or self._gone > 2:                                  # one or two bad pictures do not break it
+            self._since, self._fresh = None, True
+        elif self.up and self._fresh and self._since is None:
+            self._since = now
+        self.progress = min(1.0, (now - self._since) / THUMB) if self._since is not None else 0.0
+        if self.progress < 1:
+            return False
+        self.restart()
+        return True
 
 
 class PalmDetector:
@@ -124,6 +161,8 @@ class PalmWatcher:
         self.process_ms = 0.0
         self.steering = False       # True while a hand steers the robot: then only a spread palm means stop
         self.on_hands = None        # optional: receives every picture's hand points for live control
+        self.sign = ThumbSign()
+        self.on_thumb = None        # optional: called when a thumbs up was held long enough
 
     @staticmethod
     def _webcam(index: int):
@@ -175,7 +214,8 @@ class PalmWatcher:
                 self._fault("the camera could not be opened")
                 return
             detect = self._make_detector()
-            seen, misses, rule = 0, 0, SteeringStop()
+            seen, misses, rule, stops = 0, 0, SteeringStop(), self.latch.count
+            self.sign = ThumbSign()
             while on():
                 ok, bgr = cap.read()
                 if not on():
@@ -203,10 +243,15 @@ class PalmWatcher:
                 elif misses >= 5 and self.palm:
                     self.palm = False                         # the latch itself stays set
                     self.latch.set_active("open palm", False)
+                if stops != self.latch.count:
+                    stops = self.latch.count
+                    self.sign.restart()
+                if self.sign.update(hands, palm or self.palm, now) and self.on_thumb:
+                    self.on_thumb()
                 if self.on_hands:
                     self.on_hands(hands, bgr.shape[1], bgr.shape[0], palm or self.palm)
                 self.process_ms = (time.perf_counter() - now) * 1000
-                self._draw(bgr, hands, palm)
+                self._draw(bgr, hands)
         except Exception as e:
             self._fault(f"{type(e).__name__}: {e}")
         finally:
@@ -222,25 +267,26 @@ class PalmWatcher:
                     self.latch.set_active("open palm", False)
                 self._run.clear()
 
-    def _draw(self, bgr, hands, palm) -> None:
+    def _draw(self, bgr, hands) -> None:
+        """Only what helps you: the area that covers the table, your two pinching fingertips, and how far a thumbs up has got."""
         import cv2
-        img = bgr.copy()
-        colour = (40, 40, 230) if palm else (80, 200, 80)
+        img, white, dark = bgr.copy(), (255, 255, 255), (40, 40, 40)
         if self.steering:                         # the part of the picture that covers the table
             h, w = img.shape[:2]
             l, r, t, b = int(AREA[0] * w), int(AREA[1] * w), int(AREA[2] * h), int(AREA[3] * h)
-            cv2.rectangle(img, (l, t), (r, b), (255, 255, 255), 1, cv2.LINE_AA)
-            for x, y, sx, sy in ((l, t, 1, 1), (r, t, -1, 1), (l, b, 1, -1), (r, b, -1, -1)):       # strong corners
-                cv2.line(img, (x, y), (x + sx * 34, y), (255, 255, 255), 4)
-                cv2.line(img, (x, y), (x, y + sy * 34), (255, 255, 255), 4)
+            for x, y, sx, sy in ((l, t, 1, 1), (r, t, -1, 1), (l, b, 1, -1), (r, b, -1, -1)):
+                cv2.line(img, (x, y), (x + sx * 46, y), white, 3, cv2.LINE_AA)
+                cv2.line(img, (x, y), (x, y + sy * 46), white, 3, cv2.LINE_AA)
         for hand in hands:
-            pt = [(int(x), int(y)) for x, y, _ in hand]
-            for a, b in BONES:
-                cv2.line(img, pt[a], pt[b], colour, 4, cv2.LINE_AA)
-            for k in (4, 8):                      # the two fingers that pinch
-                cv2.circle(img, pt[k], 11, (60, 200, 255), -1, cv2.LINE_AA)
-            if self.steering:                     # the point that steers
-                cv2.circle(img, tuple(int(c) for c in steering_point(hand)), 9, (255, 255, 255), 3, cv2.LINE_AA)
+            thumb, finger = ((int(hand[k][0]), int(hand[k][1])) for k in (4, 8))
+            if is_thumbs_up(hand):                # the picture is mirrored below, so the ring fills clockwise
+                cv2.ellipse(img, thumb, (26, 26), -90, 0, 360, dark, 7, cv2.LINE_AA)
+                cv2.ellipse(img, thumb, (26, 26), -90, 0, -360 * self.sign.progress, (120, 220, 60), 5, cv2.LINE_AA)
+            elif self.steering:
+                cv2.line(img, thumb, finger, white, 2, cv2.LINE_AA)
+                for tip in (thumb, finger):
+                    cv2.circle(img, tip, 9, dark, -1, cv2.LINE_AA)
+                    cv2.circle(img, tip, 7, white, -1, cv2.LINE_AA)
         ok, buf = cv2.imencode(".jpg", cv2.flip(img, 1), [cv2.IMWRITE_JPEG_QUALITY, 75])
         if ok:
             with self._lock:

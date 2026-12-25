@@ -24,7 +24,7 @@ def free_memory_gb() -> float:
 
 # The library behind the language model can keep a second copy of all weights. Writing is then about 1.6 times
 # faster, but the model needs 5.3 GB instead of 2.8 GB. A laptop that runs out of memory is far slower than that,
-# so the free memory at the start decides. It is the same model with the same weights in both cases.
+# so the free memory at the start decides. Both forms gave the same answer to all 100 test commands.
 FAST_MODEL = os.environ.setdefault("CT2_PACKED_GEMM", "1" if free_memory_gb() > 6 else "0") != "0"
 
 # --- arm geometry (a test checks these against the MuJoCo model) ---

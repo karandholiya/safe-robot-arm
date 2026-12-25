@@ -29,6 +29,7 @@ ACCEL = np.array([1.6, 1.8, 1.4, 12.0])
 GAIN = 6.0
 DRAW_SPEED, QUICK = 0.15, np.array([4.0, 4.0, 5.0, 12.0])       # m/s along a line, and the brisker acceleration for fine work
 AHEAD = 0.004                  # the pen aims this far along the line
+ROOM = C.VESSEL_MARGIN + 0.015  # before pulling back from the zone's edge, the arm moves aside until it has this much room
 UP, LOWERING, WORKING = 0, 1, 2     # the pen or the finger
 
 
@@ -56,6 +57,8 @@ class Live:
     def __init__(self, scene) -> None:
         self.checker = SafetyChecker(scene)
         self.world = scene.world
+        (x, _, _), (dx, dy, _) = scene.model.geom_pos[scene.zone], scene.model.geom_size[scene.zone]
+        self.zone = x - dx, x + dx, dy                                  # nearest and furthest x, half width
         self.target: tuple[float, float] | None = None
         self.paused = False          # while a command is being checked
         self.blocked = False         # the last step was limited by the forbidden zone
@@ -144,8 +147,8 @@ class Live:
         return (x, y), low, None
 
     # ---- one step ----
-    def _wish(self, p: np.ndarray, held, objects) -> tuple[np.ndarray, bool]:
-        """The way still to go, and whether this is fine work close to the table."""
+    def _wish(self, p: np.ndarray, held, objects, gap: float) -> tuple[np.ndarray, bool]:
+        """The way still to go, and whether this is fine work close to the table. gap: distance to the zone now."""
         r, th, z, roll = p
         xy, high = (r * math.cos(th), r * math.sin(th)), self.world.high
         goal, up, along, fine = self.target or xy, high, None, False
@@ -166,12 +169,15 @@ class Live:
             goal = _into(goal, box) if bench and _within(xy, box) else xy
         goal_r, goal_th = to_cyl(*goal)
         y = r * math.sin(th)
-        crossing = y * goal_r * math.sin(goal_th) < 0 and r * math.cos(th) > 0
-        goal_roll = roll
+        x0, x1, half = self.zone
+        over = x0 < goal_r * math.cos(goal_th) < x1 and abs(goal_r * math.sin(goal_th)) < half      # you point at the zone itself: stay on this side of it
+        crossing = y * goal_r * math.sin(goal_th) < 0 and r * math.cos(th) > 0 and not over
+        goal_roll, aside = roll, 0.0
         if crossing:                              # the zone is in between: pull back, turn, reach out
             goal_roll = 0.0
             if r > C.DETOUR_R + 0.004 or abs(roll) > 0.15:
                 goal_th = th
+                aside = math.copysign(2 * max(0.0, ROOM - gap), y)      # pulling back or turning the wrist can swing a corner towards the zone
             goal_r = C.DETOUR_R
         elif held is None:
             if bench:
@@ -179,16 +185,21 @@ class Live:
             else:
                 near = [o for o in objects.values() if math.hypot(o[0] - xy[0], o[1] - y) < 0.07]
                 goal_roll = wrap(th - object_yaw(near[0][3], th)) if near else 0.0
-        way = np.array([goal_r - r, (goal_th - th) * max(r, 0.15), up - z, goal_roll - roll])
+        way = np.array([goal_r - r, (goal_th - th) * max(r, 0.15) + aside, up - z, goal_roll - roll])
         if along is not None:                     # keep the direction of the line, whatever the speed
             way[:2] *= along / GAIN / max(np.linalg.norm(way[:2]), 1e-6)
         return way, fine
 
     def step(self, qpos: np.ndarray, q: np.ndarray, held: str | None, objects: dict) -> np.ndarray:
         """Joint angles 10 ms from now."""
+        if self.target is None:                   # nobody has pointed at anything yet, also right after a stop
+            self.vel[:] = 0
+            return q
         tip = fk(q)
         p = np.array([math.hypot(tip[0], tip[1]), q[0], tip[2], q[4]])
-        way, fine = self._wish(p, held, objects)
+        c, low = self.checker, p[2] < self.world.high - 0.001
+        gap = c.pose_gap(qpos, q, held)
+        way, fine = self._wish(p, held, objects, gap)
         top = SPEED * (C.CARRY_SPEED if held else 1.0)
         gain = np.full(4, GAIN)
         if fine:
@@ -198,8 +209,6 @@ class Live:
         accel = (QUICK if fine else ACCEL) * DT
         self.vel += np.clip(want - self.vel, -accel, accel)
         scale = np.array([1, 1 / max(p[0], 0.15), 1, 1]) * DT
-        c, low = self.checker, p[2] < self.world.high - 0.001
-        gap = c.pose_gap(qpos, q, held)
         # Already inside the margin (after a stop, say)? Then no step may bring it any closer.
         floor = min(C.VESSEL_MARGIN, gap) if gap > 0 else C.VESSEL_MARGIN
         near = ("keys", self._key) if self.fist else ()

@@ -5,7 +5,7 @@ import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
 import {Post} from './post.js';
 import {light, ready} from './assets.js';
-import {Glove, tabletop, tray} from './real.js';
+import {tabletop, tray} from './real.js';
 import {LOOK, detail, skin} from './kits.js';
 import {PHOTO, TURN, surroundings} from './rooms.js';
 import {Paper, Spill} from './play.js';
@@ -13,9 +13,16 @@ import {thing} from './stuff.js';
 
 const DELAY = 70;                    // ms behind the newest pose, so movement stays smooth
 const VIEW = {free: [new THREE.Vector3(1.02, -0.58, 0.46).normalize(), new THREE.Vector3(0.22, 0.0, 0.17)],
-  pilot: [new THREE.Vector3(1.0, 0, 0.98).normalize(), new THREE.Vector3(0.24, 0, 0.08)]};      // straight on: right is right
+  pilot: [new THREE.Vector3(1.0, 0, 0.98).normalize(), new THREE.Vector3(0.175, 0, 0.165)]};      // straight on: right is right
 const STATUS = {ready: '#3ddc97', busy: '#4da3ff', think: '#ffb020', stop: '#ff3b30', live: '#ffffff'};
 const flat = (c, o) => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false});
+
+// A ring of light that stands on the table: bright at the bottom, fading upwards. White with a dark edge, so it shows on every table.
+function pointer(ring) {
+  const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), fade = x.createLinearGradient(0, 0, 0, 64); fade.addColorStop(0, '#ffffff00'); fade.addColorStop(1, '#ffffffb0'); x.fillStyle = fade; x.fillRect(0, 0, 4, 64);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 48, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false})); wall.position.z = 0.025;
+  g.add(ring(0.0295, 0.0385, '#0b1114', 0.75), ring(0.031, 0.037, '#fff', 1), wall); return g;
+}
 
 export class Stage {
   constructor(box, on) {
@@ -29,7 +36,7 @@ export class Stage {
     this.back = new THREE.DirectionalLight('#fff', 1.1); this.back.position.set(-1.4, 0.9, 1.1); s.add(this.sun, this.sun.target, this.back);
     this.cam = new THREE.PerspectiveCamera(33, 1, 0.05, 80); this.cam.up.set(0, 0, 1); this.small = new THREE.PerspectiveCamera(33, 4 / 3, 0.05, 80); this.cam.layers.enable(1); this.small.layers.enable(1);      // layer 1: drawn for you, not seen by the arm's camera
     this.eye = this.lens(); this.eyePic = new THREE.WebGLRenderTarget(480, 360, {type: THREE.HalfFloatType, samples: 4});
-    this.post = new Post(r); this.glove = new Glove(); s.add(this.glove.group); this.xray = new THREE.MeshBasicMaterial({color: '#7fe9ff', transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, visible: false});
+    this.post = new Post(r); this.xray = new THREE.MeshBasicMaterial({color: '#7fe9ff', transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, visible: false});
     this.orbit = new OrbitControls(this.cam, r.domElement);
     Object.assign(this.orbit, {enableDamping: true, dampingFactor: 0.09, minDistance: 0.7, maxDistance: 3.0, maxPolarAngle: 1.5, enablePan: false});
     this.focus = null; this.orbit.addEventListener('start', () => { this.fit = false; this.move.t = 1; });      // your own view is left alone until you reset it
@@ -42,7 +49,7 @@ export class Stage {
     el.addEventListener('pointermove', e => this.pilot ? this.on.aim(this.table(e)) : this.hover(e)); el.addEventListener('pointerleave', () => { this.ghost.visible = false; this.on.hover(null); });
     const ring = (a, b, c, o) => new THREE.Mesh(new THREE.RingGeometry(a, b, 56), flat(c, o));
     this.ring = ring; this.ghost = new THREE.Group(); this.ghost.add(ring(0.021, 0.026, '#fff', 0.95), ring(0, 0.021, '#fff', 0.2));
-    this.halo = ring(0.036, 0.041, '#fff', 0.95); this.aim = new THREE.Group(); this.aim.add(ring(0.030, 0.034, '#fff', 0.9), ring(0, 0.005, '#fff', 0.9));
+    this.halo = ring(0.036, 0.041, '#fff', 0.95); this.aim = new THREE.Group(); this.closing = pointer(ring); this.held = ring(0, 0.0125, '#fff', 0); this.aim.add(ring(0.0410, 0.0462, '#0b1114', 0.6), ring(0.0420, 0.0452, '#fff', 0.9), this.closing, ring(0, 0.0045, '#fff', 1), this.held); this.aim.traverse(o => { o.layers.set(1); if (o.material && !o.material.map) { o.material.depthTest = false; o.renderOrder = 5; } });      // where you point; the bright ring closes with your fingers
     this.drop = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0011, 1, 8).rotateX(Math.PI / 2), flat('#fff', 0.45)); this.trail = new THREE.Group();
     this.ghost.position.z = this.halo.position.z = 0.0014; this.ghost.visible = this.halo.visible = this.aim.visible = this.drop.visible = false;
     s.add(this.ghost, this.halo, this.aim, this.drop, this.trail); this.view(true); r.setAnimationLoop(() => this.frame());
@@ -66,7 +73,7 @@ export class Stage {
   spot() {
     const w = this.box.clientWidth, h = Math.max(200, this.box.clientHeight - this.inset[0] - this.inset[1]), v = THREE.MathUtils.degToRad(this.cam.fov) / 2, per = Math.tan(v) / (this.box.clientHeight / 2);
     const [dir, aim] = VIEW[this.pilot ? 'pilot' : 'free'], half = Math.min(Math.atan(per * h / 2), Math.atan(per * (w - this.inset[2] * 0.8) / 2));
-    const at = aim.clone(), far = Math.min(3.0, (this.pilot ? 0.53 : 0.55) / Math.sin(half)), f = !this.pilot && this.focus; if (f) at.lerp(new THREE.Vector3(f[0], f[1], 0.05), 0.8);
+    const at = aim.clone(), far = Math.min(3.0, (this.pilot ? 0.42 : 0.55) / Math.sin(half)), f = !this.pilot && this.focus; if (f) at.lerp(new THREE.Vector3(f[0], f[1], 0.05), 0.8);
     return [at.clone().addScaledVector(dir, f ? far * f[2] : far), at];
   }
   resize() {
@@ -95,7 +102,7 @@ export class Stage {
   async open(data) {
     this.hold = true; try { this.env = PHOTO.has(data.key) ? await light(data.key, this.r) : this.studio; this.build(data); await ready(); for (const o of this.bits) o.traverse(m => { for (const x of [m.material].flat()) if (x?.map?.image) this.r.initTexture(x.map); }); for (const b of this.bodies) b.visible = true; this.r.setRenderTarget(this.post.main); await this.r.compileAsync(this.scene, this.cam); for (const b of this.bodies) b.visible = false; } finally { this.hold = false; } }
   build(data) {
-    this.clear(); this.info = data; this.names = data.bodies; const look = this.look = LOOK[data.key] || LOOK.lab, s = this.scene, turn = TURN[data.key] || 0, keep = o => { s.add(o); this.bits.push(o); return o; };
+    this.setFound([]); this.clear(); this.info = data; this.names = data.bodies; const look = this.look = LOOK[data.key] || LOOK.lab, s = this.scene, turn = TURN[data.key] || 0, keep = o => { s.add(o); this.bits.push(o); return o; };
     s.background = new THREE.Color(look.bg); s.fog = new THREE.Fog(look.bg, ...look.fog); s.environment = this.env; s.environmentIntensity = look.env; s.environmentRotation.set(Math.PI / 2, 0, turn, 'ZYX'); this.sun.color.set(look.sun); this.sun.intensity = look.sunI; this.back.color.set('#ffffff').lerp(new THREE.Color(look.accent), 0.3); this.back.intensity = 0.45;
     this.kit = keep(surroundings(data.key));
     this.lamp = new THREE.MeshBasicMaterial({color: STATUS.ready, toneMapped: false});
@@ -130,7 +137,18 @@ export class Stage {
     for (const [n, [x, y]] of Object.entries(data.spots)) {
       const g = keep(new THREE.Group()); g.position.set(x, y, 0.0012); g.add(this.ring(0.028, 0.033, look.accent, 0.95), this.ring(0, 0.028, look.accent, 0.16)); const l = this.label(n, look.accent); l.position.set(0, 0, 0.075); g.add(l);
     }
-    for (const o of [this.halo, ...this.ghost.children, ...this.aim.children, this.drop]) o.material.color.set(look.accent);
+    for (const o of [this.halo, ...this.ghost.children, this.drop]) o.material.color.set(look.accent);
+  }
+  // Where the arm's camera found things. They are drawn at the measured place, so an error would be visible.
+  setFound(list) {
+    if (this.marks) { this.marks.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); this.scene.remove(this.marks); this.marks = null; } if (!list.length) return;
+    const g = this.marks = new THREE.Group();
+    for (const f of list) {
+      const m = new THREE.Group(), c = STATUS.ready; m.position.set(f.x, f.y, 0.0016); m.add(this.ring(0.031, 0.0335, c, 0.95));
+      for (let i = 0; i < 4; i++) { const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.0022), flat(c, 0.95)); tick.position.set(0.0395 * Math.cos(i * Math.PI / 2), 0.0395 * Math.sin(i * Math.PI / 2), 0); tick.rotation.z = i * Math.PI / 2; m.add(tick); }
+      g.add(m);
+    }
+    g.traverse(o => o.layers.set(1)); this.scene.add(g);
   }
   label(text, color) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '600 34px Segoe UI'; g.textAlign = 'center'; g.fillStyle = color; g.fillText(text[0].toUpperCase() + text.slice(1), 128, 44);
@@ -178,7 +196,8 @@ export class Stage {
   keepPace(ms) {
     const p = this.pace; if (this.hold || document.hidden || ms > 250) { p.sum = p.n = 0; return; }
     p.sum += ms; if (++p.n < 45) return; const mean = p.sum / p.n, now = this.r.getPixelRatio(); p.sum = p.n = 0; let to = now;
-    if (mean > 24) { to = Math.max(0.7, now * 0.85); if (p.raised) { p.need = Math.min(64, p.need * 2); p.raised = false; } p.good = 0; }
+    if (mean > 24) { to = Math.max(Math.min(1, Math.max(0.7, Math.sqrt(9e5 / (this.box.clientWidth * this.box.clientHeight)))), now * 0.85);      // small windows always stay sharp
+      if (p.raised) { p.need = Math.min(64, p.need * 2); p.raised = false; } p.good = 0; }
     else if (mean < 18.5) { if (++p.good >= p.need) { to = Math.min(this.sharp, now / 0.85); p.raised = to > now; p.good = 0; } } else p.good = 0;
     if (Math.abs(to - now) > 0.001) { this.r.setPixelRatio(to); this.resize(); }
   }
@@ -196,7 +215,7 @@ export class Stage {
       this.reach.visible = live || !!this.mode; if (b.blocked && live) this.flash = Math.max(this.flash, now - 900);
       if (live && !b.holding && !b.busy) { const [ax, ay] = b.aim || b.tcp; let best = 0.05, n = null; for (const o of this.info.objects) { const p = this.bodies[this.names.indexOf(o)].position, d = Math.hypot(p.x - ax, p.y - ay); if (d < best) { best = d; n = o; } } this.near = n; } else this.near = null;
     }
-    const newest = P.at(-1); this.glove.update(newest?.glove, newest?.aim, newest?.pinched);
+    const newest = P.at(-1), grip = newest?.grip ?? 0; const wide = this.closing.scale.x + (1 - 0.6 * (newest?.pinched && newest.grip !== null ? 1 : grip) - this.closing.scale.x) * 0.3; this.closing.scale.set(wide, wide, 1); this.held.material.opacity += ((newest?.grip != null && newest.pinched ? 0.9 : 0) - this.held.material.opacity) * 0.3;
     const mark = this.mode || this.near, o = mark && this.bodies[this.names?.indexOf(mark)]; this.halo.visible = !!o; if (o) this.halo.position.set(o.position.x, o.position.y, Math.max(0.0016, o.position.z - 0.02));
     for (const line of [...this.trail.children]) { const left = this.trailEnd - now; line.material.opacity = line.userData.o * Math.min(1, Math.max(0, left / 700)); if (left <= 0) { this.setPath(null); break; } }
     if (this.zone) { const f = Math.max(0, 1 - (now - this.flash) / 1800); this.zone.material.opacity = 0.12 + 0.4 * f * (0.65 + 0.35 * Math.cos((now - this.flash) / 90)); }

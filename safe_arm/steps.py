@@ -52,13 +52,14 @@ def _spread(english: str, world) -> list[str]:
     return [english]
 
 
-def _back(part: str, world) -> str:
+def _back(part: str, world, held: str | None = None) -> str:
     """"put the pen back" with the place where it belongs."""
     if not (m := _BACK.fullmatch(part.strip(" .!"))):
         return part
     name = canonical(m[1].lower(), world.words)
     if world.pens and name in ("it", "pen", *world.pens):
         return f"put {'it' if name in ('it', 'pen') else 'the ' + name} in the pen stand"
+    name = held if name == "it" else name
     if name in world.homes:
         x, y = world.homes[name]
         return f"put the {name} at x {100 * x:g} y {100 * y:g}"
@@ -102,11 +103,11 @@ def _known(text: str, lang: str, world) -> list[str] | None:
     return best[-1]
 
 
-def split(text: str, lang: str, world) -> list[str]:
-    """The single commands in simple English. One command, a question or a stop word stays in one piece."""
+def split(text: str, lang: str, world, held: str | None = None) -> list[str]:
+    """The single commands in simple English. One command, a question or a stop word stays in one piece. held: what "it" is."""
     whole = [read(text, lang, world)]
     if world.skills:
-        whole = [_back(whole[0], world)]
+        whole = [_back(whole[0], world, held)]
     if not world.skills or is_stop(text) or is_question(whole[0]):
         return whole
     out: list[str] = []

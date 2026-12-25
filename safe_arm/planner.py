@@ -16,6 +16,8 @@ from .scene import TRAY_FLOOR
 from .worlds import OBJECTS
 
 ROUTES = ("direct", "around")
+CLEAR = 0.5                    # rad: at this angle to the zone's middle line, anything the arm can hold fits past the zone
+ASIDE = "aside, "              # put before a route: it begins with a step away from the zone, for an arm that stands at its edge
 
 
 @dataclass(frozen=True)
@@ -119,7 +121,7 @@ def turned(v, yaw: float) -> np.ndarray:
 class Builder:
     def __init__(self, state: RobotState, route: str) -> None:
         self.pose, self.held = state.pose, state.holding
-        self.route, self.objects = route, dict(state.objects)
+        self.aside, self.route, self.objects = route.startswith(ASIDE), route.removeprefix(ASIDE), dict(state.objects)
         self.specs, self.stack = state.specs, state.stack
         self.high, self.solid, self.floor = state.high, state.solid, state.tray_floor
         self.slip = state.slip
@@ -145,6 +147,7 @@ class Builder:
         z = self.high if z is None else z
         near = self.everything if self.pose.z < z else ()
         self.to(self.pose.at(z=max(z, self.pose.z)), "rise", near)
+        self.step_aside()
         if self.route == "around":
             # Point the held object along the arm first, so it cannot swing sideways.
             roll = wrap(object_yaw(self.pose.yaw, self.pose.theta) - self.pose.theta)
@@ -159,6 +162,14 @@ class Builder:
             self.to(p.at(z=max(p.z, z)), "line up")
         else:
             self.to(p.at(z=max(p.z, z)), "cross")
+
+    def step_aside(self) -> None:
+        """Away from the zone with the wrist as it is: 6 cm at least, and so far that even a long tool gets past the
+        zone's near corner when the arm pulls back. Only at the start, and only if this route asks for it."""
+        if self.aside:
+            turn = math.copysign(max(0.06 / max(self.pose.r, 0.15), CLEAR - abs(self.pose.theta)), self.pose.theta)
+            self.to(self.pose.at(theta=self.pose.theta + turn, yaw=self.pose.yaw + turn), "step aside")
+            self.aside = False
 
     def sweep(self, p: Pose) -> None:
         """Pull back, turn and reach out as one flowing move. Used outside the lab, and measured like any other route."""
@@ -257,7 +268,8 @@ def plan_home(state: RobotState, route: str) -> Plan:
     r, th, z = C.HOME_POSE
     home = Pose(r, th, z, state.pose.yaw if state.holding else th)
     b.to(b.pose.at(z=max(b.high, b.pose.z)), "rise", b.everything)
-    if route == "sweep":
+    b.step_aside()
+    if b.route == "sweep":
         b.sweep(home.at(z=b.pose.z))
     else:
         b.to(b.pose.at(r=C.DETOUR_R), "pull back")

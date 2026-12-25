@@ -100,7 +100,7 @@ def test_checking_does_not_move_the_robot(pipe):
 def test_nothing_runs_while_stopped(pipe):
     assert pipe.handle("please STOP right now").source == "stop words"
     r = pipe.handle("go home")
-    assert r.decision.kind == "refuse" and "resume" in r.decision.reason.lower() and not pipe.robot.busy
+    assert r.decision.kind == "refuse" and "robot is stopped" in r.decision.reason and not pipe.robot.busy
 
 
 def test_stop_never_calls_the_language_model():

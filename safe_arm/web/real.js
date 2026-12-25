@@ -164,19 +164,3 @@ export const tray = key => key === 'sushi' ? P({color: '#1a1214', roughness: 0.1
 export const ember = () => std('#2a201c', 0.95, 0, {map: S.stone(), normalMap: S.stoneN(), emissive: '#ff5a14', emissiveMap: once('coal', () => texture(256, (u, v) => { const g = Math.max(0, 1 - Math.abs(fbm(u, v, 6, 81) - 0.47) / 0.07) ** 1.5; return [g, g * 0.75, g * 0.5]; }, true)), emissiveIntensity: 2.2});
 export const cable = () => P({map: once('cable', () => texture(256, (u, v) => ((v * 6 + u) % 1) < 0.5 ? [0.96, 0.5, 0.08] : [0.07, 0.07, 0.08], true)), roughness: 0.45, clearcoat: 0.4});
 export const tissue = () => P({map: rep(S.flesh(), 5), normalMap: rep(S.fleshN(), 5), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.2});
-
-// ---- your own hand, above the table ----
-const BONES = [[0, 1, 9], [1, 2, 9], [2, 3, 8], [3, 4, 7], [5, 6, 8], [6, 7, 7], [7, 8, 6.4], [9, 10, 8.4], [10, 11, 7.2], [11, 12, 6.6], [13, 14, 8], [14, 15, 7], [15, 16, 6.3], [17, 18, 7], [18, 19, 6.2], [19, 20, 5.6], [0, 5, 11], [0, 9, 12], [0, 13, 12], [0, 17, 11], [5, 9, 10], [9, 13, 10], [13, 17, 9.4], [1, 5, 9.5]];
-export class Glove {
-  constructor() {
-    this.group = new THREE.Group(); this.group.visible = false; const m = P({color: '#5fc6e8', roughness: 0.35, transparent: true, opacity: 0.62, clearcoat: 0.6, depthWrite: true}); this.m = m;
-    this.bones = BONES.map(([a, b, r]) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.00125, r * 0.00125, 1, 16, 1, true), m); o.userData = {a, b}; this.group.add(o); return o; }); this.p = Array.from({length: 21}, () => new THREE.Vector3()); const fat = {}; for (const [a, b, r] of BONES) for (const i of [a, b]) fat[i] = Math.max(fat[i] || 0, r * 0.00125); this.balls = this.p.map((_, i) => { const o = new THREE.Mesh(new THREE.SphereGeometry(fat[i], 18, 12), m); this.group.add(o); return o; }); this.v = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.known = false;
-  }
-  // points: x to the right, y down the picture, z depth, in hand sizes, measured from the first knuckle
-  update(points, aim, pinched) {
-    this.group.visible = !!(points && aim); if (!this.group.visible) { this.known = false; return; } const k = this.known ? 0.35 : 1, S = 0.085; this.known = true;
-    points.forEach(([x, y, z], i) => this.p[i].lerp(this.v.set(aim[0] + 0.045 + y * S * 0.86, aim[1] + x * S, 0.13 - y * S * 0.5 - z * S * 0.4), k)); this.m.color.lerp((this.c ??= new THREE.Color()).set(pinched ? '#ffc94a' : '#5fc6e8'), 0.2);
-    this.balls.forEach((o, i) => o.position.copy(this.p[i]));
-    for (const o of this.bones) { const {a, b} = o.userData, A = this.p[a], B = this.p[b], l = A.distanceTo(B); o.position.copy(A).add(B).multiplyScalar(0.5); o.scale.set(1, Math.max(0.0005, l), 1); o.quaternion.setFromUnitVectors(this.up, this.v.copy(B).sub(A).normalize()); }
-  }
-}

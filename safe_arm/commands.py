@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 BASIC = ("pick", "place", "pick_and_place", "move", "home", "stop", "unknown")
 Action = Literal["pick", "place", "pick_and_place", "move", "home", "stop", "unknown",
-                 "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy"]
+                 "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy", "scan"]
 Direction = Literal["left", "right", "forward", "back", "up", "down"]
 
 

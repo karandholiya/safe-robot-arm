@@ -173,7 +173,7 @@ def plan_keys(state: RobotState, world, notes: list, about: dict, route: str) ->
     x, y, top, yaw = world.keys[notes[0][0]]
     yaw = object_yaw(math.pi / 2 if yaw is None else yaw, to_cyl(x, y)[1])
     r, th = to_cyl(x, y)
-    b.travel(Pose(r, th, top + TIP + 0.012, yaw), z=max(b.high, state.pose.z) if route == "around" else None)
+    b.travel(Pose(r, th, top + TIP + 0.012, yaw), z=max(b.high, state.pose.z) if b.route == "around" else None)
     b.to(b.pose.at(z=top + TIP + 0.012), "lower", ("keys",))
     beat = music.TEMPO
     for _ in range(30):
@@ -275,6 +275,34 @@ def plan_look(state: RobotState, x: float, y: float, route: str) -> Plan:
     return b.plan
 
 
+ROWS = (0.43, 0.33, 0.24)          # metres from the base: each row of the scan sees about 5 cm to both sides
+
+
+def plan_scan(state: RobotState, route: str) -> Plan:
+    """Sweeps the arm's camera over both halves of the table, in three rows each. The robot takes pictures on the way."""
+    b = Builder(state, route)
+    first = 1 if state.pose.theta >= 0 else -1
+    for side in (first, -first):
+        near, far = 0.44, 1.24
+        b.travel(Pose(ROWS[0], near * side, b.high, near * side))
+        r, th = [], []
+        for i, row in enumerate(ROWS):
+            a, e = (near, far) if i % 2 == 0 else (far, near)
+            if i:                                           # change to the next row
+                r += list(np.linspace(ROWS[i - 1], row, 20)[1:-1])
+                th += [a] * 18
+            r += [row] * 60
+            th += list(np.linspace(a, e, 60))
+        q = np.array([ik(x, t * side, b.high, t * side) for x, t in zip(r, th)])
+        way = np.concatenate([[0], np.cumsum(np.abs(np.diff(q, axis=0)).max(axis=1))])
+        u = np.linspace(0, 1, 500)                          # smooth start and stop, 1 rad/s at most in between
+        t = np.interp(way / way[-1], _ease(u), u) * way[-1] * 1.875
+        b.plan.steps.append(Move("scan", q, None, (), unhurried(q, t)))
+        b.pose = Pose(r[-1], th[-1] * side, b.high, th[-1] * side)
+    b.plan.about = dict(kind="scan")
+    return b.plan
+
+
 def keyframes(b: Builder, label: str, frames: list, beat: float) -> None:
     """A smooth, timed move through poses given as (beats, r, angle, height, tilt, wrist)."""
     p = b.pose
@@ -298,7 +326,8 @@ def keyframes(b: Builder, label: str, frames: list, beat: float) -> None:
 def plan_wave(state: RobotState, route: str) -> Plan:
     b = Builder(state, route)
     b.to(b.pose.at(z=max(b.high, b.pose.z)), "rise", b.everything)
-    side = b.pose.theta if route == "direct" else -0.6
+    b.step_aside()
+    side = b.pose.theta if b.route == "direct" else -0.6
     up = math.radians(135)
     frames = [(5.0, 0.27, side, 0.58, up, 0.0)]
     frames += [(0.9, 0.27, side + 0.19 * s, 0.58, up, 0.0) for s in (1, -1, 1, -1)]

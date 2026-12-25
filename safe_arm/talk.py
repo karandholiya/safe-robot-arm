@@ -84,6 +84,8 @@ def _spot(w, state, name: str) -> list[str]:
         return [f"The {name} is in my hand."]
     if name in state.objects:
         x, y, z, _ = state.objects[name]
+        if z < -1:
+            return [f"I have not found the {name} with my camera. Say: scan the table."]
         a, b, c, d = w.tray_box
         if (w.tray or w.upright) and a < x < b and c < y < d:
             return [f"The {name} is {w.place('tray')}."]
@@ -113,7 +115,8 @@ def answer(what: str, english: str, rb, mission, memory: Memory) -> list[str]:
     zone = w.zone
     with rb.lock:
         state, gap, busy, following = rb.state(), rb.vessel_now, rb.busy, rb.live is not None
-        sizes = {o: rb.scene.min_distance(rb.data, rb.scene.obj_geoms[o], [rb.scene.zone], 1.0) for o in w.objects} if what == "what do you see" else {}
+        seen = [o for o, p in state.objects.items() if p[2] > -1]       # all of them, unless the robot works from its own camera
+        sizes = {o: rb.scene.min_distance(rb.mind(), rb.scene.obj_geoms[o], [rb.scene.zone], 1.0) for o in seen} if what == "what do you see" else {}
         tcp = rb.data.site_xpos[rb.scene.tcp].copy()
     stopped = rb.latch.is_set()
     named = next((n for n, avoid in mentions(english, w.words).items()), None)
@@ -122,13 +125,13 @@ def answer(what: str, english: str, rb, mission, memory: Memory) -> list[str]:
 
     if what == "what can you do":
         from .safety import DO
-        skills = [DO[s] for s in w.skills]
+        skills = [DO[s] for s in w.able]
         return [f"In this scene I can {', '.join([*(['pick up', 'place'] if w.objects else []), 'move', *skills])}.",
                 "Write or speak normally, click an object, or steer me with your hand.", "You can also ask me why I refused something."]
     if what == "what are you holding":
         return [f"I am holding the {state.holding}." if state.holding else "My hand is empty."]
     if what == "what do you see":
-        out = [f"On the table I know: {', '.join(_names(w))}."]
+        out = [f"On the table I know: {', '.join(_names(w))}." if rb.sight is None else f"With my camera I have found: {', '.join(seen)}." if seen else "I have not found anything with my camera yet. Say: scan the table."]
         if sizes:
             o = min(sizes, key=sizes.get)
             out.append(f"The {o} is closest to the {zone}, {sizes[o]*100:.1f} cm away.")
@@ -143,6 +146,8 @@ def answer(what: str, english: str, rb, mission, memory: Memory) -> list[str]:
         p = state.objects.get(named) or _fixed(w, named) if named else None
         if p is None:
             return [f"I do not know which thing you mean. On the table I know: {', '.join(_names(w))}."]
+        if named in state.objects and named not in seen:
+            return [f"I have not found the {named} with my camera. Say: scan the table."]
         p = (*p[:2], p[2] if named in state.objects else 0.0)
         return [f"The {named} is in my hand."] if named == state.holding else [f"My hand is {math.dist(p, tcp)*100:.1f} cm away from the {w.tell(named)}."]
     if what == "where":
@@ -173,12 +178,12 @@ def answer(what: str, english: str, rb, mission, memory: Memory) -> list[str]:
         return ["This is only a simulation, so nobody can get hurt.",
                 f"Every path is measured before I move. In this scene I have never been closer than {min(mission.closest, gap)*100:.1f} cm to the {zone}."]
     if what == "how are you":
-        return ["I am frozen. Hold the green button for one second and I can go on." if stopped else "All five joints are working. I am ready."]
+        return ["I am frozen. Hold a thumbs up to the webcam, or hold the button, for one second. Then I can go on." if stopped else "All five joints are working. I am ready."]
     if what == "what is left to do":
         left = [g.text for g, d in zip(w.goals, mission.done) if not d]
         return [f"Still to do: {'; '.join(left)}." if left else "Everything is done."]
     if what == "how do i use my hand":
-        return ["Choose 'Your hand' below and hold one hand inside the white frame. I follow it.", "Pinch to take something, open your fingers to let go. A wide open palm freezes me."]
+        return ["Choose 'Your hand' below and hold one hand inside the white frame. I follow it.", "Pinch to take something, open your fingers to let go. A wide open palm freezes me, and a thumbs up held for one second lets me go on."]
     if what == "how did it go":
         return memory.report or ["I have not finished a job in this scene yet."]
     return [{"thank you": "You are welcome.", "hello": "Hello! Ask me something, or give me a job.", "are you real": "No. I am a simulation of a robot arm, and not a medical device.",

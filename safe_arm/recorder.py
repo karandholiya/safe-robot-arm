@@ -45,6 +45,10 @@ class Recorder:
     def stop(self, source: str, t: float) -> None:
         self.stops.append(dict(at=time.strftime("%Y-%m-%d %H:%M:%S"), second=round(t, 1), source=source))
 
+    def resume(self, how: str, t: float) -> None:
+        if self.stops:
+            self.stops[-1] |= dict(resumed_by=how, resumed_second=round(t, 1))
+
     def since(self, t: float) -> dict:
         job = next((j for j in reversed(self.jobs) if "planned_mm" in j), None)
         return dict(points=[p for p in list(self.trace) if p[0] > t], limit=C.VESSEL_MARGIN * 1000, guard=C.GUARD_MARGIN * 1000,

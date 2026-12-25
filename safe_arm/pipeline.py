@@ -23,7 +23,7 @@ def sentence(c: Command) -> str:
     if c.action in SKILLS:
         with_it = f" with the {c.tool}" if c.tool else ""
         return {"draw": f"draw a {c.object}{with_it}", "write": f"write {c.object}{with_it}", "erase": "new paper", "play": f"play {c.object}", "press": f"press {c.object}",
-                "pour": "pour the pearls into the glass", "wipe": "wipe the counter", "look": f"look at the {c.target}", "tidy": "tidy up"}.get(c.action, c.action) + (
+                "pour": "pour the pearls into the glass", "wipe": "wipe the counter", "look": f"look at the {c.target}", "tidy": "tidy up", "scan": "scan the table"}.get(c.action, c.action) + (
                     f" at x {p.x:g} y {p.y:g}" if p else "")
     where = f"in the {c.target}" if c.target == "tray" else f"on the {c.target}" if c.target else f"at x {p.x:g} y {p.y:g}" if p else ""
     if c.action == "pick":
@@ -80,7 +80,7 @@ class Pipeline:
         t0, w = time.perf_counter(), self.robot.scene.world
         if known := exact(text, w):             # plain orders in the scenes, never in the lab
             return Parsed(known, "known sentence", "", "", (time.perf_counter() - t0) * 1000)
-        return self.parser.parse(text, w.skills)
+        return self.parser.parse(text, w.able)
 
     def handle_row(self, texts: list[str], start: bool = True, stops: int | None = None) -> Result:
         """Several commands from one sentence. Nothing starts before every one of them has passed the checker."""
@@ -100,7 +100,7 @@ class Pipeline:
         if rb.busy:
             return Decision("refuse", "The robot is still moving. Wait until it finishes, or say stop.")
         with rb.lock:
-            state, qpos = rb.state(), rb.data.qpos.copy()
+            state, qpos = rb.state(), rb.mind().qpos.copy()
         todo, first, rest = [(i, s) for i, s in enumerate(row, 1)], None, []
         while todo:
             i, step = todo.pop(0)
@@ -157,7 +157,7 @@ class Pipeline:
         if rb.busy and command.action != "stop":
             return Decision("refuse", "The robot is still moving. Wait until it finishes, or say stop.")
         with rb.lock:
-            state, qpos = rb.state(), rb.data.qpos.copy()
+            state, qpos = rb.state(), rb.mind().qpos.copy()
         d = self.checker.check(text, command, state, qpos, rb.latch.is_set())
         d.then = [Step(sentence(c), c) for c in d.then]
         return d
