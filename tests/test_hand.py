@@ -1,5 +1,6 @@
 import math
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -50,7 +51,7 @@ def test_nothing_happens_without_a_clear_hand():
 
 
 @pytest.mark.live
-def test_a_hand_in_front_of_the_camera_moves_the_robot_and_a_palm_stops_it():
+def test_a_hand_in_front_of_the_camera_moves_the_robot_and_a_palm_stops_it(monkeypatch):
     """The whole chain, with a drawn hand in place of the webcam picture."""
     import time
 
@@ -90,6 +91,9 @@ def test_a_hand_in_front_of_the_camera_moves_the_robot_and_a_palm_stops_it():
         ]
     )
     tip = lambda: s.robot.data.site_xpos[s.robot.scene.tcp]
+    monkeypatch.setattr(
+        "safe_arm.steering.HAND_MODEL", Path(__file__)
+    )  # a drawn hand needs no model
     s.start()
     try:
         assert s.live("hand")[0]

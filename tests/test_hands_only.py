@@ -2,6 +2,7 @@
 
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -112,8 +113,9 @@ class Camera:
 
 
 @pytest.fixture
-def person():
+def person(monkeypatch):
     """The whole app with a drawn hand in front of a drawn camera."""
+    monkeypatch.setattr("safe_arm.steering.HAND_MODEL", Path(__file__))  # it needs no model
     s, show = System(Parser(None), WORLDS["theatre"]), dict(hands=[])
     look = lambda rgb: (any(is_open_palm(p, (640, 480)) for p in show["hands"]), show["hands"])
     s.palm._make_detector, s.palm._open_camera = lambda: look, lambda i: Camera()

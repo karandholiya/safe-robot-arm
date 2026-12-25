@@ -6,6 +6,7 @@ __pycache__/
 *.key
 models/
 *.bin
+!safe_arm/web/assets/*.bin
 *.gguf
 *.safetensors
 *.task
