@@ -1,0 +1,43 @@
+/* The page on the web: what needs the full program is hidden, and it says clearly what it is. */
+#mic,
+#record,
+#sightBtn,
+#aloud,
+#side .opt:has(#palm) {
+  display: none !important;
+}
+#source {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: var(--a);
+  color: #06211c;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#source:hover {
+  filter: brightness(1.1);
+}
+#source svg {
+  width: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 1480px) {
+  #source span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #source {
+    width: 38px;
+    justify-content: center;
+  }
+}
