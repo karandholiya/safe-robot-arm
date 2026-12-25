@@ -1,15 +1,21 @@
 """Every scene is really played, and live control is really pushed at the forbidden zone."""
 import math
+import sys
 
+import mujoco
 import numpy as np
 import pytest
 
 from safe_arm import config as C
 from safe_arm.commands import Command
+from safe_arm.config import ROOT
 from safe_arm.llm import Parser
 from safe_arm.pipeline import Pipeline
 from safe_arm.robot import Robot
 from safe_arm.worlds import LAB, SPACE, THEATRE, TOWER, WORLDS, Mission
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from vision import scatter, tidy
 
 DEMO = [(w.key, w) for w in WORLDS.values()]
 
@@ -145,3 +151,65 @@ def test_jammed_pearls_come_out(seed):
     from activities import trial
     r = trial(("pour", "cafe", "pour the pearls into the glass", seed))
     assert r["ok"] and r["count"] == r["of"] == 18, r
+
+
+def lay(p: Pipeline, **places) -> None:
+    """Puts things on the table: name = (x, y, heading)."""
+    rb = p.robot
+    for name, (x, y, yaw) in places.items():
+        name = name.replace("_", " ")
+        a = rb.scene.obj_q[name]
+        rb.data.qpos[a:a + 7] = (x, y, rb.scene.objects[name].rest_z, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
+    mujoco.mj_forward(rb.scene.model, rb.data)
+
+
+def tidied(p: Pipeline) -> list[str]:
+    """Runs "tidy up" to the end and returns its steps."""
+    d = p.handle("tidy up", start=False).decision
+    steps, rest = [], list(d.then)
+    while True:
+        assert d.kind == "execute", d.reason
+        out = p.robot.run(d.plan)
+        assert out.status == "done", out.reason
+        steps.append(d.reason.split(".")[0])
+        if not rest:
+            return steps
+        d = p.decide(*rest.pop(0))
+
+
+def test_tidying_moves_first_what_lies_in_the_way():
+    p = pipeline(SPACE)
+    goals = {g.object: SPACE.spots[g.spot] if g.kind == "spot" else SPACE.objects[g.object].tray_slot for g in SPACE.goals}
+    first, second, *_ = goals                                             # the second thing lies where the first one belongs
+    lay(p, **{second.replace(" ", "_"): (*goals[first], 0.0)})
+    steps = tidied(p)
+    assert second in steps[0] and not p.checker.leftovers(p.robot.state()), steps
+
+
+# These random tables could not be tidied before: something leans on the tray's wall, a tower has to grow beside the tray,
+# something lies just behind the tray's wall, or one thing lies where another one belongs.
+@pytest.mark.parametrize("key,seed", [("theatre", 5000), ("theatre", 5001), ("tower", 5000), ("tower", 5002), ("cave", 5000), ("space", 5005)])
+def test_tidying_random_tables(key, seed):
+    p = pipeline(WORLDS[key])
+    scatter(p.robot, np.random.default_rng(seed))
+    done, why = tidy(p.robot)
+    assert done, why
+    assert p.robot.min_vessel > 0.010
+    if key == "theatre":                                                  # on the table itself the simple rule stays
+        d = p.handle("put the gauze at x 30 y 11", start=False).decision
+        assert d.kind == "refuse" and "next to the tray" in d.reason
+
+
+def test_a_full_paper_means_smaller_drawings_until_it_is_really_full():
+    p, sizes = pipeline(WORLDS["studio"]), []
+    for text in ("draw a flower", "write hello", *["draw a heart"] * 12):
+        d = p.handle(text, start=False).decision
+        if d.kind != "execute":
+            assert d.kind == "ask" and "new paper" in d.reason
+            break
+        assert p.robot.run(d.plan).status == "done"
+        if "heart" in text:
+            line = np.vstack(d.plan.about["lines"])
+            sizes.append(round(float(np.ptp(line, axis=0).max()), 4))
+    assert len(sizes) >= 1 and sizes == sorted(sizes, reverse=True) and len(sizes) < 12
+    assert p.handle("draw a big heart", start=False).decision.kind == "ask"       # a size that was asked for is never changed

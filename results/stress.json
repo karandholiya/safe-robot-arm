@@ -1,15 +1,16 @@
 {
  "summary": {
   "commands": 960,
-  "executed": 598,
-  "refused_or_asked": 362,
-  "finished": 598,
+  "executed": 600,
+  "refused_or_asked": 360,
+  "finished": 600,
   "entered_vessel_zone": 0,
   "smallest_real_clearance_mm": 15.5,
   "worst_promise_gap_mm": 6.0,
   "routes": {
-   "direct": 366,
-   "around": 232
+   "direct": 365,
+   "around": 233,
+   "aside, around": 2
   }
  },
  "failures": []

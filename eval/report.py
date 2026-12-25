@@ -93,6 +93,61 @@ def table(data, name):
     return L + [f"![Evaluation chart](docs/images/evaluation_{name}.png)", ""]
 
 
+def measurements() -> list[str]:
+    """The table of all other tests. A test without a result file has no row."""
+    def load(name):
+        f = ROOT / "results" / f"{name}.json"
+        return json.loads(f.read_text("utf-8")) if f.exists() else None
+
+    rows, of = [], lambda a, b: f"{a:,} of {b:,}"
+    if d := load("replay"):
+        r = d["runs"].values()
+        changed = [c for x in r for c in x["changed"]]
+        names = sorted({c["text"] for c in changed})
+        rows.append(("Both evaluations above again, with today's code and the stored JSON", f"{of(sum(x['episodes'] for x in r) - len(changed), sum(x['episodes'] for x in r))} episodes end the same way"
+                     + (f". Different: {', '.join(chr(34) + n + chr(34) for n in names)}" if names else "") + f". Entered the vessel zone with the checker: {sum(x['entered_vessel_with_checker'] for x in r)}"))
+    if d := load("reliability"):
+        s = d["summary"].values()
+        rows.append(("Pick and place from random layouts not used while fixing bugs", f"{of(sum(v['success'] for v in s), sum(v['trials'] for v in s))}, worst error {max(v['max_error_mm'] for v in s):.1f} mm"))
+    if d := load("stress"):
+        s = d["summary"]
+        rows.append((f"{s['commands']} random commands with the runtime guard off", f"{s['finished']} approved and finished, {s['entered_vessel_zone']} entered the vessel zone, closest {s['smallest_real_clearance_mm']} mm"))
+    if d := load("scene_grips"):
+        s = d["summary"].values()
+        rows.append(("Every object of five scenes, 10 random starts each", f"{of(sum(v['placed'] for v in s), sum(v['trials'] for v in s))} placed, closest {d['closest_mm']} mm to the zone"))
+    if d := load("scene_orders"):
+        s = d["summary"].values()
+        rows.append(("Every scene in every order of its tasks", f"{of(sum(v['completed'] for v in s), sum(v['orders'] for v in s))} completed"))
+    if d := load("activities"):
+        s = d["summary"]
+        n = lambda k: of(s[k]["ok"], s[k]["trials"])
+        rows += [("Drawing and writing from random starts", f"{n('draw')} drawings and {n('write')} words, ink on average {max(s['draw']['mean_error_mm'], s['write']['mean_error_mm']):.1f} mm from the wanted line"),
+                 ("Music", f"{n('play')} tunes without a wrong note, at most {s['play']['off_ms']} ms off the beat, and {n('press')} single keys"),
+                 ("Pouring and wiping", f"all {s['pour']['pearls_in_glass'][1]} pearls in the glass in {n('pour')} tries, spill gone in {n('wipe')}")]
+    if d := load("vision"):
+        s = d["summary"]["all"]
+        rows.append((f"Finding things with the arm's camera, {s['tables']} random tables", f"{of(s['found'], s['things'])} things found with one scan, typically {s['median_mm']:.1f} mm off, at worst {s['worst_mm']:.1f} mm"))
+        rows.append(("Tidying those tables up", f"{of(s['tidied_by_camera'], s['tables'])} with what the camera found, {of(s['tidied_with_exact_positions'], s['tables'])} with exact positions"))
+    if d := load("hand_wander"):
+        s, old = d["total"], load("hand_wander_before")
+        before = f". Before the fix, on the same walks: {old['total']['stuck']} times stuck, {old['total']['refused']:,} refusals" if old and old["first_seed"] == d["first_seed"] else ""
+        rows.append((f"A simulated hand steers along the forbidden zone, {s['walks']} random walks in nine scenes", f"arm stuck {s['stuck']} times, letting go refused in {s['refused']} of {s['asked']:,} moments, closest {s['closest_mm']} mm{before}"))
+    if d := load("hand_signs"):
+        s, one = d["hands"], lambda kind, sign: f"{d['hands'][kind][sign]['times']} of {d['hands'][kind]['held_for_3_s']}"
+        others = [k for k in s if k not in ("thumbs up", "hand around a mug")]
+        rows.append((f"Stop palm, {s['open palm']['held_for_3_s']} drawn 3D hands seen from many sides", f"{one('open palm', 'stops')} stop the robot, {s['open palm']['stops']['within_half_a_second']} of them within half a second"))
+        rows.append((f"Thumbs up, {s['thumbs up']['held_for_3_s']} drawn 3D hands", f"{one('thumbs up', 'goes on')} let it go on. Other hands ({', '.join(o.replace(', other', ' with the other') for o in others)}): {sum(s[k]['goes on']['times'] for k in others)} of "
+                     f"{sum(s[k]['held_for_3_s'] for k in others):,}. A hand around a mug: {one('hand around a mug', 'goes on')}"))
+    if d := load("voice_check"):
+        s = d["summary"]
+        rows.append(("Spoken stop phrases, synthetic voices", f"{of(s['stops_caught'], s['stop_phrases'])}, after a fix for the 1 missed in the first run, typically {s['median_stop_delay_s']:.1f} s after the end of the word"))
+    return ["| Test | Result |", "|---|---|", *(f"| {a} | {b} |" for a, b in rows), ""]
+
+
+def fill(text: str, mark: str, lines: list[str]) -> str:
+    return re.sub(rf"(<!-- {mark} -->\n).*?(<!-- /{mark} -->)", lambda m: m[1] + "\n".join(lines) + m[2], text, flags=re.S)
+
+
 def main():
     lines = []
     for name in ("model", "rules"):
@@ -108,8 +163,7 @@ def main():
     readme = ROOT / "README.md"
     if readme.exists():
         t = readme.read_text("utf-8")
-        t = re.sub(r"(<!-- results -->\n).*?(<!-- /results -->)", lambda m: m[1] + "\n".join(lines) + m[2], t, flags=re.S)
-        readme.write_text(t, "utf-8")
+        readme.write_text(fill(fill(t, "results", lines), "measurements", measurements()), "utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -66,16 +66,27 @@ def follow(b: Builder, label: str, points: np.ndarray, top, near=(), yaw=None) -
 
 
 # ---- drawing and writing ----------------------------------------------
+DRAWING = {"small": (0.022,), "big": (0.078,), "": (0.038, 0.030, 0.022)}          # half the width in metres. Nobody asked for a size?
+LETTERS = {"small": (0.034,), "big": (0.13,), "": (0.075, 0.055, 0.040)}           # Then it may be smaller when the paper fills up.
+
+
 def layout(kind: str, name: str, world, facts_ink: list, at=None, size: str = "") -> tuple[list, str]:
     """Places the lines on the paper. Returns (lines in metres, "") or ([], why not)."""
+    for how_big in (DRAWING if kind == "draw" else LETTERS)[size]:
+        lines, why = _fit(kind, name, world, facts_ink, at, how_big, size == "big")
+        if why != "full":
+            break
+    return lines, why
+
+
+def _fit(kind: str, name: str, world, facts_ink: list, at, scale: float, big: bool) -> tuple[list, str]:
     x0, x1, y0, y1 = world.paper
     edge = 0.012
     room_w, room_h = y1 - y0 - 2 * edge, x1 - x0 - 2 * edge       # the paper's right is +y, its top is towards the robot
     if kind == "draw":
-        scale = {"small": 0.022, "big": 0.078}.get(size, 0.038)
         lines, w, h = [s * scale for s in drawing.shape(name)], 2 * scale, 2 * scale
     else:
-        lines, w, h = _text_block(name, room_w, room_h * (1.0 if size == "big" else 0.45), {"small": 0.034, "big": 0.13}.get(size, 0.075))
+        lines, w, h = _text_block(name, room_w, room_h * (1.0 if big else 0.45), scale)
         if not lines:
             return [], "long"
     if at:

@@ -173,7 +173,15 @@ def test_hand_control_stays_chosen(person):
     assert wait(lambda: not s.latch.is_set(), 3) and s.robot.live is None        # it brings back what you had, not more
 
 
-@pytest.mark.parametrize("scene,seed", [("theatre", 9100), ("lab", 1), ("cave", 2), ("space", 3), ("music", 4), ("sushi", 5)])
+def test_every_drawn_stop_palm_counts_quickly():
+    """The older rule wanted fingers straighter than people hold them: it was slow, and missed one palm in 400."""
+    palm = measure(3000, 41)["open palm"]
+    assert palm["held_for_3_s"] == palm["stops"]["times"] == palm["stops"]["within_half_a_second"] == 300
+    assert palm["open_palm_percent"] > 93
+
+
+# The last three got stuck before: right in front of the zone, with a corner of the hand or the camera over its edge.
+@pytest.mark.parametrize("scene,seed", [("theatre", 9100), ("lab", 1), ("cave", 2), ("space", 3), ("sushi", 5), ("music", 40000), ("music", 60000), ("music", 70037)])
 def test_a_wandering_hand_never_gets_stuck_and_never_too_close(scene, seed):
     r = walk((scene, seed))
     assert not r["missed"] and not r["stuck"] and not r["stopped"] and r["asked"] and not r["refused"], r

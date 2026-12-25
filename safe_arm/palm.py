@@ -24,6 +24,7 @@ def is_open_palm(p, picture: tuple = ()) -> bool:
 
     The detector only guesses points outside the picture (width, height), usually too close to the hand.
     So one or two fingers that end out there do not have to look straight.
+    A perfectly straight finger reaches about 1.35 where 1.18 is asked for, a relaxed one about 1.1.
     """
     def d(a, b):
         return math.dist(p[a], p[b])
@@ -31,7 +32,7 @@ def is_open_palm(p, picture: tuple = ()) -> bool:
     size = d(0, 9)
     if size < 1e-6:
         return False
-    straight = [d(tip, mcp) > 0.9 * (d(mcp, pip) + d(pip, tip)) and d(0, tip) > 1.25 * d(0, pip) for mcp, pip, tip in _FINGERS]
+    straight = [d(tip, mcp) > 0.86 * (d(mcp, pip) + d(pip, tip)) and d(0, tip) > 1.18 * d(0, pip) for mcp, pip, tip in _FINGERS]
     unseen = [bool(picture) and not (0 <= p[tip][0] <= picture[0] and 0 <= p[tip][1] <= picture[1]) for *_, tip in _FINGERS]
     return all(a or b for a, b in zip(straight, unseen)) and sum(straight) >= 2 and d(4, 5) > 0.45 * size
 

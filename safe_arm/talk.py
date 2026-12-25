@@ -191,16 +191,18 @@ def answer(what: str, english: str, rb, mission, memory: Memory) -> list[str]:
         what, "I cannot answer that. I only talk about what I can measure here: what is on the table, where it is, how far away it is, what I did and why I refused.")]
 
 
-def report(result: dict | None, seconds: float, closest: float, world) -> list[str]:
-    """After a job: the numbers that were measured while it ran."""
-    r, out = result or {}, []
-    if r.get("mean_mm") is not None:
-        out.append(f"The line is on average {r['mean_mm']:.1f} mm away from the plan, and {r['max_mm']:.1f} mm at most.")
-    elif r.get("kind") == "play":
-        out += [f"I hit {r['right']} of {r['of']} notes correctly.", *([f"The rhythm was off by {r['off_ms']} ms at most."] if r["ok"] else [])]
-    elif r.get("kind") == "pour":
+def report(results: list[dict], seconds: float, closest: float, world) -> list[str]:
+    """After a job: the numbers that were measured while it ran, in all of its steps."""
+    out, last = [], {r.get("kind"): r for r in results}
+    lines, tunes = [r for r in results if r.get("mean_mm") is not None], [r for r in results if r.get("kind") == "play"]
+    if lines:
+        out.append(f"The line is on average {sum(r['mean_mm'] for r in lines) / len(lines):.1f} mm away from the plan, and {max(r['max_mm'] for r in lines):.1f} mm at most.")
+    if tunes:
+        out.append(f"I hit {sum(r['right'] for r in tunes)} of {sum(r['of'] for r in tunes)} notes correctly.")
+        out += [f"The rhythm was off by {max(r['off_ms'] for r in tunes)} ms at most."] * all(r["ok"] for r in tunes)
+    if r := last.get("pour"):
         out.append(f"{r['count']} of {r['of']} pearls are in the glass.")
-    elif r.get("kind") == "wipe":
+    if r := last.get("wipe"):
         out.append(f"{r['share']*100:.0f} percent of the spill is gone.")
     return [*out, f"Done in {seconds:.0f} seconds. My smallest distance to the {world.zone} was {closest*100:.1f} cm."]
 

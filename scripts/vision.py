@@ -17,6 +17,7 @@ import mujoco
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from safe_arm import config as C
 from safe_arm.config import ROOT, free_memory_gb
 from safe_arm.eye import Eye, agree
 from safe_arm.llm import Parser
@@ -38,6 +39,8 @@ def scatter(rb: Robot, rng) -> None:
             spots.append((r * math.cos(th), r * math.sin(th)))
             d.qpos[a:a + 7] = (*spots[-1], s.objects[o].rest_z, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
         mujoco.mj_forward(s.model, d)
+        if any(abs(y) > C.Y_ABS_MAX - 0.005 for _, y in spots):
+            continue
         b = s.world.tray_box
         if s.world.tray and any(b[0] - 0.05 < x < b[1] + 0.05 and b[2] - 0.05 < y < b[3] + 0.05 for x, y in spots):
             continue                                        # the robot itself never puts anything on or right next to the tray's edge

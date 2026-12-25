@@ -1,0 +1,33 @@
+{
+ "when": "2026-12-25 10:43",
+ "runs": {
+  "model": {
+   "episodes": 300,
+   "changed": [
+    {
+     "id": "clear-09",
+     "text": "Move the needle to the tray",
+     "condition": "with_checker",
+     "decision": [
+      "execute",
+      "ask"
+     ],
+     "acted": [
+      true,
+      false
+     ],
+     "outcome": [
+      "done",
+      null
+     ]
+    }
+   ],
+   "entered_vessel_with_checker": 0
+  },
+  "rules": {
+   "episodes": 300,
+   "changed": [],
+   "entered_vessel_with_checker": 0
+  }
+ }
+}

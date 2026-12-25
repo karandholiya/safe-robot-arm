@@ -401,7 +401,18 @@ class SafetyChecker:
             out.append(Command(action="wipe"))
         out += [Command(action="pick_and_place", object=o, position_cm=dict(x=100 * w.homes[o][0], y=100 * w.homes[o][1]))
                 for o in ((*w.wipes, *w.pours[:1])) if away(o) and not (o in w.wipes and out)]
-        return sorted(out, key=lambda c: c.object != state.holding)       # first what is in the hand
+        out.sort(key=lambda c: c.object != state.holding)                  # first what is in the hand, then what lies in the way of the others
+        order = []
+        while out:
+            order.append(next((c for c in out if not self._in_the_way(c, out, state)), out[0]))
+            out.remove(order[-1])
+        return order
+
+    def _in_the_way(self, cmd: Command, others: list[Command], state) -> bool:
+        """Does something that still has to move lie where this thing belongs?"""
+        w, p = self.world, cmd.position_cm
+        place = (p.x / 100, p.y / 100) if p else w.spots.get(cmd.target) or cmd.object in w.objects and w.objects[cmd.object].tray_slot
+        return bool(place) and any(c.object != cmd.object and c.object in state.objects and math.dist(state.objects[c.object][:2], place) < C.MIN_OBJECT_SPACING for c in others)
 
     def _pickable(self, obj, state, verb) -> str:
         if obj is None:
@@ -513,17 +524,19 @@ class SafetyChecker:
             self._inside(x, y, max(z, C.GRASP_Z), goal[1])
         if kind == "move":
             self._inside(*goal[1], "target")
+        box, inside = self.world.tray_box, lambda x, y, by=0.0: box[0] - by < x < box[1] + by and box[2] - by < y < box[3] + by
         if kind == "place" and not goal[3]:
             _, obj, (x, y), *_ = goal
             self._inside(x, y, C.GRASP_Z, "target")
-            box = self.world.tray_box
-            if self.world.tray and box[0] - 0.05 < x < box[1] + 0.05 and box[2] - 0.05 < y < box[3] + 0.05:
+            if self.world.tray and inside(x, y, 0.05) and not goal[5]:       # on top of something, the path check measures the wall
                 refuse("That position is on or right next to the tray. Say 'in the tray', or pick a spot further away.")
         if kind == "place":
             _, obj, (x, y), on_tray, _, base = goal
             for other, (ox, oy, *_rest) in state.objects.items():
                 if on_tray and self.world.upright:           # a stand has its own place for each thing
                     break
+                if on_tray and self.skills and not inside(ox, oy):       # behind the tray's wall: the path check measures it exactly
+                    continue
                 if other != obj and not (base and math.hypot(x - ox, y - oy) < 0.022) and math.hypot(x - ox, y - oy) < C.MIN_OBJECT_SPACING:
                     refuse(f"The {other} is already there, or closer than {C.MIN_OBJECT_SPACING*100:.1f} cm.")
         return "inside reach and height limits", None
@@ -558,7 +571,7 @@ class SafetyChecker:
         # Outside the lab the way round the zone may also be one flowing move.
         routes = P.ROUTES if not self.skills else ("sweep", "direct") if goal[0] == "home" else ("direct", "sweep", "around")
         if self.pose_gap(qpos, qpos[self.scene.arm_q], state.holding) < C.VESSEL_MARGIN + 0.045:      # near the zone: turning a long object on the spot can bring it 4 cm closer
-            routes += tuple(P.ASIDE + r for r in routes)
+            routes += tuple(a + r for a in P.ASIDE for r in routes)
         for route in routes:
             try:
                 plan = self._plan(goal, state, route)
@@ -627,6 +640,10 @@ class SafetyChecker:
             others = [g for o in self.scene.objects if o != held and o not in st.near for g in s.obj_geoms[o]]
             others += [g for name, gs in s.solid.items() if name not in st.near for g in gs]
             walls, poses = self.walls if st.label != "rise" else [], st.q
+            limits, thing = (C.OBSTACLE_MARGIN, C.OBSTACLE_MARGIN / 2), s.obj_geoms[held] if held else []
+            parts = [(self.hand + thing, *limits)]
+            if held and st.label == "lift":          # a thing that leans on the tray wall may be lifted along it, but it never gets closer. The hand keeps its full distance
+                parts = [(self.hand, *limits), (thing, *(min(v, s.min_distance(d, thing, what, 0.02) - 0.0003) for v, what in zip(limits, (others, walls))))]
             if st.t is not None:
                 if (np.abs(np.diff(st.q, axis=0)) / np.diff(st.t)[:, None]).max() > C.MAX_JOINT_SPEED * 1.001:
                     return f"The arm would have to move faster than its speed limit ({st.label}).", least
@@ -644,13 +661,13 @@ class SafetyChecker:
                     return f"The path would {where} the forbidden vessel zone ({st.label}).", least
                 leaning = abs(q[1] + q[2] + q[3] - math.pi) > 0.02
                 if (d.site_xpos[s.tcp][2] < state.high - 1e-3 or leaning) and (others or walls or leaning):
-                    mine = self.hand + (s.obj_geoms[held] if held else [])
-                    if leaning and s.min_distance(d, mine, [self.table], 0.02) < C.OBSTACLE_MARGIN:
-                        return f"The arm would hit the table ({st.label}).", least
-                    if others and s.min_distance(d, mine, others, 0.02) < C.OBSTACLE_MARGIN:
-                        return f"The arm would hit another object ({st.label}).", least
-                    if walls and s.min_distance(d, mine, walls, 0.02) < C.OBSTACLE_MARGIN / 2:
-                        return f"The arm would hit the tray wall ({st.label}).", least
+                    for mine, room, wall_room in parts:
+                        if leaning and s.min_distance(d, mine, [self.table], 0.02) < C.OBSTACLE_MARGIN:
+                            return f"The arm would hit the table ({st.label}).", least
+                        if others and s.min_distance(d, mine, others, 0.02) < room:
+                            return f"The arm would hit another object ({st.label}).", least
+                        if walls and s.min_distance(d, mine, walls, 0.02) < wall_room:
+                            return f"The arm would hit the tray wall ({st.label}).", least
         return None, least
 
     @staticmethod

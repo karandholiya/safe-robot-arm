@@ -9,6 +9,7 @@ from safe_arm.llm import Parser
 from safe_arm.pipeline import Pipeline
 from safe_arm.robot import Robot
 from safe_arm.steps import split
+from safe_arm.talk import report
 from safe_arm.worlds import WORLDS
 
 CUT = [
@@ -102,6 +103,30 @@ def test_the_app_runs_the_row_and_a_stop_ends_it():
         assert wait(lambda: any("All 2 steps are done." in m["parts"] for m in s.chat), 5)
     finally:
         s._alive.clear()
+
+
+def test_the_report_covers_all_steps_and_not_only_the_last():
+    s = System(Parser(None), WORLDS["cave"])
+    s.start()
+    try:
+        assert s.command("put the ruby in the chest, then wave")["decision"] == "execute"
+        assert wait(lambda: any("All 2 steps are done." in m["parts"] for m in s.chat), 90)
+        parts = next(m["parts"] for m in s.chat if "All 2 steps are done." in m["parts"])
+        near = [c["measured_mm"] for c in s.recorder.document()["commands"]]
+        assert len(near) == 2 and near[1] > near[0] + 20                                # waving stays far away from the lava, the way there does not
+        assert any(f"was {near[0] / 10:.1f} cm" in p for p in parts), (near, parts)
+        assert "That is goal 1 of 4." in parts                                          # reached in the first step
+    finally:
+        s._alive.clear()
+
+
+def test_a_report_adds_up_what_the_steps_measured():
+    line, tune = (lambda mean, most: dict(kind="draw", ok=True, mean_mm=mean, max_mm=most)), (lambda right, off: dict(kind="play", ok=right == 14, right=right, of=14, off_ms=off))
+    w = WORLDS["studio"]
+    assert report([line(0.3, 0.9), line(0.7, 1.1)], 20, 0.037, w)[0] == "The line is on average 0.5 mm away from the plan, and 1.1 mm at most."
+    assert report([tune(14, 8), tune(14, 5)], 20, 0.037, w)[:2] == ["I hit 28 of 28 notes correctly.", "The rhythm was off by 8 ms at most."]
+    assert report([tune(14, 8), tune(13, 5)], 20, 0.037, w)[:2] == ["I hit 27 of 28 notes correctly.", report([], 20, 0.037, w)[0]]
+    assert report([], 20, 0.037, w) == ["Done in 20 seconds. My smallest distance to the old scroll was 3.7 cm."]
 
 
 def test_the_recorder_keeps_the_plan_and_what_was_measured():

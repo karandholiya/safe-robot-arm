@@ -3,7 +3,7 @@
 The point is only a wish. A hundred times a second this module works out one
 small step towards it, places a private copy of the arm there, and measures the
 whole arm and the held object against the forbidden zone. A step that comes too
-close is not made; the arm slides along the edge instead.
+close is not made; the arm slides along the edge instead, also around a corner.
 
 The arm stays at crossing height, with three exceptions: a pen may go down on the
 paper, a sponge on the spill, and closed fingers on a key. There every step is also
@@ -210,18 +210,21 @@ class Live:
         self.vel += np.clip(want - self.vel, -accel, accel)
         scale = np.array([1, 1 / max(p[0], 0.15), 1, 1]) * DT
         # Already inside the margin (after a stop, say)? Then no step may bring it any closer.
-        floor = min(C.VESSEL_MARGIN, gap) if gap > 0 else C.VESSEL_MARGIN
+        floor = min(C.VESSEL_MARGIN - 1e-6, gap) if gap > 0 else C.VESSEL_MARGIN      # 1e-6: a rounding error is not an approach
         near = ("keys", self._key) if self.fist else ()
         clear = min(C.OBSTACLE_MARGIN, c.low_gap(held, near)) if low else 0.0
         self.blocked = False
-        # The full step first, then each direction alone: that is what makes it slide along the edge.
-        for keep in ((1, 1, 1, 1), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)):
+        # The full step first. Then the same step moved away from the zone, also without going up or down, because the
+        # camera on the hand can stick out over the zone. Then each direction alone.
+        for keep, slide in (((1, 1, 1, 1), False), ((1, 1, 1, 1), True), ((1, 1, 0, 1), True),
+                            ((0, 1, 0, 0), False), ((1, 0, 0, 0), False), ((0, 0, 1, 0), False), ((0, 0, 0, 1), False)):
             d = self.vel * keep * scale
+            if slide:
+                d = self._slide(qpos, held, p, d, floor)
             if not d.any():
                 continue
-            new = p + d
             try:
-                nq = ik(new[0], new[1], new[2], new[1] - new[3])
+                nq = self._joints(p + d)
             except Unreachable:
                 continue
             most = np.abs(nq - q).max() / (C.MAX_JOINT_SPEED * DT)
@@ -230,8 +233,31 @@ class Live:
             lim = c.limits
             if np.all(nq >= lim[:, 0]) and np.all(nq <= lim[:, 1]) and c.pose_gap(qpos, nq, held) >= floor and (
                     not low or c.low_gap(held, near) >= clear - 1e-6):
-                self.vel *= keep
+                self.vel = d / scale
                 return nq
             self.blocked = True
         self.vel[:] = 0
         return q
+
+    @staticmethod
+    def _joints(p: np.ndarray) -> np.ndarray:
+        return ik(p[0], p[1], p[2], p[1] - p[3])
+
+    def _slide(self, qpos, held, p, d, floor: float) -> np.ndarray:
+        """The same step, moved away from the zone until there is room for it: at a corner, or while the wrist turns,
+        the hand pulls back a little. This only proposes a step. Like every other one it is measured before it is made."""
+        gap = lambda e: self.checker.pose_gap(qpos, self._joints(p + e), held)
+        out, side = np.array([1.0, 0, 0, 0]), np.array([0, 1 / max(p[0], 0.15), 0, 0])      # one metre at the gripper
+        try:
+            here, small = gap(0 * d), [math.copysign(0.0005, v) for v in d[:2]]              # trial moves show which way the zone lies
+            a, b = (gap(out * small[0]) - here) / small[0], (gap(side * small[1]) - here) / small[1]
+            if a * a + b * b < 0.05:
+                return 0 * d
+            for _ in range(3):
+                missing = floor + 2e-5 - gap(d)
+                if missing <= 0:
+                    break
+                d = d + (a * out + b * side) / (a * a + b * b) * missing
+        except Unreachable:
+            return 0 * d
+        return d

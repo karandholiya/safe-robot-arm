@@ -17,7 +17,9 @@ from .worlds import OBJECTS
 
 ROUTES = ("direct", "around")
 CLEAR = 0.5                    # rad: at this angle to the zone's middle line, anything the arm can hold fits past the zone
-ASIDE = "aside, "              # put before a route: it begins with a step away from the zone, for an arm that stands at its edge
+# Put before a route, for an arm that stands at the edge of the zone: it begins with a step to the side, or first with one
+# straight back. Right in front of the zone, turning alone would swing a corner of the hand towards it.
+ASIDE = ("aside, ", "back, aside, ")
 
 
 @dataclass(frozen=True)
@@ -121,7 +123,8 @@ def turned(v, yaw: float) -> np.ndarray:
 class Builder:
     def __init__(self, state: RobotState, route: str) -> None:
         self.pose, self.held = state.pose, state.holding
-        self.aside, self.route, self.objects = route.startswith(ASIDE), route.removeprefix(ASIDE), dict(state.objects)
+        self.first = next((a for a in ASIDE if route.startswith(a)), "")
+        self.route, self.objects = route.removeprefix(self.first), dict(state.objects)
         self.specs, self.stack = state.specs, state.stack
         self.high, self.solid, self.floor = state.high, state.solid, state.tray_floor
         self.slip = state.slip
@@ -166,10 +169,12 @@ class Builder:
     def step_aside(self) -> None:
         """Away from the zone with the wrist as it is: 6 cm at least, and so far that even a long tool gets past the
         zone's near corner when the arm pulls back. Only at the start, and only if this route asks for it."""
-        if self.aside:
+        if self.first:
+            if self.first == ASIDE[1]:
+                self.to(self.pose.at(r=max(C.R_MIN, self.pose.r - 0.03)), "step back")
             turn = math.copysign(max(0.06 / max(self.pose.r, 0.15), CLEAR - abs(self.pose.theta)), self.pose.theta)
             self.to(self.pose.at(theta=self.pose.theta + turn, yaw=self.pose.yaw + turn), "step aside")
-            self.aside = False
+            self.first = ""
 
     def sweep(self, p: Pose) -> None:
         """Pull back, turn and reach out as one flowing move. Used outside the lab, and measured like any other route."""

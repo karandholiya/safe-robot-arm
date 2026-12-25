@@ -1,0 +1,3864 @@
+{
+ "summary": {
+  "theatre": {
+   "tables": 20,
+   "things": 80,
+   "found": 78,
+   "median_mm": 0.28,
+   "p95_mm": 2.03,
+   "worst_mm": 2.96,
+   "tidied_by_camera": 18,
+   "tidied_with_exact_positions": 20,
+   "closest_to_zone_mm": 34.3
+  },
+  "space": {
+   "tables": 20,
+   "things": 60,
+   "found": 60,
+   "median_mm": 0.11,
+   "p95_mm": 0.51,
+   "worst_mm": 0.84,
+   "tidied_by_camera": 20,
+   "tidied_with_exact_positions": 20,
+   "closest_to_zone_mm": 29.5
+  },
+  "tower": {
+   "tables": 20,
+   "things": 80,
+   "found": 80,
+   "median_mm": 0.1,
+   "p95_mm": 0.59,
+   "worst_mm": 1.09,
+   "tidied_by_camera": 19,
+   "tidied_with_exact_positions": 20,
+   "closest_to_zone_mm": 34.3
+  },
+  "sushi": {
+   "tables": 20,
+   "things": 80,
+   "found": 80,
+   "median_mm": 0.16,
+   "p95_mm": 0.65,
+   "worst_mm": 1.75,
+   "tidied_by_camera": 20,
+   "tidied_with_exact_positions": 20,
+   "closest_to_zone_mm": 34.3
+  },
+  "cave": {
+   "tables": 20,
+   "things": 80,
+   "found": 80,
+   "median_mm": 0.14,
+   "p95_mm": 0.44,
+   "worst_mm": 0.91,
+   "tidied_by_camera": 20,
+   "tidied_with_exact_positions": 20,
+   "closest_to_zone_mm": 34.3
+  },
+  "all": {
+   "tables": 100,
+   "things": 380,
+   "found": 378,
+   "median_mm": 0.14,
+   "p95_mm": 0.89,
+   "worst_mm": 2.96,
+   "tidied_by_camera": 97,
+   "tidied_with_exact_positions": 100,
+   "closest_to_zone_mm": 29.5
+  }
+ },
+ "trials": [
+  {
+   "scene": "theatre",
+   "seed": 0,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.1,
+     "height_mm": 0.11,
+     "match": 0.998
+    },
+    "gauze": {
+     "mm": 1.52,
+     "height_mm": 0.57,
+     "match": 0.952
+    },
+    "clamp": {
+     "mm": 0.16,
+     "height_mm": 0.3,
+     "match": 0.94
+    },
+    "vial": {
+     "mm": 0.01,
+     "height_mm": 0.14,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 37.9
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 0,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.49,
+     "height_mm": 0.73,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.03,
+     "height_mm": 0.01,
+     "match": 0.997
+    },
+    "crystal": {
+     "mm": 0.03,
+     "height_mm": 0.01,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.7
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 0,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.08,
+     "height_mm": 0.04,
+     "match": 0.999
+    },
+    "blue cube": {
+     "mm": 0.14,
+     "height_mm": 0.09,
+     "match": 0.998
+    },
+    "green cube": {
+     "mm": 0.16,
+     "height_mm": 0.06,
+     "match": 0.994
+    },
+    "yellow cube": {
+     "mm": 0.22,
+     "height_mm": 0.11,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 164.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 169.4
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 0,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.15,
+     "height_mm": 0.11,
+     "match": 0.997
+    },
+    "tuna": {
+     "mm": 0.01,
+     "height_mm": 0.05,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.23,
+     "height_mm": 0.16,
+     "match": 0.996
+    },
+    "roll": {
+     "mm": 0.04,
+     "height_mm": 0.07,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 37.7
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 0,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.03,
+     "height_mm": 0.1,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.21,
+     "height_mm": 0.22,
+     "match": 1.0
+    },
+    "emerald": {
+     "mm": 0.08,
+     "height_mm": 0.23,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.05,
+     "height_mm": 0.11,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 37.7
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 1,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.14,
+     "height_mm": 0.18,
+     "match": 0.982
+    },
+    "gauze": {
+     "mm": 0.39,
+     "height_mm": 0.26,
+     "match": 0.995
+    },
+    "clamp": {
+     "mm": 0.35,
+     "height_mm": 0.21,
+     "match": 0.964
+    },
+    "vial": {
+     "mm": 0.01,
+     "height_mm": 0.01,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.6
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 1,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.14,
+     "height_mm": 0.29,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.09,
+     "height_mm": 0.0,
+     "match": 0.997
+    },
+    "crystal": {
+     "mm": 0.16,
+     "height_mm": 0.39,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.0
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 1,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.29,
+     "height_mm": 0.06,
+     "match": 0.994
+    },
+    "blue cube": {
+     "mm": 0.11,
+     "height_mm": 0.02,
+     "match": 0.995
+    },
+    "green cube": {
+     "mm": 0.04,
+     "height_mm": 0.05,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.06,
+     "height_mm": 0.1,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 95.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 97.3
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 1,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.18,
+     "height_mm": 0.03,
+     "match": 0.994
+    },
+    "tuna": {
+     "mm": 0.24,
+     "height_mm": 0.13,
+     "match": 0.997
+    },
+    "shrimp": {
+     "mm": 0.15,
+     "height_mm": 0.01,
+     "match": 0.999
+    },
+    "roll": {
+     "mm": 0.23,
+     "height_mm": 0.03,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.2
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 1,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.19,
+     "height_mm": 0.0,
+     "match": 0.995
+    },
+    "gold bar": {
+     "mm": 0.2,
+     "height_mm": 0.23,
+     "match": 0.997
+    },
+    "emerald": {
+     "mm": 0.05,
+     "height_mm": 0.01,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.16,
+     "height_mm": 0.11,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.2
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 2,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 1.43,
+     "height_mm": 0.14,
+     "match": 0.988
+    },
+    "gauze": null,
+    "clamp": {
+     "mm": 0.33,
+     "height_mm": 0.29,
+     "match": 0.983
+    },
+    "vial": {
+     "mm": 0.1,
+     "height_mm": 0.0,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": false,
+    "why": "I have not found the gauze with my camera. Say: scan the table.",
+    "gap_mm": 82.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 2,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.09,
+     "height_mm": 0.04,
+     "match": 0.998
+    },
+    "battery": {
+     "mm": 0.03,
+     "height_mm": 0.01,
+     "match": 0.998
+    },
+    "crystal": {
+     "mm": 0.02,
+     "height_mm": 0.18,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 2,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.06,
+     "height_mm": 0.14,
+     "match": 0.998
+    },
+    "blue cube": {
+     "mm": 0.07,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.32,
+     "height_mm": 0.05,
+     "match": 0.998
+    },
+    "yellow cube": {
+     "mm": 0.05,
+     "height_mm": 0.06,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 114.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 132.8
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 2,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.04,
+     "height_mm": 0.22,
+     "match": 0.999
+    },
+    "tuna": {
+     "mm": 0.2,
+     "height_mm": 0.14,
+     "match": 0.998
+    },
+    "shrimp": {
+     "mm": 0.08,
+     "height_mm": 0.18,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.14,
+     "height_mm": 0.32,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 2,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.19,
+     "height_mm": 0.06,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.15,
+     "height_mm": 0.02,
+     "match": 0.999
+    },
+    "emerald": {
+     "mm": 0.34,
+     "height_mm": 0.25,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.26,
+     "height_mm": 0.09,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 3,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.24,
+     "height_mm": 0.05,
+     "match": 0.988
+    },
+    "gauze": {
+     "mm": 2.33,
+     "height_mm": 0.21,
+     "match": 0.952
+    },
+    "clamp": {
+     "mm": 0.55,
+     "height_mm": 0.21,
+     "match": 0.96
+    },
+    "vial": {
+     "mm": 0.03,
+     "height_mm": 0.12,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 3,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.25,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.15,
+     "height_mm": 0.16,
+     "match": 0.998
+    },
+    "crystal": {
+     "mm": 0.14,
+     "height_mm": 0.04,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 3,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 1.07,
+     "height_mm": 0.97,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.16,
+     "height_mm": 0.04,
+     "match": 0.999
+    },
+    "green cube": {
+     "mm": 0.45,
+     "height_mm": 1.29,
+     "match": 0.998
+    },
+    "yellow cube": {
+     "mm": 0.21,
+     "height_mm": 0.04,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 139.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 139.2
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 3,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.04,
+     "height_mm": 0.2,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.03,
+     "height_mm": 0.11,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.05,
+     "height_mm": 0.04,
+     "match": 0.999
+    },
+    "roll": {
+     "mm": 0.19,
+     "height_mm": 0.18,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.6
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 3,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.91,
+     "height_mm": 0.8,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.16,
+     "height_mm": 0.18,
+     "match": 0.993
+    },
+    "emerald": {
+     "mm": 0.28,
+     "height_mm": 1.5,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.44,
+     "height_mm": 0.77,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 4,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.25,
+     "height_mm": 0.4,
+     "match": 0.993
+    },
+    "gauze": {
+     "mm": 0.33,
+     "height_mm": 0.18,
+     "match": 0.996
+    },
+    "clamp": {
+     "mm": 0.31,
+     "height_mm": 0.09,
+     "match": 0.988
+    },
+    "vial": {
+     "mm": 0.05,
+     "height_mm": 0.12,
+     "match": 0.995
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.4
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.4
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 4,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.05,
+     "height_mm": 0.13,
+     "match": 0.998
+    },
+    "battery": {
+     "mm": 0.08,
+     "height_mm": 0.13,
+     "match": 0.999
+    },
+    "crystal": {
+     "mm": 0.0,
+     "height_mm": 0.19,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 4,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.04,
+     "height_mm": 0.06,
+     "match": 0.999
+    },
+    "blue cube": {
+     "mm": 0.05,
+     "height_mm": 0.25,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.05,
+     "height_mm": 0.05,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.11,
+     "height_mm": 0.07,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 159.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 159.7
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 4,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.07,
+     "height_mm": 0.15,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.19,
+     "height_mm": 0.04,
+     "match": 0.997
+    },
+    "shrimp": {
+     "mm": 0.6,
+     "height_mm": 0.24,
+     "match": 1.0
+    },
+    "roll": {
+     "mm": 0.2,
+     "height_mm": 0.16,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.4
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.5
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 4,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.1,
+     "height_mm": 0.03,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.12,
+     "height_mm": 0.0,
+     "match": 1.0
+    },
+    "emerald": {
+     "mm": 0.05,
+     "height_mm": 0.01,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.01,
+     "height_mm": 0.01,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 5,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.17,
+     "height_mm": 0.19,
+     "match": 0.983
+    },
+    "gauze": {
+     "mm": 0.28,
+     "height_mm": 1.49,
+     "match": 0.947
+    },
+    "clamp": {
+     "mm": 0.45,
+     "height_mm": 0.32,
+     "match": 0.982
+    },
+    "vial": {
+     "mm": 0.13,
+     "height_mm": 0.32,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 5,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.13,
+     "height_mm": 0.13,
+     "match": 0.998
+    },
+    "battery": {
+     "mm": 0.08,
+     "height_mm": 0.05,
+     "match": 0.999
+    },
+    "crystal": {
+     "mm": 0.07,
+     "height_mm": 0.06,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 38.9
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 5,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.2,
+     "height_mm": 0.15,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.12,
+     "height_mm": 0.01,
+     "match": 0.997
+    },
+    "green cube": {
+     "mm": 0.03,
+     "height_mm": 0.13,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.08,
+     "height_mm": 0.08,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 5,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.16,
+     "height_mm": 0.2,
+     "match": 0.997
+    },
+    "tuna": {
+     "mm": 0.22,
+     "height_mm": 0.4,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.17,
+     "height_mm": 0.01,
+     "match": 1.0
+    },
+    "roll": {
+     "mm": 0.24,
+     "height_mm": 0.39,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 5,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.46,
+     "height_mm": 0.56,
+     "match": 0.997
+    },
+    "gold bar": {
+     "mm": 0.33,
+     "height_mm": 0.02,
+     "match": 1.0
+    },
+    "emerald": {
+     "mm": 0.08,
+     "height_mm": 0.07,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.09,
+     "height_mm": 0.21,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 196.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 190.8
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 6,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.34,
+     "height_mm": 0.09,
+     "match": 0.995
+    },
+    "gauze": {
+     "mm": 0.11,
+     "height_mm": 0.02,
+     "match": 0.997
+    },
+    "clamp": {
+     "mm": 0.42,
+     "height_mm": 0.01,
+     "match": 0.985
+    },
+    "vial": {
+     "mm": 0.08,
+     "height_mm": 0.0,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 6,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.11,
+     "height_mm": 0.11,
+     "match": 0.997
+    },
+    "battery": {
+     "mm": 0.1,
+     "height_mm": 0.09,
+     "match": 0.999
+    },
+    "crystal": {
+     "mm": 0.01,
+     "height_mm": 0.08,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 39.0
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 6,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.08,
+     "height_mm": 0.14,
+     "match": 0.998
+    },
+    "blue cube": {
+     "mm": 0.13,
+     "height_mm": 0.03,
+     "match": 0.997
+    },
+    "green cube": {
+     "mm": 0.07,
+     "height_mm": 0.07,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.06,
+     "height_mm": 0.04,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 151.6
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 152.8
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 6,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.24,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.04,
+     "height_mm": 0.01,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.07,
+     "height_mm": 0.1,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.25,
+     "height_mm": 0.09,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 6,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.8,
+     "height_mm": 0.66,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.21,
+     "height_mm": 0.04,
+     "match": 0.996
+    },
+    "emerald": {
+     "mm": 0.25,
+     "height_mm": 0.14,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.21,
+     "height_mm": 0.2,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.4
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.3
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 7,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.89,
+     "height_mm": 0.15,
+     "match": 0.991
+    },
+    "gauze": {
+     "mm": 2.39,
+     "height_mm": 0.5,
+     "match": 0.948
+    },
+    "clamp": {
+     "mm": 0.07,
+     "height_mm": 0.16,
+     "match": 0.975
+    },
+    "vial": {
+     "mm": 0.06,
+     "height_mm": 0.19,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 7,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.02,
+     "height_mm": 0.05,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.25,
+     "height_mm": 0.08,
+     "match": 0.997
+    },
+    "crystal": {
+     "mm": 0.43,
+     "height_mm": 0.62,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.4
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 7,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.14,
+     "height_mm": 0.03,
+     "match": 0.997
+    },
+    "blue cube": {
+     "mm": 0.2,
+     "height_mm": 0.11,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.09,
+     "height_mm": 0.13,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.13,
+     "height_mm": 0.09,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": false,
+    "why": "The arm would hit another object (lower).",
+    "gap_mm": 36.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 125.8
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 7,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.11,
+     "height_mm": 0.09,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.02,
+     "height_mm": 0.11,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.23,
+     "height_mm": 0.15,
+     "match": 0.997
+    },
+    "roll": {
+     "mm": 0.31,
+     "height_mm": 1.27,
+     "match": 0.993
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.2
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 7,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.04,
+     "height_mm": 0.06,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.15,
+     "height_mm": 0.04,
+     "match": 0.996
+    },
+    "emerald": {
+     "mm": 0.2,
+     "height_mm": 0.06,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.1,
+     "height_mm": 0.07,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 37.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 38.0
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 8,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.26,
+     "height_mm": 0.07,
+     "match": 0.994
+    },
+    "gauze": {
+     "mm": 0.21,
+     "height_mm": 0.18,
+     "match": 0.991
+    },
+    "clamp": {
+     "mm": 0.19,
+     "height_mm": 0.03,
+     "match": 0.987
+    },
+    "vial": {
+     "mm": 0.16,
+     "height_mm": 0.03,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.6
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 8,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.08,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.37,
+     "height_mm": 0.02,
+     "match": 1.0
+    },
+    "crystal": {
+     "mm": 0.05,
+     "height_mm": 0.17,
+     "match": 0.995
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.9
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 8,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.19,
+     "height_mm": 0.1,
+     "match": 0.997
+    },
+    "blue cube": {
+     "mm": 0.1,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.05,
+     "height_mm": 0.07,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.06,
+     "height_mm": 0.13,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 103.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 109.2
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 8,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.09,
+     "height_mm": 0.15,
+     "match": 0.997
+    },
+    "tuna": {
+     "mm": 0.09,
+     "height_mm": 0.06,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.17,
+     "height_mm": 0.14,
+     "match": 0.999
+    },
+    "roll": {
+     "mm": 0.4,
+     "height_mm": 0.16,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.5
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 8,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.1,
+     "height_mm": 0.22,
+     "match": 0.998
+    },
+    "gold bar": {
+     "mm": 0.05,
+     "height_mm": 0.06,
+     "match": 0.999
+    },
+    "emerald": {
+     "mm": 0.12,
+     "height_mm": 0.06,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.2,
+     "height_mm": 0.26,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.4
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.5
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 9,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 2.66,
+     "height_mm": 0.06,
+     "match": 0.992
+    },
+    "gauze": {
+     "mm": 1.98,
+     "height_mm": 0.15,
+     "match": 0.912
+    },
+    "clamp": {
+     "mm": 1.26,
+     "height_mm": 0.41,
+     "match": 0.943
+    },
+    "vial": {
+     "mm": 0.13,
+     "height_mm": 0.27,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 9,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.16,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.35,
+     "height_mm": 0.3,
+     "match": 1.0
+    },
+    "crystal": {
+     "mm": 0.11,
+     "height_mm": 0.21,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.7
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 9,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.04,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.08,
+     "height_mm": 0.02,
+     "match": 0.995
+    },
+    "green cube": {
+     "mm": 0.06,
+     "height_mm": 0.2,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.23,
+     "height_mm": 0.11,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 136.6
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 136.4
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 9,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.32,
+     "height_mm": 0.07,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.17,
+     "height_mm": 0.18,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.08,
+     "height_mm": 0.17,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.15,
+     "height_mm": 0.05,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 9,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.19,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.03,
+     "height_mm": 0.03,
+     "match": 0.999
+    },
+    "emerald": {
+     "mm": 0.06,
+     "height_mm": 0.45,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.17,
+     "height_mm": 0.36,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 39.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 39.5
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 10,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.36,
+     "height_mm": 0.12,
+     "match": 0.998
+    },
+    "gauze": {
+     "mm": 0.11,
+     "height_mm": 0.02,
+     "match": 0.999
+    },
+    "clamp": {
+     "mm": 0.51,
+     "height_mm": 0.16,
+     "match": 0.966
+    },
+    "vial": {
+     "mm": 0.21,
+     "height_mm": 0.21,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 10,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.13,
+     "height_mm": 0.13,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.09,
+     "height_mm": 0.14,
+     "match": 1.0
+    },
+    "crystal": {
+     "mm": 0.02,
+     "height_mm": 0.04,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 38.9
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 10,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.01,
+     "height_mm": 0.01,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.13,
+     "height_mm": 0.19,
+     "match": 0.999
+    },
+    "green cube": {
+     "mm": 0.08,
+     "height_mm": 0.03,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.01,
+     "height_mm": 0.04,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 40.6
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 10,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.01,
+     "height_mm": 0.08,
+     "match": 0.999
+    },
+    "tuna": {
+     "mm": 0.2,
+     "height_mm": 0.19,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.15,
+     "height_mm": 0.13,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.64,
+     "height_mm": 0.07,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 10,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.06,
+     "height_mm": 0.09,
+     "match": 0.998
+    },
+    "gold bar": {
+     "mm": 0.36,
+     "height_mm": 0.03,
+     "match": 0.99
+    },
+    "emerald": {
+     "mm": 0.08,
+     "height_mm": 0.05,
+     "match": 0.995
+    },
+    "idol": {
+     "mm": 0.03,
+     "height_mm": 0.2,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 204.7
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 187.1
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 11,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.34,
+     "height_mm": 0.16,
+     "match": 1.0
+    },
+    "gauze": {
+     "mm": 0.76,
+     "height_mm": 0.33,
+     "match": 0.963
+    },
+    "clamp": {
+     "mm": 0.28,
+     "height_mm": 0.15,
+     "match": 0.976
+    },
+    "vial": {
+     "mm": 0.33,
+     "height_mm": 0.22,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 11,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.32,
+     "height_mm": 0.53,
+     "match": 0.997
+    },
+    "battery": {
+     "mm": 0.06,
+     "height_mm": 0.01,
+     "match": 0.997
+    },
+    "crystal": {
+     "mm": 0.11,
+     "height_mm": 0.12,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.4
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.4
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 11,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.1,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.19,
+     "height_mm": 0.05,
+     "match": 0.996
+    },
+    "green cube": {
+     "mm": 0.06,
+     "height_mm": 0.14,
+     "match": 0.998
+    },
+    "yellow cube": {
+     "mm": 0.47,
+     "height_mm": 0.56,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 11,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.17,
+     "height_mm": 0.0,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 1.75,
+     "height_mm": 0.9,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.05,
+     "height_mm": 0.06,
+     "match": 0.999
+    },
+    "roll": {
+     "mm": 0.23,
+     "height_mm": 0.1,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 11,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.23,
+     "height_mm": 0.15,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.21,
+     "height_mm": 0.03,
+     "match": 0.998
+    },
+    "emerald": {
+     "mm": 0.14,
+     "height_mm": 0.18,
+     "match": 0.999
+    },
+    "idol": {
+     "mm": 0.67,
+     "height_mm": 0.61,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 12,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.31,
+     "height_mm": 0.01,
+     "match": 0.984
+    },
+    "gauze": {
+     "mm": 2.96,
+     "height_mm": 0.22,
+     "match": 0.956
+    },
+    "clamp": {
+     "mm": 0.09,
+     "height_mm": 0.1,
+     "match": 0.989
+    },
+    "vial": {
+     "mm": 0.1,
+     "height_mm": 0.23,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 12,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.01,
+     "height_mm": 0.09,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.25,
+     "height_mm": 0.04,
+     "match": 0.994
+    },
+    "crystal": {
+     "mm": 0.4,
+     "height_mm": 0.72,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.6
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 12,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.1,
+     "height_mm": 0.03,
+     "match": 0.997
+    },
+    "blue cube": {
+     "mm": 0.12,
+     "height_mm": 0.17,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.01,
+     "height_mm": 0.07,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.11,
+     "height_mm": 0.13,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 36.0
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 12,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.17,
+     "height_mm": 0.03,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.22,
+     "height_mm": 0.03,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.06,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "roll": {
+     "mm": 1.16,
+     "height_mm": 0.63,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.7
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 12,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.05,
+     "height_mm": 0.14,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.33,
+     "height_mm": 0.07,
+     "match": 0.998
+    },
+    "emerald": {
+     "mm": 0.08,
+     "height_mm": 0.1,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.09,
+     "height_mm": 0.14,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 188.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 200.8
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 13,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.15,
+     "height_mm": 0.21,
+     "match": 0.997
+    },
+    "gauze": {
+     "mm": 1.77,
+     "height_mm": 0.64,
+     "match": 0.92
+    },
+    "clamp": {
+     "mm": 0.49,
+     "height_mm": 0.01,
+     "match": 0.982
+    },
+    "vial": {
+     "mm": 0.11,
+     "height_mm": 0.02,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 168.7
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 167.5
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 13,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.18,
+     "height_mm": 0.48,
+     "match": 0.996
+    },
+    "battery": {
+     "mm": 0.1,
+     "height_mm": 0.03,
+     "match": 0.999
+    },
+    "crystal": {
+     "mm": 0.07,
+     "height_mm": 0.19,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 13,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.58,
+     "height_mm": 0.29,
+     "match": 0.997
+    },
+    "blue cube": {
+     "mm": 0.09,
+     "height_mm": 0.08,
+     "match": 0.998
+    },
+    "green cube": {
+     "mm": 0.08,
+     "height_mm": 0.11,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.16,
+     "height_mm": 0.01,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 36.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 36.1
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 13,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.36,
+     "height_mm": 0.12,
+     "match": 0.994
+    },
+    "tuna": {
+     "mm": 0.1,
+     "height_mm": 0.02,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.05,
+     "height_mm": 0.01,
+     "match": 0.999
+    },
+    "roll": {
+     "mm": 0.01,
+     "height_mm": 0.18,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.2
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 13,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.32,
+     "height_mm": 0.59,
+     "match": 0.997
+    },
+    "gold bar": {
+     "mm": 0.1,
+     "height_mm": 0.02,
+     "match": 0.999
+    },
+    "emerald": {
+     "mm": 0.05,
+     "height_mm": 0.05,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.09,
+     "height_mm": 0.03,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 14,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.82,
+     "height_mm": 0.01,
+     "match": 0.993
+    },
+    "gauze": {
+     "mm": 1.85,
+     "height_mm": 0.38,
+     "match": 0.956
+    },
+    "clamp": {
+     "mm": 0.34,
+     "height_mm": 0.01,
+     "match": 0.981
+    },
+    "vial": {
+     "mm": 0.35,
+     "height_mm": 0.24,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.7
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 14,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.57,
+     "height_mm": 0.38,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.03,
+     "height_mm": 0.05,
+     "match": 0.996
+    },
+    "crystal": {
+     "mm": 0.4,
+     "height_mm": 0.68,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 32.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 39.4
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 14,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.13,
+     "height_mm": 0.25,
+     "match": 0.993
+    },
+    "blue cube": {
+     "mm": 0.07,
+     "height_mm": 0.03,
+     "match": 1.0
+    },
+    "green cube": {
+     "mm": 0.04,
+     "height_mm": 0.06,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.13,
+     "height_mm": 0.12,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 14,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.56,
+     "height_mm": 0.42,
+     "match": 0.995
+    },
+    "tuna": {
+     "mm": 0.07,
+     "height_mm": 0.18,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.02,
+     "height_mm": 0.14,
+     "match": 1.0
+    },
+    "roll": {
+     "mm": 0.11,
+     "height_mm": 0.16,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.3
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 14,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.14,
+     "height_mm": 0.05,
+     "match": 0.999
+    },
+    "gold bar": {
+     "mm": 0.14,
+     "height_mm": 0.03,
+     "match": 1.0
+    },
+    "emerald": {
+     "mm": 0.14,
+     "height_mm": 0.19,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.22,
+     "height_mm": 0.56,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 189.8
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 204.7
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 15,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.07,
+     "height_mm": 0.05,
+     "match": 0.995
+    },
+    "gauze": {
+     "mm": 0.89,
+     "height_mm": 0.23,
+     "match": 0.944
+    },
+    "clamp": {
+     "mm": 1.42,
+     "height_mm": 0.19,
+     "match": 0.943
+    },
+    "vial": {
+     "mm": 0.18,
+     "height_mm": 0.4,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 15,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.06,
+     "height_mm": 0.09,
+     "match": 0.996
+    },
+    "battery": {
+     "mm": 0.25,
+     "height_mm": 0.13,
+     "match": 0.996
+    },
+    "crystal": {
+     "mm": 0.09,
+     "height_mm": 0.18,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.3
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 15,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.43,
+     "height_mm": 0.47,
+     "match": 0.996
+    },
+    "blue cube": {
+     "mm": 0.2,
+     "height_mm": 0.03,
+     "match": 0.997
+    },
+    "green cube": {
+     "mm": 0.03,
+     "height_mm": 0.09,
+     "match": 1.0
+    },
+    "yellow cube": {
+     "mm": 0.1,
+     "height_mm": 0.21,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 57.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 74.3
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 15,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.16,
+     "height_mm": 0.1,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.86,
+     "height_mm": 1.34,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.04,
+     "height_mm": 0.32,
+     "match": 0.997
+    },
+    "roll": {
+     "mm": 0.6,
+     "height_mm": 1.33,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.4
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 15,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.19,
+     "height_mm": 0.38,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.07,
+     "height_mm": 0.12,
+     "match": 0.997
+    },
+    "emerald": {
+     "mm": 0.14,
+     "height_mm": 0.09,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.04,
+     "height_mm": 0.13,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.4
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 16,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.13,
+     "height_mm": 0.06,
+     "match": 0.994
+    },
+    "gauze": {
+     "mm": 0.15,
+     "height_mm": 0.2,
+     "match": 1.0
+    },
+    "clamp": null,
+    "vial": {
+     "mm": 0.19,
+     "height_mm": 0.2,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": false,
+    "why": "I have not found the clamp with my camera. Say: scan the table.",
+    "gap_mm": 82.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 172.8
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 16,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.04,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.1,
+     "height_mm": 0.12,
+     "match": 0.995
+    },
+    "crystal": {
+     "mm": 0.26,
+     "height_mm": 0.67,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 16,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.23,
+     "height_mm": 0.22,
+     "match": 1.0
+    },
+    "blue cube": {
+     "mm": 0.72,
+     "height_mm": 1.12,
+     "match": 0.997
+    },
+    "green cube": {
+     "mm": 0.12,
+     "height_mm": 0.0,
+     "match": 0.997
+    },
+    "yellow cube": {
+     "mm": 0.06,
+     "height_mm": 0.09,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 205.3
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 204.9
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 16,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.07,
+     "height_mm": 0.09,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.03,
+     "height_mm": 0.13,
+     "match": 0.998
+    },
+    "shrimp": {
+     "mm": 0.38,
+     "height_mm": 0.2,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.1,
+     "height_mm": 0.09,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.2
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.3
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 16,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.11,
+     "height_mm": 0.21,
+     "match": 1.0
+    },
+    "gold bar": {
+     "mm": 0.13,
+     "height_mm": 0.1,
+     "match": 1.0
+    },
+    "emerald": {
+     "mm": 0.06,
+     "height_mm": 0.23,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.22,
+     "height_mm": 0.08,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 188.6
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 188.7
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 17,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 0.34,
+     "height_mm": 0.05,
+     "match": 0.995
+    },
+    "gauze": {
+     "mm": 0.18,
+     "height_mm": 0.06,
+     "match": 0.997
+    },
+    "clamp": {
+     "mm": 0.38,
+     "height_mm": 0.02,
+     "match": 0.974
+    },
+    "vial": {
+     "mm": 0.14,
+     "height_mm": 0.23,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.6
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.0
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 17,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.17,
+     "height_mm": 0.05,
+     "match": 0.997
+    },
+    "battery": {
+     "mm": 0.57,
+     "height_mm": 0.21,
+     "match": 0.998
+    },
+    "crystal": {
+     "mm": 0.84,
+     "height_mm": 0.82,
+     "match": 0.996
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 29.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 35.1
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 17,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.08,
+     "height_mm": 0.03,
+     "match": 0.998
+    },
+    "blue cube": {
+     "mm": 0.33,
+     "height_mm": 0.51,
+     "match": 0.998
+    },
+    "green cube": {
+     "mm": 0.07,
+     "height_mm": 0.13,
+     "match": 0.998
+    },
+    "yellow cube": {
+     "mm": 0.07,
+     "height_mm": 0.07,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 125.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 128.2
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 17,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.12,
+     "height_mm": 0.08,
+     "match": 0.997
+    },
+    "tuna": {
+     "mm": 0.04,
+     "height_mm": 0.14,
+     "match": 0.999
+    },
+    "shrimp": {
+     "mm": 0.37,
+     "height_mm": 0.18,
+     "match": 1.0
+    },
+    "roll": {
+     "mm": 0.51,
+     "height_mm": 0.78,
+     "match": 0.994
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 40.5
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 17,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.12,
+     "height_mm": 0.01,
+     "match": 0.995
+    },
+    "gold bar": {
+     "mm": 0.08,
+     "height_mm": 0.16,
+     "match": 0.999
+    },
+    "emerald": {
+     "mm": 0.17,
+     "height_mm": 0.03,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.24,
+     "height_mm": 0.01,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 44.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 40.5
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 18,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 1.52,
+     "height_mm": 0.12,
+     "match": 0.986
+    },
+    "gauze": {
+     "mm": 0.06,
+     "height_mm": 0.02,
+     "match": 1.0
+    },
+    "clamp": {
+     "mm": 0.3,
+     "height_mm": 0.04,
+     "match": 0.984
+    },
+    "vial": {
+     "mm": 0.08,
+     "height_mm": 0.26,
+     "match": 0.999
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.5
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.5
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 18,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.51,
+     "height_mm": 1.0,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.07,
+     "height_mm": 0.07,
+     "match": 0.998
+    },
+    "crystal": {
+     "mm": 0.13,
+     "height_mm": 0.0,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 34.7
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 18,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.15,
+     "height_mm": 0.01,
+     "match": 0.998
+    },
+    "blue cube": {
+     "mm": 0.05,
+     "height_mm": 0.04,
+     "match": 0.999
+    },
+    "green cube": {
+     "mm": 0.07,
+     "height_mm": 0.07,
+     "match": 0.998
+    },
+    "yellow cube": {
+     "mm": 0.02,
+     "height_mm": 0.01,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 143.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 143.8
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 18,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.07,
+     "height_mm": 0.08,
+     "match": 1.0
+    },
+    "tuna": {
+     "mm": 0.09,
+     "height_mm": 0.09,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.3,
+     "height_mm": 0.08,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.05,
+     "height_mm": 0.01,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.6
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.6
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 18,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.11,
+     "height_mm": 0.15,
+     "match": 0.998
+    },
+    "gold bar": {
+     "mm": 0.1,
+     "height_mm": 0.04,
+     "match": 0.998
+    },
+    "emerald": {
+     "mm": 0.14,
+     "height_mm": 0.11,
+     "match": 0.998
+    },
+    "idol": {
+     "mm": 0.04,
+     "height_mm": 0.13,
+     "match": 0.995
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   }
+  },
+  {
+   "scene": "theatre",
+   "seed": 19,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "needle": {
+     "mm": 1.18,
+     "height_mm": 0.01,
+     "match": 0.992
+    },
+    "gauze": {
+     "mm": 0.33,
+     "height_mm": 0.19,
+     "match": 0.999
+    },
+    "clamp": {
+     "mm": 0.25,
+     "height_mm": 0.31,
+     "match": 0.983
+    },
+    "vial": {
+     "mm": 0.07,
+     "height_mm": 0.13,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.3
+   }
+  },
+  {
+   "scene": "space",
+   "seed": 19,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "fuse": {
+     "mm": 0.13,
+     "height_mm": 0.05,
+     "match": 1.0
+    },
+    "battery": {
+     "mm": 0.21,
+     "height_mm": 0.05,
+     "match": 0.988
+    },
+    "crystal": {
+     "mm": 0.06,
+     "height_mm": 0.1,
+     "match": 0.997
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 43.0
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.6
+   }
+  },
+  {
+   "scene": "tower",
+   "seed": 19,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "red cube": {
+     "mm": 0.83,
+     "height_mm": 0.87,
+     "match": 0.996
+    },
+    "blue cube": {
+     "mm": 1.09,
+     "height_mm": 0.86,
+     "match": 0.999
+    },
+    "green cube": {
+     "mm": 0.08,
+     "height_mm": 0.05,
+     "match": 0.999
+    },
+    "yellow cube": {
+     "mm": 0.07,
+     "height_mm": 0.1,
+     "match": 1.0
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 72.1
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 84.4
+   }
+  },
+  {
+   "scene": "sushi",
+   "seed": 19,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "salmon": {
+     "mm": 0.16,
+     "height_mm": 0.25,
+     "match": 0.997
+    },
+    "tuna": {
+     "mm": 1.07,
+     "height_mm": 0.92,
+     "match": 1.0
+    },
+    "shrimp": {
+     "mm": 0.28,
+     "height_mm": 0.03,
+     "match": 0.998
+    },
+    "roll": {
+     "mm": 0.25,
+     "height_mm": 0.03,
+     "match": 0.995
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.0
+   }
+  },
+  {
+   "scene": "cave",
+   "seed": 19,
+   "scanned": true,
+   "pictures": 42,
+   "gap_mm": 35.4,
+   "things": {
+    "ruby": {
+     "mm": 0.07,
+     "height_mm": 0.34,
+     "match": 0.998
+    },
+    "gold bar": {
+     "mm": 0.14,
+     "height_mm": 0.24,
+     "match": 0.995
+    },
+    "emerald": {
+     "mm": 0.04,
+     "height_mm": 0.04,
+     "match": 1.0
+    },
+    "idol": {
+     "mm": 0.06,
+     "height_mm": 0.16,
+     "match": 0.998
+    }
+   },
+   "camera": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 42.9
+   },
+   "exact": {
+    "ok": true,
+    "why": "",
+    "gap_mm": 41.0
+   }
+  }
+ ]
+}

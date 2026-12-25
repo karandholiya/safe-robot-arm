@@ -66,6 +66,8 @@ class System:
         self.memory = talk.Memory()
         self.chat: collections.deque = collections.deque(maxlen=40)
         self._chats, self._began, self._due, self._rest, self._quiet_until = 0, 0, None, 0, 0.0
+        self._job: list[tuple] = []               # of this job, for its report: what each step measured, and how close it came to the zone
+        self._goals = 0                           # goals that were reached before it began
         self.jobs: dict | None = None             # the steps of a longer command: texts, how far it is, how it ended
         self.thinking = self.loading = False
         self.path_id, self.path = 0, dict(id=0, ok=True, points=[])
@@ -232,7 +234,9 @@ class System:
             self.jobs = dict(texts=[d["row"][0], *(s.text for s in result.decision.then)], at=0, state="running") if go and n else None
         stopping = stopping_words(d)
         if go and not stopping:
-            self.memory.last, self._began = d, self._began if more else self.robot.steps
+            self.memory.last = d
+            if not more:
+                self._began, self._job, self._goals = self.robot.steps, [], sum(self.mission.done)
         elif not go:
             self.memory.refused = d
         self.memory.open = (result.command, d["reason"], time.time()) if d["decision"] == "ask" and result.command and not n else None
@@ -350,8 +354,10 @@ class System:
                     self.mission.slip()
                     self._say(out.reason + " Please try again.", "failed")
                     self.tell(out.reason + " Please try again.", kind="refuse")
-                elif out.status == "done" and not self._rest and (out.result or not self.robot.live):
-                    self._due = (self.robot.steps + 200, self.robot.steps - self._began, out.result, self.robot.min_vessel, sum(self.mission.done))
+                elif out.status == "done":
+                    self._job.append((out.result, self.robot.min_vessel))
+                    if not self._rest and (out.result or not self.robot.live):
+                        self._due = (self.robot.steps + 200, self.robot.steps - self._began, list(self._job), self._goals)
             if self._due and self.robot.steps > self._due[0] and not self.looking:
                 self._report()
             clock += dt * batch
@@ -365,10 +371,10 @@ class System:
                 self.realtime, n, mark = n * dt / (t - mark), 0, t
 
     def _report(self) -> None:
-        """After a job the robot tells how it went, with measured numbers."""
-        (_, steps, result, closest, before), self._due = self._due, None
-        parts = talk.report(result, steps * self.robot.scene.model.opt.timestep, closest, self.world)
-        if result and result.get("kind") == "scan":
+        """After a job the robot tells how it went, with the numbers measured in all of its steps."""
+        (_, steps, job, before), self._due = self._due, None
+        parts = talk.report([r for r, _ in job if r], steps * self.robot.scene.model.opt.timestep, min(gap for _, gap in job), self.world)
+        if (job[-1][0] or {}).get("kind") == "scan":
             parts = self._scan_report() + parts
         if self.jobs and self.jobs["at"] == len(self.jobs["texts"]) - 1:
             parts.insert(0, f"All {len(self.jobs['texts'])} steps are done.")

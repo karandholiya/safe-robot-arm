@@ -1,47 +1,53 @@
 {
  "about": "drawn 3D hands with detector noise, not real people",
- "first_seed": 100,
+ "first_seed": 900,
  "hands": {
   "thumbs up": {
    "pictures": 4000,
-   "thumbs_up_percent": 100.0,
+   "thumbs_up_percent": 99.9,
    "open_palm_percent": 0.0,
    "pinched_percent": 0.0,
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 400,
+    "within_half_a_second": 0,
     "median_s": 1.0,
-    "slowest_s": 1.0
+    "slowest_s": 1.07
    }
   },
   "open palm": {
    "pictures": 4000,
    "thumbs_up_percent": 0.0,
-   "open_palm_percent": 79.7,
+   "open_palm_percent": 95.8,
    "pinched_percent": 0.0,
    "held_for_3_s": 400,
    "stops": {
     "times": 400,
+    "within_half_a_second": 400,
     "median_s": 0.07,
-    "slowest_s": 0.8
+    "slowest_s": 0.27
    },
    "stops while steering": {
     "times": 400,
+    "within_half_a_second": 397,
     "median_s": 0.07,
-    "slowest_s": 1.67
+    "slowest_s": 2.07
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -54,16 +60,19 @@
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -72,20 +81,23 @@
    "pictures": 4000,
    "thumbs_up_percent": 0.0,
    "open_palm_percent": 0.0,
-   "pinched_percent": 99.2,
+   "pinched_percent": 99.3,
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -94,20 +106,23 @@
    "pictures": 4000,
    "thumbs_up_percent": 0.0,
    "open_palm_percent": 0.0,
-   "pinched_percent": 18.4,
+   "pinched_percent": 18.5,
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -120,16 +135,19 @@
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -137,21 +155,24 @@
   "relaxed hand": {
    "pictures": 4000,
    "thumbs_up_percent": 0.0,
-   "open_palm_percent": 0.0,
-   "pinched_percent": 0.1,
+   "open_palm_percent": 0.2,
+   "pinched_percent": 0.2,
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    }
@@ -160,22 +181,25 @@
    "pictures": 4000,
    "thumbs_up_percent": 3.9,
    "open_palm_percent": 0.0,
-   "pinched_percent": 0.2,
+   "pinched_percent": 0.1,
    "held_for_3_s": 400,
    "stops": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "stops while steering": {
     "times": 0,
+    "within_half_a_second": 0,
     "median_s": null,
     "slowest_s": null
    },
    "goes on": {
-    "times": 9,
+    "times": 20,
+    "within_half_a_second": 0,
     "median_s": 1.0,
-    "slowest_s": 2.27
+    "slowest_s": 1.73
    }
   }
  }

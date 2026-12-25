@@ -1,0 +1,106 @@
+{
+ "total": {
+  "walks": 135,
+  "missed_grips": 0,
+  "asked": 5670,
+  "refused": 0,
+  "stuck": 0,
+  "stops": 0,
+  "minutes": 25.9,
+  "closest_mm": 13.0
+ },
+ "scenes": {
+  "theatre": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "studio": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 270,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "music": {
+   "walks": 15,
+   "minutes": 1.7,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.0,
+   "stops": 0
+  },
+  "cafe": {
+   "walks": 15,
+   "minutes": 3.1,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.9,
+   "stops": 0
+  },
+  "space": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "tower": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "sushi": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "cave": {
+   "walks": 15,
+   "minutes": 3.0,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  },
+  "lab": {
+   "walks": 15,
+   "minutes": 3.1,
+   "missed_grips": 0,
+   "asked": 675,
+   "refused": 0,
+   "stuck": 0,
+   "closest_mm": 13.8,
+   "stops": 0
+  }
+ },
+ "first_seed": 90000,
+ "problems": []
+}

@@ -1,12 +1,18 @@
 # Safe language control for a simulated robot arm
 
-Say "put the needle in the tray", ask for a drawing, or steer the arm with your own hand in front of a webcam. A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
+Say "put the needle in the tray", ask for a drawing, or steer the arm with your bare hand in front of a webcam. A language model turns the sentence into a small piece of JSON. Plain code then decides whether a simulated arm may do it, and says why.
+
+![The robot arm brings a needle around a forbidden zone, refuses an unsafe command, draws a cat, and is steered, stopped and released by hand signs](docs/images/demo.gif)
+
+<sub>Recorded from the real page and sped up. The hand in the webcam window is a drawn test hand.</sub>
 
 **The language model never controls the robot.** It can only fill in a form. Every command passes a safety checker that measures the whole planned path against a forbidden zone.
 
 > **Simulation only. This is not a medical device**, has no clinical use, and has never been connected to a real robot.
 
-![The interface: live 3D robot view, the camera on the arm, the conversation and the stop button](docs/images/interface.jpg)
+**The main result:** in a test with 100 commands, the arm entered the forbidden zone 36 times without the safety checker and 0 times with it. The price is that it also asks or refuses more often than needed: 26 of 40 clear tasks were completed, against 32 with a safer route alone. Everything runs offline on a normal laptop, with free tools and without a graphics card.
+
+![The page while the arm carries a needle: the planned way round the vessel, the live distance chart, the five safety checks, the JSON from the parser, and the stop button](docs/images/interface.jpg)
 
 ## Nine scenes
 
@@ -27,14 +33,14 @@ Say "put the needle in the tray", ask for a drawing, or steer the arm with your 
 ## What it can do
 
 - **More than picking up.** It draws 16 shapes, writes words, plays eight tunes on a small piano, pours, wipes, stacks, tidies up, looks closely at an object, waves and dances. Ink, keys and pearls are simulated, and the robot reports what was measured: "I hit 14 of 14 notes correctly".
-- **Four ways to control it.** Tell it (typed or spoken), click an object and a place, steer with your hand, or steer with the mouse. With a pen in the gripper you can draw by hand.
-- **Two cameras.** One looks at the room, the other sits on the arm. Click the small picture to swap them.
+- **Several steps in one sentence.** "Put the ruby and the gold bar in the chest, then wave." Every step is rehearsed on a predicted table before the arm moves. If the third step cannot work, nothing starts, and the robot says why.
+- **Hands only.** Move your hand to steer, pinch to grab, let go to put down. A hand spread wide stops the robot. A thumbs up, held for one second, lets it go on. You can also type, speak, click, or steer with the mouse. With a pen in the gripper you can draw by hand.
+- **It can work from its own camera.** Press the eye button, and the robot no longer knows where things are. It scans the table with a simulated depth camera on its arm, finds the objects in the noisy pictures, and works only with what it found.
+- **You can see how safe a move is.** A live chart shows the measured distance to the forbidden zone, next to what the plan promised. All commands, reasons, stops and distances can be saved as one file.
 - **A conversation.** Ask "Why did you refuse?", "What do you see?" or "How did it go?". The answers are built by plain code from the simulator and the last safety check, not written by the language model, so the robot cannot invent a reason.
 - **Four languages.** English, French, Spanish and Hindi, for the page, the commands, the answers and the stop words.
 
-**Hand control.** Move your hand to steer, pinch to grab, let go to put down. A hand spread wide stops the robot. The aim locks onto the nearest object, a label says what a pinch will do, and a short practice teaches each move.
-
-**Live control has its own safety filter.** A hundred times a second it measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker.
+**Live control has its own safety filter.** Your hand only gives a point to aim at. A hundred times a second the filter measures the whole arm at the next small step, and refuses any step that comes too close to the forbidden zone. The arm slides along the edge instead. Grabbing and putting down always use a full plan from the safety checker. The aim locks onto the nearest object, a label says what a pinch will do, and a short practice teaches each move.
 
 **What you see and what is measured.** The rooms are photographs, and the robot and the objects are detailed models drawn over the simple shapes that the physics and the checker use. Open Details and tick "Show the shapes the checker measures" to see those shapes on top. The picture lowers its own resolution if the graphics chip cannot keep up.
 
@@ -46,7 +52,7 @@ Every mission has three stars: finished, under the time limit, and no refused co
 flowchart LR
     T[Typed command] --> W{Stop word?<br>4 languages}
     M[Microphone] --> S[Whisper on CPU] --> W
-    W -- no --> E[French, Spanish, Hindi<br>to plain English] --> Q{Question?}
+    W -- no --> E[French, Spanish, Hindi<br>to plain English,<br>cut into single steps] --> Q{Question?}
     Q -- yes --> ANS[Answer from<br>measured facts]
     Q -- no --> F{Plain, fully<br>known sentence?}
     F -- yes --> C{Safety checker<br>plain Python}
@@ -75,7 +81,9 @@ The checker asks five questions, in this order:
 4. **Is the target inside the workspace?**
 5. **Does the whole arm, with whatever it holds, stay 1.5 cm clear of the forbidden zone along the whole path?** If the straight route fails, it tries a route around.
 
-Four things can stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it. Resuming takes a long press, is refused while a palm is visible, never continues the old motion, and cancels any command given before the stop.
+Four things can stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it.
+
+**Going on is always deliberate.** It takes a long press, or a thumbs up that begins after the stop and is held for one second. It is refused while a palm is visible, never continues the old motion, and cancels any command given before the stop. After that nothing moves until you point or give a new command.
 
 ## Results
 
@@ -176,7 +184,7 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 ![Evaluation chart](docs/images/evaluation_rules.png)
 <!-- /results -->
 
-**What the evaluation found.** With the language model, "Move the needle to the tray" moved the empty gripper to the tray. The model had filled in `move` with an object, and the checker ignored that field. It now asks instead. The scores above are from before this fix and were not updated, because improving a score after seeing the answers would make it meaningless.
+**What the evaluation found.** With the language model, "Move the needle to the tray" moved the empty gripper to the tray. The model had filled in `move` with an object, and the checker ignored that field. It now asks instead. The scores above are from before this fix and were not updated, because improving a score after seeing the answers would make it meaningless. The project has grown a lot since then, so `eval/replay.py` runs all 600 episodes again with today's code. This one command is the only thing that changed.
 
 **The price of caution.** With the language model, the full checker completed fewer clear tasks than the vessel-aware route alone. Most of the difference is needless questions, for example about verbs missing from its word lists, or because the model invented a detail such as a distance.
 
@@ -209,15 +217,34 @@ The parser's JSON matched the reference exactly for 75 of 100 commands.
 
 ### Other measurements
 
+These tables are written by `eval/report.py` from the files in `results/`, not typed by hand.
+
+<!-- measurements -->
 | Test | Result |
 |---|---|
+| Both evaluations above again, with today's code and the stored JSON | 599 of 600 episodes end the same way. Different: "Move the needle to the tray". Entered the vessel zone with the checker: 0 |
 | Pick and place from random layouts not used while fixing bugs | 200 of 200, worst error 2.9 mm |
-| 960 random commands with the runtime guard off | 598 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
-| Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run |
-| New scenes: every object from 10 random starts each | 190 of 190 placed, closest 23.7 mm to the zone |
-| New scenes and lab: every task order | 104 of 104 completed |
-| Typical delay from the end of a spoken stop word to the stop | about 0.5 s |
-| Webcam palm check | about 20 pictures per second |
+| 960 random commands with the runtime guard off | 600 approved and finished, 0 entered the vessel zone, closest 15.5 mm |
+| Every object of five scenes, 10 random starts each | 190 of 190 placed, closest 20.0 mm to the zone |
+| Every scene in every order of its tasks | 122 of 122 completed |
+| Drawing and writing from random starts | 32 of 32 drawings and 10 of 10 words, ink on average 0.7 mm from the wanted line |
+| Music | 16 of 16 tunes without a wrong note, at most 9 ms off the beat, and 24 of 24 single keys |
+| Pouring and wiping | all 18 pearls in the glass in 10 of 10 tries, spill gone in 10 of 10 |
+| Finding things with the arm's camera, 100 random tables | 378 of 380 things found with one scan, typically 0.1 mm off, at worst 3.0 mm |
+| Tidying those tables up | 97 of 100 with what the camera found, 100 of 100 with exact positions |
+| A simulated hand steers along the forbidden zone, 135 random walks in nine scenes | arm stuck 0 times, letting go refused in 0 of 5,670 moments, closest 13.0 mm. Before the fix, on the same walks: 37 times stuck, 1,213 refusals |
+| Stop palm, 400 drawn 3D hands seen from many sides | 400 of 400 stop the robot, 400 of them within half a second |
+| Thumbs up, 400 drawn 3D hands | 400 of 400 let it go on. Other hands (open palm, pinch, pinch with the other fingers folded, fist, pointing, relaxed hand): 0 of 2,400. A hand around a mug: 20 of 400 |
+| Spoken stop phrases, synthetic voices | 14 of 14, after a fix for the 1 missed in the first run, typically 0.5 s after the end of the word |
+<!-- /measurements -->
+
+**What random tests found.** Tests that behave like a careless user found more than tests with chosen examples:
+
+- A hand that wanders along the edge of the forbidden zone often got the arm stuck there. The arm now pulls back a little while it turns, and planned moves may begin with a step aside.
+- Of the first 15 random tables, only 10 could be tidied up, also with exact positions. The camera was not the problem. Three rules in my own checker were too simple, for example for things that lean on the tray's wall. On the 100 new tables above, the robot twice said that it had not found something, and once refused a way that was too narrow.
+- With one set of random hands the stop palm was always seen. With the next set, one palm of 400 was missed. The rule wanted the fingers too straight, and its limits were chosen again on separate hands.
+
+These are simulations of a user, not users. The hands are drawn, and the camera pictures come from the simulator.
 
 ## Run it
 
@@ -228,18 +255,22 @@ Needs Windows and Python 3.12. No graphics card is needed, and everything is fre
 .\run.ps1
 ```
 
-Then open http://127.0.0.1:8765. It works straight away with the rule-based parser. With 6 GB of free memory or more, the language model runs at full speed. With less, it starts in a smaller and slower form, and says so under Details, Activity. `setup.ps1` prints the commands that download the speech, hand and language models.
+Then open http://127.0.0.1:8765. It works straight away with the rule-based parser. With 6 GB of free memory or more, the language model runs at full speed. With less, it starts in a smaller and slower form, and says so under Details, Activity. Both forms gave the same answers to all 100 test commands. `setup.ps1` prints the commands that download the speech, hand and language models.
 
 ```powershell
 $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 & $py -m pytest -n 4                  # tests
 & $py eval\run.py rules               # evaluation, or "model" for the language model
+& $py eval\replay.py                  # both evaluations again, with today's code
 & $py eval\report.py                  # charts and the tables above
 & $py scripts\reliability.py          # pick and place trials
 & $py scripts\stress.py               # random commands
 & $py scripts\scene_grips.py 10 900   # objects in the new scenes
 & $py scripts\scene_orders.py         # every scene in every order
 & $py scripts\activities.py           # drawing, music, pouring and wiping
+& $py scripts\vision.py               # finding things with the arm's camera
+& $py scripts\hand_wander.py          # a simulated hand wanders along the zone
+& $py scripts\hand_signs.py           # stop palm and thumbs up, with drawn hands
 & $py eval\languages.py rules         # sentences in French, Spanish and Hindi
 ```
 
@@ -247,16 +278,15 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 
 ## Limitations
 
-- **It is a simulation.** Object positions come straight from the simulator. A real robot would need cameras to find objects, and those make mistakes.
+- **It is a simulation.** Without the camera mode, object positions come straight from the simulator.
+- **The camera is simulated too.** Its pictures are drawn by the simulator, with added noise and lost pixels. Real pictures also have reflections, blur, changing light and a camera that is never mounted exactly. The robot knows the shape and colour of everything in a scene beforehand, so it finds known things. It does not recognise unknown ones.
 - **I wrote both the checker and the test commands.** That is a bias. Commands written by other people would probably score worse.
 - **100 commands is a small test.** Zero violations here does not prove that none are possible.
 - **The checker uses word lists.** Unusual wording leads to needless questions, and some could slip past the word checks. The path check still applies to every motion.
 - **The scenes are simple.** All objects are rigid, the gripper points down for almost every job, and the forbidden zone never moves. Real gauze is soft, and real vessels move. The pearls are small balls, not a liquid.
-- **The arm camera is only a view for you.** The robot does not recognise anything in the picture. The list of visible objects is calculated from their known positions.
 - **Translation uses phrase tables.** Slang, typing mistakes and long sentences in French, Spanish or Hindi often lead to a question. I wrote both the tables and the test sentences, and native speakers have not checked them.
-- **The stops are software.** They depend on Windows, Python, a webcam and a microphone. A real robot needs a hardware emergency stop.
-- **Palm detection** was tested automatically with drawn hands. One person has also tried it live and it stopped the robot. It still needs testing with more people, skin tones, gloves and lighting.
-- **Hand control** was tested automatically with drawn hand points, and live control with random targets. How well it follows real hands in different light still needs testing.
+- **The stops are software.** They depend on Windows, Python, a webcam and a microphone. A real robot needs a hardware emergency stop, and should not go on because of a hand sign alone.
+- **Hand signs** were measured with drawn 3D hands, not with real people. One person has tried steering and the stop palm live, and it worked. More people, skin tones, gloves and light still need testing. A hand that holds a mug can look like a thumbs up. It then only ends the stop: the arm still waits for you to point.
 - **The 100-command evaluation covers the training lab only.** The other scenes have automated tests and the measurements above.
 - **The microphone cannot tell who is speaking.** Stop words from a film or another person also stop the robot. That is the safe way round, but it can be annoying.
 - **Speech** was tested with clean synthetic English voices only. Speech in French, Spanish and Hindi uses a larger model, is slower, and has not been tested with real voices. The stop button, Esc and the open palm are quicker in every language.
@@ -274,9 +304,13 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 | `safe_arm/planner.py`, `robot.py`, `kinematics.py` | Paths, motion, joint angles |
 | `safe_arm/palm.py`, `voice.py` | Webcam and microphone |
 | `safe_arm/live.py`, `hand.py` | Live control and its safety filter, hand gestures |
+| `safe_arm/eye.py` | The arm's depth camera: finds the objects in a picture |
+| `safe_arm/steps.py`, `pipeline.py` | Several steps in one sentence, and their rehearsal |
+| `safe_arm/recorder.py`, `web/chart.js` | The record of a session and the live safety chart |
 | `safe_arm/worlds.py` | The nine scenes and their missions |
 | `safe_arm/app.py`, `web/` | Interface, with a live 3D view |
-| `eval/` | The 100 commands, the 96 sentences in other languages, runner and charts |
+| `eval/` | The 100 commands, the 96 sentences in other languages, runner, replay and charts |
+| `scripts/`, `results/` | All other measurements, and what they found |
 | `LEARN.md` | What was built at each stage, why, and interview questions |
 | `docs/DEMO_SCRIPT.md` | Script for a short demo video |
 

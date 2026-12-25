@@ -94,7 +94,7 @@ class Eye:
 
     def __init__(self, scene, seed: int | None = None) -> None:
         self.scene, w = scene, scene.world
-        xml = scene_xml(w).replace('name="camera_box"', 'name="camera_box"', 1)
+        xml = scene_xml(w)
         i = xml.index('name="camera_box"')
         i = xml.rindex("<geom", 0, i)
         self.model = m = mujoco.MjModel.from_xml_string(xml[:i] + LENS + xml[i:])

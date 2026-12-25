@@ -61,7 +61,7 @@ Simulation only. This is not a medical device.
 
 **Why this way.** Checking only the end point would miss a path that crosses the vessel between two safe points. So a private copy of the robot goes through every pose and we measure the distance from every arm part and the held object.
 
-**Result.** In a stress test of 960 random commands with the runtime guard switched off, 598 were approved, all 598 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
+**Result.** In a stress test of 960 random commands with the runtime guard switched off, 600 were approved, all 600 finished, and none entered the vessel zone (`scripts/stress.py`). This shows no failure was found. It is not a proof.
 
 **Interview questions**
 
@@ -79,7 +79,7 @@ Simulation only. This is not a medical device.
 **Why this way.**
 - Two pictures in a row are needed, so a single bad detection does not stop the robot.
 - If the camera is on and stops sending pictures, the robot stops. A safety device that fails must fail to the safe side.
-- Lowering the hand does not resume. A person must confirm, and cannot while a palm is still visible.
+- Lowering the hand does not resume. A person must confirm, and cannot while a palm is still visible. Since stage 20 a thumbs up can confirm too.
 
 **Measured.** About 20 pictures per second on the laptop webcam and 10 ms to process each. Detecting a real person's palm needs a live test, because the automated tests use drawn hands.
 
@@ -126,7 +126,7 @@ Simulation only. This is not a medical device.
 2. *What happens if the simulation cannot keep up?*
    It runs slower than real time. It never skips ahead, because rushing would make the arm move faster than planned.
 3. *Why hold the resume button instead of clicking it?*
-   A single click can be an accident. Holding for over a second is deliberate, and it is refused while an open palm is visible.
+   A single click can be an accident. Holding for over a second is deliberate, and it is refused while an open palm is visible. The thumbs up of stage 20 follows the same idea.
 4. *How do you know the 3D view shows what the checker checks?*
    The page builds every shape from the simulator's own model and moves it with the simulator's own positions. Rounded edges and joint lights are decoration and are not used in any check.
 
@@ -234,7 +234,7 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
 
 ## Stage 12: making it look real
 
-**What we built.** Detailed models of the robot and every object, surfaces such as cloth, wood and stone, camera effects, and a glove that copies your fingers. Everything is made in code, so there are no model files to download.
+**What we built.** Detailed models of the robot and every object, surfaces such as cloth, wood and stone, camera effects, and a glove that copied your fingers (removed again in stage 20). Everything is made in code, so there are no model files to download.
 
 **Two sets of shapes.** The physics and the safety checker still use simple boxes, cylinders and capsules. The detailed models are only drawn on top. This is common in robotics: simple shapes make distances fast and exact. The risk is a picture that shows something other than what is measured, so a switch in Details draws the measured shapes on top. We also measured how far the drawing sticks out: at most 4.4 mm on the moving links (the cable) and 2.2 mm on objects. That is less than the 5 mm guard used while moving and the 15 mm margin used when planning. The foot (27.5 mm) and the turret collar (5.4 mm) stick out more, but they stay in place far from the zone.
 
@@ -265,6 +265,8 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
 
 **Success is measured, not assumed.** A small watcher reads the simulator. The pen leaves ink only where its tip is within 2 mm of the paper. A key counts only when its spring is pressed down 4 mm. Pearls count only when they lie inside the glass. A mission goal and the robot's own report both use these facts.
 
+**Pearls that do not come out.** In some tries the pearls jammed in the tipped cup, like people in a doorway. Now the cup swings back twice and tips again, and all 18 pearls arrive in 10 of 10 tries.
+
 **What went wrong.** Goals were only checked when the gripper was empty, so a finished drawing did not count while the robot still held the pen. For "the needle is in the tray" the rule is right, because an object in the gripper is not delivered yet. For "a drawing exists" it is wrong. Now each kind of goal has the rule that fits it.
 
 **Interview questions**
@@ -292,7 +294,7 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
 1. *Tell me about a performance problem you solved.*
    The app was slow only sometimes. I measured memory step by step while loading, and saw 4.5 GB for a 1.5 GB file. The library's own log said "packed: true". I compared speed and memory with and without it. Each is better in one situation, so the free memory at the start now decides.
 2. *Can the robot see with the arm camera?*
-   No. It is a view for the person. The robot gets exact positions from the simulator. I say so in the limitations, because finding objects in a picture is a hard problem of its own.
+   At this stage no. It was a view for the person, and I said so in the limitations. Stage 19 changed that.
 
 ## Stage 15: a conversation in four languages
 
@@ -334,3 +336,88 @@ The round fuse and vial slipped out of the flat fingers. The fuse passed its fir
    Yes. The model handles free wording, and the evaluation uses the model for every sentence. Using a model only where it helps is a design decision, and Details shows who read each sentence.
 2. *What is a race condition? Give an example.*
    Two things happen at the same time and the result depends on which one is later. Switching the camera off and finishing a picture is one. A command that is still being understood while someone presses stop is another. Both are fixed by a number that changes with every new start or stop.
+
+## Stage 17: several steps in one sentence
+
+**What we built.** "Draw a star, then write hello and put the pen back" becomes three commands. Plain code cuts the sentence. Each piece then takes the normal way: a reader, then the safety checker.
+
+**A rehearsal before the first move.** Every step is checked in advance, on the table that the steps before it should leave behind. If step 3 fails, step 1 does not start, and the robot says which step is the problem and why. When its turn comes, each step is checked again on the real table, because reality can differ from the prediction.
+
+**Why not let the language model cut the sentence?** A small model forgets steps or invents them, and nobody would notice until the arm moves. The code cuts only at words such as "then". It cuts at "and" only if every piece is a complete command that it knows.
+
+**Interview questions**
+
+1. *Why check everything twice?*
+   The rehearsal answers "is this whole job possible?" before anything moves. The second check answers "is this step still safe now?". An object may have slipped in between.
+2. *What happens after a stop in the middle?*
+   The rest of the row is cancelled. Going on allows new commands, but never continues an old job.
+
+## Stage 18: a safety chart and a record
+
+**What we built.** A live chart of the measured distance to the forbidden zone, with the limit for planning (15 mm) and the limit of the guard (5 mm). Below it stands what the plan promised and what was measured. A record of the session holds every command, decision, reason, stop and distance.
+
+**Why this way.** "It is safe" is a claim. A curve next to a limit is evidence. The recorder only writes down. Nothing in the control reads it, so a mistake in it cannot move the arm.
+
+**A detail that matters.** The distance is measured a hundred times a second, but the chart shows 20 points per second. Each point is the *smallest* distance of its time slice, not the last one. Otherwise a short dip could be missing exactly when it matters.
+
+**Interview questions**
+
+1. *What did the record teach you?*
+   It showed a problem better than any description. In my own session several commands in a row were refused, all with the arm standing right at the edge of the zone. That led to stage 20.
+2. *Why is a planned distance not the same as a measured one?*
+   The motors follow the plan with a small delay. In the stress test the difference was at most 6 mm. The margin of 15 mm covers it.
+
+## Stage 19: the robot works from its own camera
+
+**What we built.** With the eye button, the robot no longer gets positions from the simulator. It moves its camera over the table, finds the objects in the pictures, and works only with what it found. The camera measures colour and distance, with noise and missing pixels.
+
+**How it finds things.** The robot knows its own joints and the furniture, so it can calculate what an empty table would look like. Everything that is clearly nearer to the camera than expected is an object. The colour says which one. Then comes the main idea, called *analysis by synthesis*: it draws what it would see if its guess were right, compares that with the real picture, and corrects the guess until both agree. If they never agree well enough, it does not report the object.
+
+**Why no neural network?** Training one needs many labelled pictures and a graphics card. Here the shapes are known exactly, so drawing and comparing is more precise and easy to explain. For unknown objects, a learned detector would be the right tool.
+
+**Result.** On 100 random tables it found 378 of 380 things with one scan. The typical error was 0.1 mm and the largest 3 mm. That is far better than a real camera would do, because my pictures are cleaner than real ones. Then it tidied up: 97 of 100 tables with what the camera found, and 100 of 100 with exact positions. In the other three cases it did nothing wrong. Twice it said that it had not found something, and once it refused a way that was too narrow.
+
+**What went wrong first.** Of the first 15 tables, only 10 could be tidied, and the exact positions failed on the same five. So the camera was not the problem. The reasons were three rules of mine: a thing that leaned on the tray's wall counted as a collision when it was lifted, a tower could not grow beside the tray, and a thing just outside the tray blocked a place inside it. Comparing with the exact positions showed at once where to look.
+
+**Interview questions**
+
+1. *Does the robot cheat?*
+   In camera mode the planner only gets a list of what the camera found. An object that was not found does not exist for the robot, and it asks for a new scan. The safety zone is known beforehand in both modes, because it is a rule and not an object.
+2. *Would this work with a real camera?*
+   Not directly. The pictures come from the same simulator that draws the guesses, only with noise. Real light, reflections and an inexact camera position are missing. The next steps would be a real depth camera, a calibration, and measuring again.
+
+## Stage 20: hands only
+
+**What the live test showed.** Stopping and going on should work with the hands alone, without a button. The 3D glove and the coloured lines on the hand were distracting. And the robot often refused to let go of things.
+
+**What we changed.** The glove is gone. A ring on the table shows where you point, and it closes with your fingers. An open palm stops. A thumbs up, held for one second, lets the robot go on.
+
+**Why the thumb is not simply "go".** The sign must begin after the stop, with no palm in sight, and be held. After it, nothing moves until you point. So even a mistaken sign does not start a motion. It only ends the stop.
+
+**Stuck at the edge.** The record of my own session showed many refusals in a row, all with the arm right at the edge of the zone. Live control had stopped there correctly, 15 mm away. But every *planned* way began with a turn of the wrist or a pull, and that brought a corner of the hand closer. So the plan was refused. To see how common this is, I let a simulated hand wander along the zone, 135 times. The arm got stuck in 37 walks, and letting go was refused in 1,213 of 5,670 moments.
+
+Two changes solved it. A plan may begin with a step aside, or first back and then aside. And live control does not simply drop the direction that leads towards the zone. It tries small trial moves, sees how the distance changes, and moves the step back just enough. On the same 135 walks nothing got stuck and nothing was refused. The rule itself did not change: every step is still measured before it is made.
+
+**The stop sign must not be missed.** I measured every sign on 400 drawn hands, each held up for three seconds. With a new set of random hands, one palm was not recognised at all, because my rule wanted the fingers straighter than people hold them. I chose new limits on one set of hands and measured them on another. Now all 400 count, the slowest after 0.27 seconds.
+
+**Interview questions**
+
+1. *Is a gesture good enough to restart a robot?*
+   In a simulation yes. For a real machine I would keep a hardware button and ask for a risk analysis, because a camera can misunderstand. A hand around a mug sometimes looks like a thumbs up: 20 of 400 in my test.
+2. *Why did you choose the limits on one set of hands and report another?*
+   Limits that were chosen on some data always look good on the same data. Only new data shows whether they work.
+3. *How do you find bugs that nobody reports?*
+   With random tests that act like a careless user: a hand that wanders along the zone, or things scattered over the table. They need a clear rule for "wrong", for example "after four and a half seconds the arm is still not where the hand points".
+
+## Stage 21: checking everything again
+
+**What we built.** `eval/replay.py` takes the stored JSON of both evaluations and runs all 600 episodes again with today's code. The published scores stay as they were measured. The replay only answers one question: has any later change altered a decision? Exactly one has, the command whose bug we fixed on purpose.
+
+**A strange failure.** Sometimes a test or a measurement stopped with "Could not allocate memory", although gigabytes were free. The simulation was not the reason. It gives everything back. The cause was numpy. Its maths library prepares a buffer for every processor core as soon as it is loaded, about 450 MB in each process. Windows counts reserved memory even if nobody uses it, so ten processes at once reached the limit. One line in `safe_arm/__init__.py` now tells the library to use one core. A process needs 196 MB instead of 635 MB, and the safety check even became a little faster, because the matrices are tiny.
+
+**Interview questions**
+
+1. *Why keep the old scores and also show a replay?*
+   The scores say how good the first version was on commands it had never seen. The replay is a regression test. Mixing the two would hide which number was measured honestly.
+2. *A test fails, and passes when you run it alone. What do you do?*
+   Not simply run it again. I read the message, measured the memory step by step while the program loaded, and found that the first `import` was the largest step. A failure that comes and goes always has a cause.
