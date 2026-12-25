@@ -6,21 +6,32 @@ import numpy as np
 import pytest
 
 from safe_arm import config as C
-from safe_arm.palm import HAND_MODEL, PalmDetector, PalmWatcher, SteeringStop, is_clear_stop, is_open_palm, is_spread_palm
+from safe_arm.palm import (
+    HAND_MODEL,
+    PalmDetector,
+    PalmWatcher,
+    SteeringStop,
+    is_clear_stop,
+    is_open_palm,
+    is_spread_palm,
+)
 from safe_arm.stop import StopLatch
 
 
 def hand(curl=(0, 0, 0, 0), thumb_out=True, turn=0.0, scale=200.0):
     """A drawn hand: 21 points. curl 0 is a straight finger, 1 a folded one."""
     p = np.zeros((21, 3))
-    p[1:5] = [(-.25, .2, 0), (-.45, .4, 0), (-.6, .55, 0), (-.75, .7, 0)] if thumb_out else \
-             [(-.2, .25, 0), (-.25, .5, 0), (-.1, .7, 0), (.05, .8, 0)]
-    for i, (x, c) in enumerate(zip((-.3, -.1, .1, .3), curl)):
-        base, k = np.array([x, 1 - .1 * abs(x) * 3, 0]), 5 + 4 * i
+    p[1:5] = (
+        [(-0.25, 0.2, 0), (-0.45, 0.4, 0), (-0.6, 0.55, 0), (-0.75, 0.7, 0)]
+        if thumb_out
+        else [(-0.2, 0.25, 0), (-0.25, 0.5, 0), (-0.1, 0.7, 0), (0.05, 0.8, 0)]
+    )
+    for i, (x, c) in enumerate(zip((-0.3, -0.1, 0.1, 0.3), curl)):
+        base, k = np.array([x, 1 - 0.1 * abs(x) * 3, 0]), 5 + 4 * i
         p[k] = base
-        p[k + 1] = base + [x * .2, .45 - .1 * c, 0]
-        p[k + 2] = p[k + 1] + [x * .1, .25 - .5 * c, -.2 * c]
-        p[k + 3] = p[k + 2] + [x * .1, .2 - .5 * c, 0]
+        p[k + 1] = base + [x * 0.2, 0.45 - 0.1 * c, 0]
+        p[k + 2] = p[k + 1] + [x * 0.1, 0.25 - 0.5 * c, -0.2 * c]
+        p[k + 3] = p[k + 2] + [x * 0.1, 0.2 - 0.5 * c, 0]
     c, s = np.cos(turn), np.sin(turn)
     return (p @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) * scale + 300).tolist()
 
@@ -29,11 +40,19 @@ def hand(curl=(0, 0, 0, 0), thumb_out=True, turn=0.0, scale=200.0):
 @pytest.mark.parametrize("scale", [40, 200])
 def test_open_palm_at_any_angle_and_size(turn, scale):
     assert is_open_palm(hand(turn=turn, scale=scale))
-    assert is_spread_palm(hand(turn=turn, scale=scale))       # also while steering
+    assert is_spread_palm(hand(turn=turn, scale=scale))  # also while steering
 
 
-@pytest.mark.parametrize("curl,thumb", [((1, 1, 1, 1), False), ((1, 1, 1, 1), True), ((0, 1, 1, 1), False),
-                                        ((0, 0, 1, 1), False), ((0, 0, 0, 0), False)])
+@pytest.mark.parametrize(
+    "curl,thumb",
+    [
+        ((1, 1, 1, 1), False),
+        ((1, 1, 1, 1), True),
+        ((0, 1, 1, 1), False),
+        ((0, 0, 1, 1), False),
+        ((0, 0, 0, 0), False),
+    ],
+)
 def test_other_hands_are_not_an_open_palm(curl, thumb):
     assert not is_open_palm(hand(curl, thumb))
 
@@ -65,11 +84,16 @@ def wait(cond, t=4.0):
 
 def watcher(script, camera=None):
     latch, state = StopLatch(), {"palm": script}
-    w = PalmWatcher(latch, detector=lambda: (lambda rgb: (state["palm"], [])), open_camera=lambda i: camera or Camera())
+    w = PalmWatcher(
+        latch,
+        detector=lambda: (lambda rgb: (state["palm"], [])),
+        open_camera=lambda i: camera or Camera(),
+    )
     w.start()
     return latch, state, w
 
 
+@pytest.mark.live
 def test_palm_stops_and_resume_is_blocked_until_it_is_gone():
     latch, state, w = watcher(False)
     assert wait(lambda: w.status == "watching") and not latch.is_set()
@@ -78,17 +102,19 @@ def test_palm_stops_and_resume_is_blocked_until_it_is_gone():
     assert not latch.resume("RESUME")[0]
     state["palm"] = False
     assert wait(lambda: not w.palm)
-    assert latch.is_set()                    # hand down does not resume
+    assert latch.is_set()  # hand down does not resume
     assert latch.resume("RESUME")[0]
     w.stop()
 
 
+@pytest.mark.live
 def test_losing_the_camera_stops_the_robot():
     latch, _, w = watcher(False, Camera(frames=20))
     assert wait(latch.is_set) and "stopped sending" in latch.info.detail
     w.stop()
 
 
+@pytest.mark.live
 def test_camera_that_cannot_open_stops_the_robot():
     latch, _, w = watcher(False, Camera(opened=False))
     assert wait(latch.is_set)
@@ -126,9 +152,11 @@ def test_a_clear_stop_sign_counts_at_once_while_steering():
 
 
 def test_a_tilted_hand_is_not_an_instant_stop():
-    old = lambda p: is_open_palm(p) and np.linalg.norm(np.subtract(p[4], p[8])) > 0.95 * np.linalg.norm(np.subtract(p[0], p[9]))
+    old = lambda p: is_open_palm(p) and np.linalg.norm(
+        np.subtract(p[4], p[8])
+    ) > 0.95 * np.linalg.norm(np.subtract(p[0], p[9]))
     leaning = [tilted(hand(), by) for by in (0.3, 0.4, 0.5)]
-    assert any(old(p) for p in leaning)                       # the old rule stopped the robot here
+    assert any(old(p) for p in leaning)  # the old rule stopped the robot here
     assert not any(is_clear_stop(p) for p in leaning)
 
 
@@ -136,12 +164,12 @@ def test_letting_go_with_the_whole_hand_is_not_a_stop_but_keeping_it_open_is():
     pinch = hand()
     pinch[4] = pinch[8]
     out = run([pinch] * 5 + [hand()] * 20)
-    assert not any(out[:14]) and all(out[16:])                # 0.5 s of open hand
+    assert not any(out[:14]) and all(out[16:])  # 0.5 s of open hand
 
 
 def test_an_unclear_open_hand_still_stops_after_half_a_second():
     p = hand()
-    for tip in (8, 12, 16, 20):                               # fingers held together
+    for tip in (8, 12, 16, 20):  # fingers held together
         p[tip][0] = p[tip - 3][0]
     assert is_spread_palm(p) and not is_clear_stop(p)
     out = run([p] * 14)

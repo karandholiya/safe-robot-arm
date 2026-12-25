@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "live: runs in real time, so it needs a processor that is not busy",
+    "model: needs a downloaded model file (skipped when it is absent)",
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+# Frozen test sets. They must stay exactly as they were before the first scored run.
+extend-exclude = "eval/(languages|build_commands)\\.py"

@@ -1,5 +1,4 @@
 import math
-import time
 
 import numpy as np
 import pytest
@@ -30,12 +29,15 @@ def test_pick_then_place_then_home(robot, name):
 
 def test_move_reaches_target(robot):
     assert robot.run(plan_move(robot.state(), 0.30, -0.25, 0.20, "direct")).status == "done"
-    np.testing.assert_allclose(robot.data.site_xpos[robot.scene.tcp], [0.30, -0.25, 0.20], atol=0.002)
+    np.testing.assert_allclose(
+        robot.data.site_xpos[robot.scene.tcp], [0.30, -0.25, 0.20], atol=0.002
+    )
 
 
 def test_missed_grasp_is_reported_not_hidden(robot):
     plan = plan_pick(robot.state(), "needle", "around")
-    robot.data.qpos[robot.scene.obj_q["needle"]] += 0.06       # someone moves the needle after planning
+    # Someone moves the needle after planning
+    robot.data.qpos[robot.scene.obj_q["needle"]] += 0.06
     out = robot.run(plan)
     assert out.status == "failed" and "did not catch" in out.reason
 
@@ -50,32 +52,34 @@ def test_wrist_never_jumps():
 @pytest.mark.parametrize("when", [0.3, 1.5, 3.0, 4.5])
 def test_stop_halts_quickly_and_stays_stopped(robot, when):
     rb = robot
-    assert rb.start(plan_pick_place(rb.state(), "needle", *OBJECTS["needle"].tray_slot, True, "around"))
+    assert rb.start(
+        plan_pick_place(rb.state(), "needle", *OBJECTS["needle"].tray_slot, True, "around")
+    )
     for _ in range(int(when / 0.002)):
         rb.tick()
     held = rb.holding
     at_stop = rb.data.site_xpos[rb.scene.tcp].copy()
     rb.latch.trigger("test")
     rb.tick()
-    assert not rb.busy and rb.outcome.status == "stopped"     # cancelled within one physics step
-    for _ in range(150):                                      # 0.3 s later
+    assert not rb.busy and rb.outcome.status == "stopped"  # cancelled within one physics step
+    for _ in range(150):  # 0.3 s later
         rb.tick()
     rest = rb.data.site_xpos[rb.scene.tcp].copy()
     assert np.linalg.norm(rest - at_stop) < 0.05
     for _ in range(1000):
         rb.tick()
     assert np.linalg.norm(rb.data.site_xpos[rb.scene.tcp] - rest) < 0.001
-    assert rb.holding == held                                 # nothing is dropped
-    assert not rb.start(plan_home(rb.state(), "around"))      # refuses to move while stopped
+    assert rb.holding == held  # nothing is dropped
+    assert not rb.start(plan_home(rb.state(), "around"))  # refuses to move while stopped
 
 
 def test_resume_is_deliberate():
     latch = StopLatch()
     latch.set_active("palm", True, "an open palm is still visible")
     assert latch.is_set()
-    assert not latch.resume("RESUME")[0]            # palm still up
+    assert not latch.resume("RESUME")[0]  # palm still up
     latch.set_active("palm", False)
-    assert latch.is_set()                           # lowering the hand is not enough
+    assert latch.is_set()  # lowering the hand is not enough
     for wrong in ("", "resume", "yes", "go"):
         assert not latch.resume(wrong)[0]
     assert latch.resume("RESUME")[0] and not latch.is_set()

@@ -3,6 +3,7 @@
 Every step looks at the stop latch first, so a stop takes effect within one
 2 ms step. The language model has no route to this file.
 """
+
 from __future__ import annotations
 
 import threading
@@ -20,24 +21,26 @@ from .stop import StopLatch
 from .watch import Watch
 from .worlds import LAB, World
 
-
-UNSEEN = -5.0            # metres: where the robot keeps things that its camera has not found
+UNSEEN = -5.0  # metres: where the robot keeps things that its camera has not found
 
 
 @dataclass
 class Outcome:
-    status: str          # done, stopped or failed
+    status: str  # done, stopped or failed
     reason: str = ""
-    result: dict | None = None      # measured: how well a drawing, a tune or a pour went
+    result: dict | None = None  # measured: how well a drawing, a tune or a pour went
 
 
 class Robot:
-    MONITOR_EVERY = 5    # physics steps between distance measurements (10 ms)
+    MONITOR_EVERY = 5  # physics steps between distance measurements (10 ms)
 
-    def __init__(self, latch: StopLatch | None = None, guard: bool = True, world: World = LAB) -> None:
+    def __init__(
+        self, latch: StopLatch | None = None, guard: bool = True, world: World = LAB
+    ) -> None:
         self.latch = latch or StopLatch()
         self.guard = guard
-        self.sight: dict | None = None            # None: exact positions from the simulator. A dict: only what the arm's camera has found
+        # None: exact positions from the simulator. A dict: only what the arm's camera has found
+        self.sight: dict | None = None
         self.lock = threading.RLock()
         self.load(world)
 
@@ -51,8 +54,10 @@ class Robot:
         # A position servo trails a moving target by (damping / stiffness) * speed.
         # Leading the command by that amount keeps the real path on the checked path.
         m, n = self.scene.model, len(self.scene.arm_v)
-        self._mind = mujoco.MjData(m)             # the table as the robot believes it is
-        self._lead = (-m.actuator_biasprm[:n, 2] + m.dof_damping[self.scene.arm_v]) / m.actuator_gainprm[:n, 0]
+        self._mind = mujoco.MjData(m)  # the table as the robot believes it is
+        self._lead = (
+            -m.actuator_biasprm[:n, 2] + m.dof_damping[self.scene.arm_v]
+        ) / m.actuator_gainprm[:n, 0]
         self.reset()
 
     # ---- state ---------------------------------------------------------
@@ -72,8 +77,11 @@ class Robot:
             self.steps = 0
             self._frozen = False
             self._carry: str | None = None
-            self.views: list[np.ndarray] = []     # where the arm was for each picture of the last scan
-            self.sight, self._grasp = ({} if self.sight is not None and "scan" in s.world.able else None), None
+            # Where the arm was for each picture of the last scan
+            self.views: list[np.ndarray] = []
+            self.sight, self._grasp = (
+                {} if self.sight is not None and "scan" in s.world.able else None
+            ), None
             self.live: Live | None = None
             self.watch, self.holding_now = Watch(s.world, s), None
             self.min_vessel = s.vessel_distance(self.data)
@@ -100,7 +108,15 @@ class Robot:
         """What the robot knows. truth=True is what really is, for the mission and for measuring."""
         with self.lock:
             facts = self.watch.facts(self.data) | dict(paper=self.watch.ink)
-            return snapshot(self.scene, self.data if truth else self.mind(), self.cmd_q, self.width_cmd, self.holding, facts, bool(self.live))
+            return snapshot(
+                self.scene,
+                self.data if truth else self.mind(),
+                self.cmd_q,
+                self.width_cmd,
+                self.holding,
+                facts,
+                bool(self.live),
+            )
 
     # ---- working from the arm's camera -----------------------------------
     def by_camera(self, on: bool) -> bool:
@@ -119,32 +135,44 @@ class Robot:
         d.qpos[:] = self.data.qpos
         mujoco.mj_kinematics(s.model, d)
         for o, a in s.obj_q.items():
-            if self._grasp and self._grasp[0] == o:              # in the hand: it moves with the fingers
+            # In the hand: it moves with the fingers
+            if self._grasp and self._grasp[0] == o:
                 R = d.site_xmat[s.tcp].reshape(3, 3)
-                mujoco.mju_mat2Quat(d.qpos[a + 3:a + 7], (R @ self._grasp[2]).ravel())
-                d.qpos[a:a + 3] = d.site_xpos[s.tcp] + R @ self._grasp[1]
+                mujoco.mju_mat2Quat(d.qpos[a + 3 : a + 7], (R @ self._grasp[2]).ravel())
+                d.qpos[a : a + 3] = d.site_xpos[s.tcp] + R @ self._grasp[1]
             else:
                 x, y, z, yaw = self.sight.get(o, (0.0, 0.0, UNSEEN, 0.0))
-                d.qpos[a:a + 7] = (x, y, z, np.cos(yaw / 2), 0, 0, np.sin(yaw / 2))
+                d.qpos[a : a + 7] = (x, y, z, np.cos(yaw / 2), 0, 0, np.sin(yaw / 2))
         mujoco.mj_kinematics(s.model, d)
         return d
 
     def _felt(self, step: Grip) -> None:
         """The gripper closed on something or let it go. The fingers centre and straighten what they hold, so the
-        robot then knows two things better than its camera did: the middle across the fingers, and the angle."""
+        robot then knows two things better than its camera did: the middle across the fingers, and the angle.
+        """
         d, s = self.mind(), self.scene
         if step.grasp:
             a, R = s.obj_q[step.grasp], d.site_xmat[s.tcp].reshape(3, 3)
-            at, turn = R.T @ (d.qpos[a:a + 3] - d.site_xpos[s.tcp]), np.zeros(9)
-            mujoco.mju_quat2Mat(turn, d.qpos[a + 3:a + 7])
+            at, turn = R.T @ (d.qpos[a : a + 3] - d.site_xpos[s.tcp]), np.zeros(9)
+            mujoco.mju_quat2Mat(turn, d.qpos[a + 3 : a + 7])
             turn = R.T @ turn.reshape(3, 3)
             angle = np.arctan2(turn[1, 0], turn[0, 0])
             off = np.round(angle / (np.pi / 2)) * (np.pi / 2) - angle
             c, k = np.cos(off), np.sin(off)
-            self._grasp = (step.grasp, at * (1, 0, 1), np.array([[c, -k, 0], [k, c, 0], [0, 0, 1]]) @ turn)
+            self._grasp = (
+                step.grasp,
+                at * (1, 0, 1),
+                np.array([[c, -k, 0], [k, c, 0], [0, 0, 1]]) @ turn,
+            )
         elif self._grasp:
             (x, y, z), yaw = s.object_pose(d, self._grasp[0])
-            self.sight[self._grasp[0]], self._grasp = (float(x), float(y), float(z) - 0.002, yaw), None      # it is let go 2 mm above its place
+            # It is let go 2 mm above its place
+            self.sight[self._grasp[0]], self._grasp = (
+                float(x),
+                float(y),
+                float(z) - 0.002,
+                yaw,
+            ), None
 
     def _lost(self, name: str) -> None:
         """Something slipped or was not where it should be, so the robot no longer knows where it is."""
@@ -177,12 +205,23 @@ class Robot:
         n = self.MONITOR_EVERY
         if self._live_i % n == 0:
             self._from = self.cmd_q
-            self._to = self.cmd_q if self.live.paused else self.live.step(
-                (d := self.mind()).qpos, self.cmd_q, self.holding, {o: (*p[:3], y) for o in self.scene.objects
-                                                                    for p, y in [self.scene.object_pose(d, o)]})
+            self._to = (
+                self.cmd_q
+                if self.live.paused
+                else self.live.step(
+                    (d := self.mind()).qpos,
+                    self.cmd_q,
+                    self.holding,
+                    {
+                        o: (*p[:3], y)
+                        for o in self.scene.objects
+                        for p, y in [self.scene.object_pose(d, o)]
+                    },
+                )
+            )
         self._live_i += 1
         self.cmd_q = self._from + (self._to - self._from) * ((self._live_i - 1) % n + 1) / n
-        if self.live.fist:                       # keys are pressed with closed fingers
+        if self.live.fist:  # keys are pressed with closed fingers
             self.width_cmd = max(0.0, self.width_cmd - 0.16 * self.scene.model.opt.timestep)
 
     # ---- running a plan --------------------------------------------------
@@ -228,11 +267,13 @@ class Robot:
         self._t += dt
         step = self._step
         if isinstance(step, Move):
-            if step.t is not None:                                 # drawing and music have their own timing
+            # Drawing and music have their own timing
+            if step.t is not None:
                 s, by = min(self._t, self._dur), step.t
             else:
                 u = min(1.0, self._t / self._dur)
-                s, by = self._s[-1] * u**3 * (10 - 15 * u + 6 * u * u), self._s     # smooth start and stop
+                # Smooth start and stop
+                s, by = self._s[-1] * u**3 * (10 - 15 * u + 6 * u * u), self._s
             self.cmd_q = np.array([np.interp(s, by, self._path[:, j]) for j in range(5)])
             if self._t >= self._dur + C.SETTLE_TIME:
                 if step.held and not self._touching(step.held):
@@ -249,7 +290,9 @@ class Robot:
                 self.width_cmd = goal
                 if step.grasp and not self._touching(step.grasp):
                     self._lost(step.grasp)
-                    self._finish("failed", f"The gripper closed but did not catch the {step.grasp}.")
+                    self._finish(
+                        "failed", f"The gripper closed but did not catch the {step.grasp}."
+                    )
                 elif step.release and self._touching(step.release):
                     self._finish("failed", f"The {step.release} did not leave the gripper.")
                 else:
@@ -265,7 +308,8 @@ class Robot:
                 if not self._frozen:
                     # Hold the measured position. The grip stays closed so nothing is dropped.
                     self.cmd_q = self.data.qpos[s.arm_q].copy()
-                    self._frozen, self.live = True, None      # live control has to be switched on again
+                    # Live control has to be switched on again
+                    self._frozen, self.live = True, None
                     if self.plan is not None:
                         info = self.latch.info
                         self._finish("stopped", f"Stopped by {info.source if info else 'stop'}.")
@@ -275,25 +319,37 @@ class Robot:
                     self._follow()
                 elif self.live is not None:
                     self._steer()
-            speed = (self.cmd_q - before) / s.model.opt.timestep if self.plan is not None or self.live else 0.0
+            speed = (
+                (self.cmd_q - before) / s.model.opt.timestep
+                if self.plan is not None or self.live
+                else 0.0
+            )
             self.data.ctrl[:5] = self.cmd_q + self._lead * speed
             self.data.ctrl[5:7] = self.width_cmd / 2
             mujoco.mj_step(s.model, self.data)
             self.steps += 1
             if self.steps % self.MONITOR_EVERY == 0:
-                self.vessel_now = s.vessel_distance(self.data, self.holding if self.live else self._carry)
+                self.vessel_now = s.vessel_distance(
+                    self.data, self.holding if self.live else self._carry
+                )
                 if s.world.skills:
                     self.holding_now = self._carry or (self.holding if self.live else None)
                     self.watch.update(self)
                     self._photograph()
                 self.min_vessel = min(self.min_vessel, self.vessel_now)
-                if self.guard and (self.plan is not None or self.live) and self.vessel_now < C.GUARD_MARGIN:
+                if (
+                    self.guard
+                    and (self.plan is not None or self.live)
+                    and self.vessel_now < C.GUARD_MARGIN
+                ):
                     self.latch.trigger("runtime guard", "the arm came too close to the vessel zone")
 
     def run(self, plan: Plan, max_seconds: float = 180.0, on_tick=None) -> Outcome:
         """Runs a plan to the end, as fast as the computer can (tests and evaluation)."""
         if not self.start(plan):
-            return Outcome("stopped" if self.latch.is_set() else "failed", "The robot is stopped or busy.")
+            return Outcome(
+                "stopped" if self.latch.is_set() else "failed", "The robot is stopped or busy."
+            )
         for i in range(int(max_seconds / self.scene.model.opt.timestep)):
             self.tick()
             if on_tick:
@@ -303,6 +359,6 @@ class Robot:
         else:
             self._finish("failed", "The motion took too long.")
         out = self.outcome
-        for _ in range(100):       # let things settle before anyone measures
+        for _ in range(100):  # let things settle before anyone measures
             self.tick()
         return out

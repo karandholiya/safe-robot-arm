@@ -13,7 +13,16 @@ def scene():
 
 
 def test_scene_has_everything(scene):
-    for g in ("table", "vessel_zone", "vessel_tube", "tray_floor", "needle_hub", "gauze_pad", "pad_l", "pad_r"):
+    for g in (
+        "table",
+        "vessel_zone",
+        "vessel_tube",
+        "tray_floor",
+        "needle_hub",
+        "gauze_pad",
+        "pad_l",
+        "pad_r",
+    ):
         assert scene.model.geom(g).id >= 0
 
 
@@ -32,7 +41,7 @@ def test_ik_matches_mujoco_model(scene):
         np.testing.assert_allclose(d.site_xpos[scene.tcp], want, atol=1e-9)
         np.testing.assert_allclose(fk(q), want, atol=1e-9)
         R = d.site_xmat[scene.tcp].reshape(3, 3)
-        np.testing.assert_allclose(R[:, 2], [0, 0, -1], atol=1e-9)      # points down
+        np.testing.assert_allclose(R[:, 2], [0, 0, -1], atol=1e-9)  # points down
         np.testing.assert_allclose(R[:, 1], [-np.sin(yaw), np.cos(yaw), 0], atol=1e-9)
 
 
@@ -56,7 +65,7 @@ def test_vessel_distance(scene):
     d = scene.new_data()
     d.qpos[scene.arm_q] = ik(*C.HOME_POSE, 0.0)
     mujoco.mj_forward(scene.model, d)
-    assert scene.vessel_distance(d) > C.VESSEL_MARGIN          # home is safe
+    assert scene.vessel_distance(d) > C.VESSEL_MARGIN  # home is safe
     d.qpos[scene.arm_q] = ik(0.40, 0.0, 0.10, 0.0)
     mujoco.mj_forward(scene.model, d)
-    assert scene.vessel_distance(d) < 0                        # inside the zone
+    assert scene.vessel_distance(d) < 0  # inside the zone

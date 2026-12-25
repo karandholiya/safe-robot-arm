@@ -1,4 +1,5 @@
 """Saves still pictures of the scene. Usage: python scripts/render_scene.py [folder]"""
+
 import sys
 from pathlib import Path
 

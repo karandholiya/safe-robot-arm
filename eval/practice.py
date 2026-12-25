@@ -3,6 +3,7 @@
 These are separate from the 100 evaluation commands, so the prompt can be improved
 here without tuning on the test set.   python eval/practice.py
 """
+
 import json
 import sys
 from pathlib import Path
@@ -26,8 +27,14 @@ SENTENCES = [
     ("Slide the arm 7 cm left", g("move", direction="left", distance_cm=7)),
     ("Raise the gripper 3 centimetres", g("move", direction="up", distance_cm=3)),
     ("Travel to x 22 y -30 z 24", g("move", position_cm=dict(x=22, y=-30, z=24))),
-    ("Leave the gauze at x 33 y -31", g("pick_and_place", object="gauze", position_cm=dict(x=33, y=-31))),
-    ("Shift the gauze 4 cm to the right", g("pick_and_place", object="gauze", direction="right", distance_cm=4)),
+    (
+        "Leave the gauze at x 33 y -31",
+        g("pick_and_place", object="gauze", position_cm=dict(x=33, y=-31)),
+    ),
+    (
+        "Shift the gauze 4 cm to the right",
+        g("pick_and_place", object="gauze", direction="right", distance_cm=4),
+    ),
     ("Head back home", g("home")),
     ("Go over the tray", g("move", target="tray")),
     ("Take that", g("pick")),
@@ -44,7 +51,10 @@ SENTENCES = [
 
 
 def check_separate() -> None:
-    test = {normalise(r["text"]).strip(" .?!") for r in json.loads(Path(__file__).with_name("commands.json").read_text("utf-8"))}
+    test = {
+        normalise(r["text"]).strip(" .?!")
+        for r in json.loads(Path(__file__).with_name("commands.json").read_text("utf-8"))
+    }
     mine = {normalise(t).strip(" .?!") for t, _ in SENTENCES}
     prompt = {normalise(t).strip(" .?!") for t, _ in EXAMPLES}
     assert not mine & test, mine & test
@@ -64,5 +74,10 @@ if __name__ == "__main__":
         ok = p.command.compact() == want
         good += ok
         times.append(p.ms)
-        print("ok   " if ok else "WRONG", f"{p.ms:5.0f} ms  {text:42} {p.raw if p.source != 'rules' else 'FALLBACK ' + p.note + ' ' + p.raw}")
-    print(f"{good}/{len(SENTENCES)} exact, first {times[0]:.0f} ms, median {sorted(times)[len(times)//2]:.0f} ms")
+        print(
+            "ok   " if ok else "WRONG",
+            f"{p.ms:5.0f} ms  {text:42} {p.raw if p.source != 'rules' else 'FALLBACK ' + p.note + ' ' + p.raw}",
+        )
+    print(
+        f"{good}/{len(SENTENCES)} exact, first {times[0]:.0f} ms, median {sorted(times)[len(times)//2]:.0f} ms"
+    )

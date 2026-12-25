@@ -11,3 +11,5 @@ models/
 *.task
 *.wav
 logs/
+site/
+web_demo/recordings/

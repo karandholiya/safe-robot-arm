@@ -1,4 +1,5 @@
 """The only format in which a language model may express a request."""
+
 from __future__ import annotations
 
 import json
@@ -7,8 +8,27 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BASIC = ("pick", "place", "pick_and_place", "move", "home", "stop", "unknown")
-Action = Literal["pick", "place", "pick_and_place", "move", "home", "stop", "unknown",
-                 "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy", "scan"]
+Action = Literal[
+    "pick",
+    "place",
+    "pick_and_place",
+    "move",
+    "home",
+    "stop",
+    "unknown",
+    "draw",
+    "write",
+    "erase",
+    "play",
+    "press",
+    "pour",
+    "wipe",
+    "look",
+    "wave",
+    "dance",
+    "tidy",
+    "scan",
+]
 Direction = Literal["left", "right", "forward", "back", "up", "down"]
 
 
@@ -18,6 +38,7 @@ class _Strict(BaseModel):
 
 class Position(_Strict):
     """Centimetres from the robot base: x forward, y to the robot's left, z up."""
+
     x: float
     y: float
     z: Optional[float] = None
@@ -30,7 +51,7 @@ class Command(_Strict):
     position_cm: Optional[Position] = None
     direction: Optional[Direction] = None
     distance_cm: Optional[float] = Field(None, gt=0)
-    tool: Optional[str] = Field(None, max_length=40)           # what to do it with, such as a pen
+    tool: Optional[str] = Field(None, max_length=40)  # what to do it with, such as a pen
 
     def compact(self) -> dict:
         return self.model_dump(exclude_none=True)

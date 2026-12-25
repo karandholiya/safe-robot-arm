@@ -1,4 +1,5 @@
 """Every scene is really played, and live control is really pushed at the forbidden zone."""
+
 import math
 import sys
 
@@ -34,7 +35,8 @@ def test_demo_completes_the_mission(key, world):
         if d.kind != "execute":
             refused += 1
             assert d.kind == "refuse", (text, d.reason)
-            assert "vessel" not in d.reason or world in (LAB, THEATRE)      # each scene uses its own words
+            # Each scene uses its own words
+            assert "vessel" not in d.reason or world in (LAB, THEATRE)
             continue
         assert rb.start(d.plan)
         while rb.busy:
@@ -47,7 +49,8 @@ def test_demo_completes_the_mission(key, world):
             rb.tick()
         mission.update(rb.state(), False, rb.vessel_now, rb.steps * 0.002)
     assert mission.finished is not None, mission.done
-    assert refused == (0 if world is LAB else 1)                             # the demo shows one refusal
+    # The demo shows one refusal
+    assert refused == (0 if world is LAB else 1)
 
 
 @pytest.mark.parametrize("key,world", DEMO)
@@ -70,8 +73,11 @@ def test_stacking_rules():
     assert "on top" in say("pick up the red cube").reason
     assert "already on" in say("put the green cube on the red cube").reason
     assert say("put the red cube on the red cube").kind != "execute"
-    assert say("pick up the blue cube").kind == "execute"                    # the top one may be taken off
-    assert pipeline(LAB).handle("put the needle on the gauze", start=False).decision.kind == "refuse"
+    # The top one may be taken off
+    assert say("pick up the blue cube").kind == "execute"
+    assert (
+        pipeline(LAB).handle("put the needle on the gauze", start=False).decision.kind == "refuse"
+    )
 
 
 def drive(rb, target, seconds, seen=None):
@@ -84,17 +90,19 @@ def drive(rb, target, seconds, seen=None):
 
 @pytest.mark.parametrize("held", [None, "needle"])
 def test_live_control_goes_round_the_zone_and_never_in(held):
-    p = pipeline(LAB, guard=False)                                           # no second line of defence here
+    # No second line of defence here
+    p = pipeline(LAB, guard=False)
     rb = p.robot
     if held:
         assert rb.run(p.handle(f"pick up the {held}", start=False).decision.plan).status == "done"
     assert rb.set_live(True)
     gaps = []
-    for target in ((0.40, -0.20), (0.40, 0.20), (0.40, -0.20)):              # straight through would be the short way
+    # Straight through would be the short way
+    for target in ((0.40, -0.20), (0.40, 0.20), (0.40, -0.20)):
         drive(rb, target, 7, gaps)
         x, y, _ = rb.data.site_xpos[rb.scene.tcp]
         assert math.hypot(x - target[0], y - target[1]) < 0.02, (target, x, y)
-    drive(rb, (0.42, 0.0), 4, gaps)                                          # inside the zone
+    drive(rb, (0.42, 0.0), 4, gaps)  # inside the zone
     assert min(gaps) > 0.010
     assert rb.holding == held
 
@@ -108,7 +116,12 @@ def test_live_control_with_wild_targets(seed):
     rb.set_live(True)
     gaps = []
     for _ in range(60):
-        drive(rb, (float(rng.uniform(0.1, 0.5)), float(rng.uniform(-0.4, 0.4))), float(rng.uniform(0.05, 1.2)), gaps)
+        drive(
+            rb,
+            (float(rng.uniform(0.1, 0.5)), float(rng.uniform(-0.4, 0.4))),
+            float(rng.uniform(0.05, 1.2)),
+            gaps,
+        )
     assert min(gaps) > 0.010
 
 
@@ -124,7 +137,8 @@ def test_stop_ends_live_control():
         rb.tick()
     assert np.abs(rb.data.site_xpos[rb.scene.tcp] - at).max() < 0.004
     rb.latch.resume("RESUME")
-    assert rb.live is None                                                   # does not come back by itself
+    # Does not come back by itself
+    assert rb.live is None
 
 
 def test_a_command_given_while_moving_live_starts_without_a_jump():
@@ -140,15 +154,18 @@ def test_a_command_given_while_moving_live_starts_without_a_jump():
         rb.tick()
         most, before = max(most, np.abs(rb.cmd_q - before).max()), rb.cmd_q.copy()
     assert rb.outcome.status == "done" and most / 0.002 < C.MAX_JOINT_SPEED * 1.3
-    assert rb.live is not None                                               # and live control continues
+    # And live control continues
+    assert rb.live is not None
 
 
 @pytest.mark.parametrize("seed", [0, 2])
 def test_jammed_pearls_come_out(seed):
     """From these two starts the pearls once jammed in the tipped cup, and only 13 and 17 of 18 came out."""
     import sys
+
     sys.path.insert(0, str(C.ROOT / "scripts"))
     from activities import trial
+
     r = trial(("pour", "cafe", "pour the pearls into the glass", seed))
     assert r["ok"] and r["count"] == r["of"] == 18, r
 
@@ -159,7 +176,15 @@ def lay(p: Pipeline, **places) -> None:
     for name, (x, y, yaw) in places.items():
         name = name.replace("_", " ")
         a = rb.scene.obj_q[name]
-        rb.data.qpos[a:a + 7] = (x, y, rb.scene.objects[name].rest_z, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
+        rb.data.qpos[a : a + 7] = (
+            x,
+            y,
+            rb.scene.objects[name].rest_z,
+            math.cos(yaw / 2),
+            0,
+            0,
+            math.sin(yaw / 2),
+        )
     mujoco.mj_forward(rb.scene.model, rb.data)
 
 
@@ -179,23 +204,39 @@ def tidied(p: Pipeline) -> list[str]:
 
 def test_tidying_moves_first_what_lies_in_the_way():
     p = pipeline(SPACE)
-    goals = {g.object: SPACE.spots[g.spot] if g.kind == "spot" else SPACE.objects[g.object].tray_slot for g in SPACE.goals}
-    first, second, *_ = goals                                             # the second thing lies where the first one belongs
+    goals = {
+        g.object: SPACE.spots[g.spot] if g.kind == "spot" else SPACE.objects[g.object].tray_slot
+        for g in SPACE.goals
+    }
+    # The second thing lies where the first one belongs
+    first, second, *_ = goals
     lay(p, **{second.replace(" ", "_"): (*goals[first], 0.0)})
     steps = tidied(p)
     assert second in steps[0] and not p.checker.leftovers(p.robot.state()), steps
 
 
-# These random tables could not be tidied before: something leans on the tray's wall, a tower has to grow beside the tray,
-# something lies just behind the tray's wall, or one thing lies where another one belongs.
-@pytest.mark.parametrize("key,seed", [("theatre", 5000), ("theatre", 5001), ("tower", 5000), ("tower", 5002), ("cave", 5000), ("space", 5005)])
+# These random tables could not be tidied before: something leans on the tray's wall, a tower
+# has to grow beside the tray, something lies just behind the tray's wall, or one thing lies
+# where another one belongs.
+@pytest.mark.parametrize(
+    "key,seed",
+    [
+        ("theatre", 5000),
+        ("theatre", 5001),
+        ("tower", 5000),
+        ("tower", 5002),
+        ("cave", 5000),
+        ("space", 5005),
+    ],
+)
 def test_tidying_random_tables(key, seed):
     p = pipeline(WORLDS[key])
     scatter(p.robot, np.random.default_rng(seed))
     done, why = tidy(p.robot)
     assert done, why
     assert p.robot.min_vessel > 0.010
-    if key == "theatre":                                                  # on the table itself the simple rule stays
+    # On the table itself the simple rule stays
+    if key == "theatre":
         d = p.handle("put the gauze at x 30 y 11", start=False).decision
         assert d.kind == "refuse" and "next to the tray" in d.reason
 
@@ -212,4 +253,5 @@ def test_a_full_paper_means_smaller_drawings_until_it_is_really_full():
             line = np.vstack(d.plan.about["lines"])
             sizes.append(round(float(np.ptp(line, axis=0).max()), 4))
     assert len(sizes) >= 1 and sizes == sorted(sizes, reverse=True) and len(sizes) < 12
-    assert p.handle("draw a big heart", start=False).decision.kind == "ask"       # a size that was asked for is never changed
+    # A size that was asked for is never changed
+    assert p.handle("draw a big heart", start=False).decision.kind == "ask"

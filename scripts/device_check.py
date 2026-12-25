@@ -3,6 +3,7 @@
     python scripts/device_check.py [camera number]
 Hold up an open palm during the test to see whether it is detected.
 """
+
 import sys
 import time
 from pathlib import Path
@@ -22,9 +23,14 @@ while time.time() - t0 < 15 and w.status == "starting":
 print("camera:", w.status, f"after {time.time()-t0:.1f} s")
 time.sleep(5)
 size = len(w.jpeg or b"")
-print(f"  {w.fps:.0f} pictures/s, {w.process_ms:.0f} ms to process each, picture {size/1000:.0f} kB, palm now={w.palm}, stopped={latch.is_set()} {latch.info or ''}")
+print(
+    f"  {w.fps:.0f} pictures/s, {w.process_ms:.0f} ms to process each, picture {size/1000:.0f} kB, palm now={w.palm}, stopped={latch.is_set()} {latch.info or ''}"
+)
 w.stop()
 import sounddevice as sd
+
 rec = sd.rec(int(16000 * 2), samplerate=16000, channels=1, dtype="float32")
 sd.wait()
-print(f"microphone: {len(rec)} samples, average level {np.sqrt((rec**2).mean()):.5f}, peak {np.abs(rec).max():.4f}")
+print(
+    f"microphone: {len(rec)} samples, average level {np.sqrt((rec**2).mean()):.5f}, peak {np.abs(rec).max():.4f}"
+)

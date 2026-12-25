@@ -1,5 +1,6 @@
 """Checks the labels against the scene geometry only: every 'clear' command must be physically possible.
 The checker's word rules are not used, so this cannot tune the commands to them."""
+
 import json
 import sys
 from pathlib import Path

@@ -17,7 +17,7 @@ def listen(final, seconds=1.0, while_talking=""):
     tone = 0.1 * np.sin(np.arange(int(seconds * RATE)) * 0.2)
     sound = np.concatenate([np.zeros(RATE // 2), tone, np.zeros(RATE)]).astype(np.float32)
     for i in range(0, len(sound) - BLOCK, BLOCK):
-        ear.feed(sound[i:i + BLOCK])
+        ear.feed(sound[i : i + BLOCK])
     return latch, heard
 
 

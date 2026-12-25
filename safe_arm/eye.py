@@ -5,6 +5,7 @@
 The robot knows its own joints, its own shape and the furniture. It does not know where the objects are.
 The pictures come from a private copy of the simulation, so looking can never disturb the robot.
 """
+
 from __future__ import annotations
 
 import math
@@ -20,21 +21,45 @@ import numpy as np
 from .kinematics import ik, wrap
 from .scene import scene_xml
 
-SIZE = (240, 320)                 # rows, columns
-FOV = 70.0                        # degrees, top to bottom
+SIZE = (240, 320)  # rows, columns
+FOV = 70.0  # degrees, top to bottom
 LENS = f'<camera name="eye" pos="-0.034 0 0.076" xyaxes="0 -1 0 {-math.cos(math.radians(24)):.6f} 0 {math.sin(math.radians(24)):.6f}" fovy="{FOV}"/>'
-DEPTH_NOISE, DEPTH_SCALE = 0.001, 0.004        # metres, and share of the distance: about what small stereo cameras reach
-LOST, COLOUR_NOISE = 0.05, 6.0                 # share of pixels without a distance, and grey levels
-STANDS_OUT, NEAR = 0.004, 0.7                  # metres nearer than expected: something lies there. Further away it is not measured.
-MATCH = 0.9                                    # share of the pixels that must agree before the robot believes what it sees
-AWAY = -5.0                                    # metres: far below the floor, out of every picture
+# Metres, and share of the distance: about what small stereo cameras reach
+DEPTH_NOISE, DEPTH_SCALE = 0.001, 0.004
+LOST, COLOUR_NOISE = 0.05, 6.0  # share of pixels without a distance, and grey levels
+# Metres nearer than expected: something lies there. Further away it is not measured.
+STANDS_OUT, NEAR = 0.004, 0.7
+# Share of the pixels that must agree before the robot believes what it sees
+MATCH = 0.9
+AWAY = -5.0  # metres: far below the floor, out of every picture
 
-COLOURS = {"needle": (0.95, 0.72, 0.10), "gauze": (0.96, 0.96, 0.94), "clamp": (0.35, 0.37, 0.42), "vial": (0.20, 0.45, 0.85),
-           "red pen": (0.85, 0.12, 0.12), "blue pen": (0.12, 0.25, 0.85), "green pen": (0.10, 0.60, 0.25), "black pen": (0.08, 0.08, 0.09),
-           "cup": (0.92, 0.90, 0.84), "sponge": (0.93, 0.80, 0.15), "fuse": (0.85, 0.20, 0.15), "battery": (0.15, 0.55, 0.30), "crystal": (0.45, 0.35, 0.90),
-           "red cube": (0.85, 0.15, 0.13), "blue cube": (0.13, 0.30, 0.85), "green cube": (0.15, 0.65, 0.28), "yellow cube": (0.95, 0.78, 0.12),
-           "salmon": (0.95, 0.52, 0.30), "tuna": (0.72, 0.10, 0.16), "shrimp": (0.96, 0.78, 0.70), "roll": (0.10, 0.22, 0.14),
-           "ruby": (0.80, 0.05, 0.20), "gold bar": (0.95, 0.72, 0.12), "emerald": (0.05, 0.65, 0.35), "idol": (0.62, 0.42, 0.20)}
+COLOURS = {
+    "needle": (0.95, 0.72, 0.10),
+    "gauze": (0.96, 0.96, 0.94),
+    "clamp": (0.35, 0.37, 0.42),
+    "vial": (0.20, 0.45, 0.85),
+    "red pen": (0.85, 0.12, 0.12),
+    "blue pen": (0.12, 0.25, 0.85),
+    "green pen": (0.10, 0.60, 0.25),
+    "black pen": (0.08, 0.08, 0.09),
+    "cup": (0.92, 0.90, 0.84),
+    "sponge": (0.93, 0.80, 0.15),
+    "fuse": (0.85, 0.20, 0.15),
+    "battery": (0.15, 0.55, 0.30),
+    "crystal": (0.45, 0.35, 0.90),
+    "red cube": (0.85, 0.15, 0.13),
+    "blue cube": (0.13, 0.30, 0.85),
+    "green cube": (0.15, 0.65, 0.28),
+    "yellow cube": (0.95, 0.78, 0.12),
+    "salmon": (0.95, 0.52, 0.30),
+    "tuna": (0.72, 0.10, 0.16),
+    "shrimp": (0.96, 0.78, 0.70),
+    "roll": (0.10, 0.22, 0.14),
+    "ruby": (0.80, 0.05, 0.20),
+    "gold bar": (0.95, 0.72, 0.12),
+    "emerald": (0.05, 0.65, 0.35),
+    "idol": (0.62, 0.42, 0.20),
+}
 
 
 @dataclass
@@ -45,7 +70,8 @@ class Seen:
     z: float
     yaw: float
     pixels: int
-    match: float                  # 1 means that the drawn guess covers exactly the same pixels as the real picture
+    # 1 means that the drawn guess covers exactly the same pixels as the real picture
+    match: float
 
 
 def rotate(v: np.ndarray, yaw: float) -> np.ndarray:
@@ -58,12 +84,12 @@ def quarter(a: float) -> float:
 
 
 class Outline(NamedTuple):
-    centre: np.ndarray            # of the smallest rectangle around it
-    middle: np.ndarray            # of all its points
+    centre: np.ndarray  # of the smallest rectangle around it
+    middle: np.ndarray  # of all its points
     turn: float
-    long: bool                    # clearly longer than wide
+    long: bool  # clearly longer than wide
     top: float
-    lean: np.ndarray              # which way it is heavier
+    lean: np.ndarray  # which way it is heavier
 
 
 def distance(lab: np.ndarray, c: np.ndarray) -> np.ndarray:
@@ -76,7 +102,14 @@ def outline(p: np.ndarray) -> Outline:
     p = p[~np.isnan(p[:, 0])]
     (cx, cy), (a, b), turn = cv2.minAreaRect(p[:, :2].astype(np.float32) * 1000)
     centre, middle = np.array([cx, cy]) / 1000, p[:, :2].mean(axis=0)
-    return Outline(centre, middle, wrap(math.radians(turn + (90 if b > a else 0))), max(a, b) > 1.35 * min(a, b), float(np.percentile(p[:, 2], 80)), middle - centre)
+    return Outline(
+        centre,
+        middle,
+        wrap(math.radians(turn + (90 if b > a else 0))),
+        max(a, b) > 1.35 * min(a, b),
+        float(np.percentile(p[:, 2], 80)),
+        middle - centre,
+    )
 
 
 def agree(sightings: list[Seen]) -> dict[str, Seen]:
@@ -85,7 +118,10 @@ def agree(sightings: list[Seen]) -> dict[str, Seen]:
     for name in {s.name for s in sightings}:
         mine = [s for s in sightings if s.name == name]
         close = lambda a: [s for s in mine if math.dist((s.x, s.y, s.z), (a.x, a.y, a.z)) < 0.01]
-        out[name] = max(max((close(s) for s in mine), key=lambda g: sum(s.match - 0.7 for s in g)), key=lambda s: s.match)
+        out[name] = max(
+            max((close(s) for s in mine), key=lambda g: sum(s.match - 0.7 for s in g)),
+            key=lambda s: s.match,
+        )
     return out
 
 
@@ -104,13 +140,17 @@ class Eye:
                 m.geom_rgba[g] = (*COLOURS[name], 1)
                 m.geom_matid[g] = -1
         for g in (scene.zone,):
-            m.geom_rgba[g, 3] = 0                          # the red box is a rule, not a thing
+            m.geom_rgba[g, 3] = 0  # the red box is a rule, not a thing
         self.r = mujoco.Renderer(m, *SIZE)
         f = SIZE[0] / 2 / math.tan(math.radians(FOV / 2))
-        v, u = np.mgrid[0:SIZE[0], 0:SIZE[1]]
-        self.rays = np.stack([(u + 0.5 - SIZE[1] / 2) / f, -(v + 0.5 - SIZE[0] / 2) / f, -np.ones(SIZE)], -1)      # metres sideways for one metre ahead
+        v, u = np.mgrid[0 : SIZE[0], 0 : SIZE[1]]
+        # Metres sideways for one metre ahead
+        self.rays = np.stack(
+            [(u + 0.5 - SIZE[1] / 2) / f, -(v + 0.5 - SIZE[0] / 2) / f, -np.ones(SIZE)], -1
+        )
         self.cam = m.camera("eye").id
-        self.owner = np.full(m.ngeom + 1, -1)              # which thing a drawn part belongs to; the last entry is for "nothing"
+        # Which thing a drawn part belongs to; the last entry is for "nothing"
+        self.owner = np.full(m.ngeom + 1, -1)
         for i, geoms in enumerate(scene.obj_geoms.values()):
             self.owner[list(geoms)] = i
         self.known = self._learn()
@@ -131,9 +171,17 @@ class Eye:
             z = self.scene.objects[name].rest_z
             ids, points = self._imagine(start, {name: (*spot, z, 0.0)})
             b = outline(points[ids == i])
-            light = cv2.cvtColor(self._shoot(False), cv2.COLOR_RGB2LAB)[ids == i]      # its colour in this light
-            out[name] = dict(centre=rotate(b.centre - spot, -b.turn), turn=b.turn, long=b.long, top=b.top - z, lean=rotate(b.lean, -b.turn),
-                             size=1.2 * float(np.ptp(points[ids == i][:, :2], axis=0).max()), lab=np.median(light, axis=0).astype(np.float32))
+            # Its colour in this light
+            light = cv2.cvtColor(self._shoot(False), cv2.COLOR_RGB2LAB)[ids == i]
+            out[name] = dict(
+                centre=rotate(b.centre - spot, -b.turn),
+                turn=b.turn,
+                long=b.long,
+                top=b.top - z,
+                lean=rotate(b.lean, -b.turn),
+                size=1.2 * float(np.ptp(points[ids == i][:, :2], axis=0).max()),
+                lab=np.median(light, axis=0).astype(np.float32),
+            )
         return out
 
     def _place(self) -> None:
@@ -149,17 +197,23 @@ class Eye:
 
     def picture(self, qpos: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(colour, measured distance, expected distance). Distances run along the camera's axis; lost pixels are 0."""
-        m, d = self.model, self.data
+        d = self.data
         d.qpos[:] = qpos
         self._place()
         colour, depth = self._shoot(False), self._shoot(True)
-        for a in self.scene.obj_q.values():                # the same view without the loose objects
+        for a in self.scene.obj_q.values():  # the same view without the loose objects
             d.qpos[a + 2] = AWAY
         self._place()
         expected = self._shoot(True)
         depth = depth + self.rng.normal(0, 1, SIZE) * (DEPTH_NOISE + DEPTH_SCALE * depth)
         depth[self.rng.random(SIZE) < LOST] = 0
-        return np.clip(colour + self.rng.normal(0, COLOUR_NOISE, colour.shape), 0, 255).astype(np.uint8), depth, expected
+        return (
+            np.clip(colour + self.rng.normal(0, COLOUR_NOISE, colour.shape), 0, 255).astype(
+                np.uint8
+            ),
+            depth,
+            expected,
+        )
 
     def _pieces(self, qpos: np.ndarray) -> list[tuple[str, np.ndarray, np.ndarray]]:
         """The loose things in one picture, told apart by colour: (name, its pixels, the measured point behind every pixel)."""
@@ -171,37 +225,64 @@ class Eye:
             return []
         points = self._points(depth)
         points[depth <= 0] = np.nan
-        self.seen_lab = lab = cv2.cvtColor(cv2.GaussianBlur(colour, (3, 3), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
+        self.seen_lab = lab = cv2.cvtColor(
+            cv2.GaussianBlur(colour, (3, 3), 0), cv2.COLOR_RGB2LAB
+        ).astype(np.float32)
         who, best = np.zeros(SIZE, np.int32), np.full(SIZE, 1e9, np.float32)
         for i, c in enumerate(k["lab"] for k in self.known.values()):
             off = distance(lab, c)
             who[off < best], best = i, np.minimum(best, off)
         out = []
         for i, name in enumerate(self.scene.objects):
-            count, label, stats, _ = cv2.connectedComponentsWithStats(((who == i) & stands).astype(np.uint8), connectivity=8)
+            count, label, stats, _ = cv2.connectedComponentsWithStats(
+                ((who == i) & stands).astype(np.uint8), connectivity=8
+            )
             if count < 2:
                 continue
             k = 1 + int(stats[1:, cv2.CC_STAT_AREA].argmax())
             if stats[k, cv2.CC_STAT_AREA] < 40:
                 continue
-            mask = label == k                              # the biggest piece, and smaller ones close by: thin parts can come out broken
-            near = np.linalg.norm(np.nan_to_num(points[..., :2], nan=9.0) - np.nanmean(points[mask][:, :2], axis=0), axis=-1) < self.known[name]["size"]
+            # The biggest piece, and smaller ones close by: thin parts can come out broken
+            mask = label == k
+            near = (
+                np.linalg.norm(
+                    np.nan_to_num(points[..., :2], nan=9.0)
+                    - np.nanmean(points[mask][:, :2], axis=0),
+                    axis=-1,
+                )
+                < self.known[name]["size"]
+            )
             for j in range(1, count):
                 if j != k and stats[j, cv2.CC_STAT_AREA] >= 5 and near[label == j].mean() > 0.8:
                     mask |= label == j
             rows, cols = np.nonzero(mask)
-            if cols.min() > 1 and rows.min() > 1 and cols.max() < SIZE[1] - 2 and rows.max() < SIZE[0] - 2:      # not cut off by the edge of the picture
+            # Not cut off by the edge of the picture
+            if (
+                cols.min() > 1
+                and rows.min() > 1
+                and cols.max() < SIZE[1] - 2
+                and rows.max() < SIZE[0] - 2
+            ):
                 out.append((name, mask, points))
         return out
 
     def _stands(self, depth: np.ndarray) -> np.ndarray:
         """The pixels that are clearly nearer than the empty table, more than the sensor's noise. Its own fingers do not count."""
         fingers = cv2.dilate((self.expected < 0.13).astype(np.uint8), np.ones((5, 5))) > 0
-        up = (depth > 0.03) & (depth < NEAR) & (depth < self.expected - STANDS_OUT - 2 * DEPTH_SCALE * depth) & ~fingers
-        return cv2.medianBlur(up.astype(np.uint8), 5) > 0      # single noisy pixels go away, and so do parts thinner than three pixels
+        up = (
+            (depth > 0.03)
+            & (depth < NEAR)
+            & (depth < self.expected - STANDS_OUT - 2 * DEPTH_SCALE * depth)
+            & ~fingers
+        )
+        # Single noisy pixels go away, and so do parts thinner than three pixels
+        return cv2.medianBlur(up.astype(np.uint8), 5) > 0
 
     def _points(self, depth: np.ndarray) -> np.ndarray:
-        return self.data.cam_xpos[self.cam] + (self.rays * depth[..., None]) @ self.data.cam_xmat[self.cam].reshape(3, 3).T
+        return (
+            self.data.cam_xpos[self.cam]
+            + (self.rays * depth[..., None]) @ self.data.cam_xmat[self.cam].reshape(3, 3).T
+        )
 
     def _imagine(self, qpos: np.ndarray, at: dict) -> tuple[np.ndarray, np.ndarray]:
         """What the camera would see if the things lay there: (number of the thing in every pixel or -1, points)."""
@@ -209,7 +290,7 @@ class Eye:
         d.qpos[:] = qpos
         for name, a in self.scene.obj_q.items():
             x, y, z, yaw = at.get(name, (0, 0, AWAY, 0))
-            d.qpos[a:a + 7] = (x, y, z, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
+            d.qpos[a : a + 7] = (x, y, z, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
         self._place()
         self.r.enable_segmentation_rendering()
         self.r.update_scene(d, "eye")
@@ -217,7 +298,8 @@ class Eye:
         self.r.disable_segmentation_rendering()
         geom = np.where(ids[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM), ids[..., 0], -1)
         depth = self._shoot(True)
-        self.whole = self.owner[geom]                          # with the parts that are too flat or thin to stand out
+        # With the parts that are too flat or thin to stand out
+        self.whole = self.owner[geom]
         return np.where(self._stands(depth), self.whole, -1), self._points(depth)
 
     def find(self, qpos: np.ndarray) -> list[Seen]:
@@ -230,32 +312,49 @@ class Eye:
         seen = None
         for name, mask, seen in self._pieces(qpos):
             k, b = self.known[name], outline(seen[mask])
+
             def guess(turn):
                 yaw = wrap(turn - k["turn"])
-                return *(b.centre - rotate(k["centre"], turn)), b.top - k["top"], yaw if k["long"] else quarter(yaw)      # a square looks the same after every quarter turn
+                # A square looks the same after every quarter turn
+                return (
+                    *(b.centre - rotate(k["centre"], turn)),
+                    b.top - k["top"],
+                    yaw if k["long"] else quarter(yaw),
+                )
+
             real[name], at[name], back[name] = (mask, b), guess(b.turn), guess(b.turn + math.pi)
         if not real:
             self.shown = self.colour
             return []
 
-        if long := [n for n in real if self.known[n]["long"]]:      # long things can lie either way round: draw both and compare the colours
+        # Long things can lie either way round: draw both and compare the colours
+        if long := [n for n in real if self.known[n]["long"]]:
             looks = []
             for side in (at, back):
                 self._imagine(qpos, side)
                 looks.append(self.whole)
             for n in long:
                 one, two = ((w == order.index(n)) for w in looks)
-                off = cv2.erode(np.sqrt(distance(self.seen_lab, self.known[n]["lab"])), np.ones((5, 5)))      # a near miss of a thin tip counts too
-                if (one & ~two).any() and (two & ~one).any() and off[two & ~one].mean() < off[one & ~two].mean():
+                # A near miss of a thin tip counts too
+                off = cv2.erode(
+                    np.sqrt(distance(self.seen_lab, self.known[n]["lab"])), np.ones((5, 5))
+                )
+                if (
+                    (one & ~two).any()
+                    and (two & ~one).any()
+                    and off[two & ~one].mean() < off[one & ~two].mean()
+                ):
                     at[n] = back[n]
         out: dict[str, Seen] = {}
         outlines: dict[str, np.ndarray] = {}
         for _ in range(4):
             ids, points = self._imagine(qpos, at)
-            agrees = np.abs(np.nan_to_num(seen - points, nan=0.0)).max(-1) < 0.006        # the measured surface is where the drawn one is
+            # The measured surface is where the drawn one is
+            agrees = np.abs(np.nan_to_num(seen - points, nan=0.0)).max(-1) < 0.006
             for name, (label, _) in real.items():
                 drawn = ids == order.index(name)
-                mask = label | drawn & agrees                # the shaded side of a thing can have the colour of another one
+                # The shaded side of a thing can have the colour of another one
+                mask = label | drawn & agrees
                 match = float((drawn & mask).sum() / max(1, (drawn | mask).sum()))
                 if name not in out or match > out[name].match:
                     out[name] = Seen(name, *map(float, at[name]), int(mask.sum()), match)
@@ -265,13 +364,17 @@ class Eye:
                 b, g, (x, y, z, yaw) = outline(seen[mask]), outline(points[drawn]), at[name]
                 dx, dy = b.middle - g.middle
                 spin = quarter(b.turn - g.turn) if b.long == g.long else 0.0
-                rise = (seen[..., 2] - points[..., 2])[mask & drawn & ~np.isnan(seen[..., 0])]      # only pixels that have a distance
+                # Only pixels that have a distance
+                rise = (seen[..., 2] - points[..., 2])[mask & drawn & ~np.isnan(seen[..., 0])]
                 dz = np.median(rise) if len(rise) else b.top - g.top
                 at[name] = (x + dx, y + dy, z + dz, wrap(yaw + (spin if abs(spin) < 0.35 else 0.0)))
         found = [s for s in out.values() if s.match > MATCH]
-        self.shown = self.colour.copy()                          # the picture with an outline around everything that was recognised
+        # The picture with an outline around everything that was recognised
+        self.shown = self.colour.copy()
         for s in found:
-            edge, _ = cv2.findContours(outlines[s.name].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            edge, _ = cv2.findContours(
+                outlines[s.name].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            )
             cv2.drawContours(self.shown, edge, -1, (60, 235, 170), 2)
         return found
 
@@ -286,7 +389,7 @@ class Lookout:
         self._jobs: queue.Queue = queue.Queue()
         self._thread: threading.Thread | None = None
         self.sightings: list[Seen] = []
-        self.names: list[str] = []                 # what the newest picture shows
+        self.names: list[str] = []  # what the newest picture shows
         self.jpeg, self.pictures, self.error = b"", 0, ""
 
     @property
@@ -313,7 +416,13 @@ class Lookout:
         while (job := self._jobs.get()) is not None:
             try:
                 if not isinstance(job, np.ndarray):
-                    self.sightings, self.names, self.pictures, self.error, self.jpeg = [], [], 0, "", b""
+                    self.sightings, self.names, self.pictures, self.error, self.jpeg = (
+                        [],
+                        [],
+                        0,
+                        "",
+                        b"",
+                    )
                     if eye is None or eye.scene is not job:
                         if eye:
                             eye.close()
@@ -324,7 +433,8 @@ class Lookout:
                     self.sightings += seen
                     self.names, self.pictures = [s.name for s in seen], self.pictures + 1
                     self.jpeg = cv2.imencode(".jpg", eye.shown[:, :, ::-1])[1].tobytes()
-            except Exception as e:                 # for example a computer without 3D graphics: the robot says so and goes on
+            # For example a computer without 3D graphics: the robot says so and goes on
+            except Exception as e:
                 self.error = str(e) or type(e).__name__
             finally:
                 self._jobs.task_done()

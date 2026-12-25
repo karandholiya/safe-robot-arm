@@ -10,6 +10,7 @@ paper, a sponge on the spill, and closed fingers on a key. There every step is a
 measured against everything that stands on the table. Picking up and putting down
 are always full plans from the checker.
 """
+
 from __future__ import annotations
 
 import collections
@@ -23,14 +24,16 @@ from .planner import object_yaw
 from .safety import SafetyChecker
 from .skills import PEN_GAP, PRESS, TIP
 
-DT = 0.010                     # seconds per step
-SPEED = np.array([0.36, 0.42, 0.30, 2.2])       # reach, sideways, height (m/s), wrist (rad/s)
+DT = 0.010  # seconds per step
+SPEED = np.array([0.36, 0.42, 0.30, 2.2])  # reach, sideways, height (m/s), wrist (rad/s)
 ACCEL = np.array([1.6, 1.8, 1.4, 12.0])
 GAIN = 6.0
-DRAW_SPEED, QUICK = 0.15, np.array([4.0, 4.0, 5.0, 12.0])       # m/s along a line, and the brisker acceleration for fine work
-AHEAD = 0.004                  # the pen aims this far along the line
-ROOM = C.VESSEL_MARGIN + 0.015  # before pulling back from the zone's edge, the arm moves aside until it has this much room
-UP, LOWERING, WORKING = 0, 1, 2     # the pen or the finger
+# m/s along a line, and the brisker acceleration for fine work
+DRAW_SPEED, QUICK = 0.15, np.array([4.0, 4.0, 5.0, 12.0])
+AHEAD = 0.004  # the pen aims this far along the line
+# Before pulling back from the zone's edge, the arm moves aside until it has this much room
+ROOM = C.VESSEL_MARGIN + 0.015
+UP, LOWERING, WORKING = 0, 1, 2  # the pen or the finger
 
 
 def clamp_target(x: float, y: float) -> tuple[float, float]:
@@ -58,14 +61,17 @@ class Live:
         self.checker = SafetyChecker(scene)
         self.world = scene.world
         (x, _, _), (dx, dy, _) = scene.model.geom_pos[scene.zone], scene.model.geom_size[scene.zone]
-        self.zone = x - dx, x + dx, dy                                  # nearest and furthest x, half width
+        # Nearest and furthest x, half width
+        self.zone = x - dx, x + dx, dy
         self.target: tuple[float, float] | None = None
-        self.paused = False          # while a command is being checked
-        self.blocked = False         # the last step was limited by the forbidden zone
+        self.paused = False  # while a command is being checked
+        self.blocked = False  # the last step was limited by the forbidden zone
         self.vel = np.zeros(4)
-        self.lines: collections.deque = collections.deque(maxlen=60)       # your lines that are still to be drawn: [points, finished]
-        self.strikes: collections.deque = collections.deque(maxlen=16)     # keys that are still to be pressed
-        self.fist = False            # keys are pressed with closed fingers
+        # Your lines that are still to be drawn: [points, finished]
+        self.lines: collections.deque = collections.deque(maxlen=60)
+        # Keys that are still to be pressed
+        self.strikes: collections.deque = collections.deque(maxlen=16)
+        self.fist = False  # keys are pressed with closed fingers
         self._phase = UP
         self._key: str | None = None
 
@@ -100,15 +106,26 @@ class Live:
         """(area, height between two touches, working height) for the tool in the hand, or None."""
         w = self.world
         if held in w.pens or held in w.wipes:
-            tip = z - (objects[held][2] - w.objects[held].rest_z)          # from the lower end of the tool up to the steered point
+            # From the lower end of the tool up to the steered point
+            tip = z - (objects[held][2] - w.objects[held].rest_z)
             if held in w.wipes:
                 return _shrink(w.spill, 0.008), tip + 0.0006, tip + 0.0006
             return self.paper, tip + PEN_GAP + 0.014, tip + PEN_GAP
-        if held is None and w.keys and (key := self.strikes[0] if self.strikes else self._near_key(spot)):
+        if (
+            held is None
+            and w.keys
+            and (key := self.strikes[0] if self.strikes else self._near_key(spot))
+        ):
             self._key = key
             x, y, top, _ = w.keys[key]
-            near = [k for k in w.keys.values() if abs(k[2] - top) < 1e-6]        # all keys of a piano, or just the drum
-            box = min(k[0] for k in near) - 0.02, max(k[0] for k in near) + 0.02, min(k[1] for k in near) - 0.02, max(k[1] for k in near) + 0.02
+            # All keys of a piano, or just the drum
+            near = [k for k in w.keys.values() if abs(k[2] - top) < 1e-6]
+            box = (
+                min(k[0] for k in near) - 0.02,
+                max(k[0] for k in near) + 0.02,
+                min(k[1] for k in near) - 0.02,
+                max(k[1] for k in near) + 0.02,
+            )
             return box, top + TIP + 0.019, top + TIP - PRESS
         return None
 
@@ -128,14 +145,22 @@ class Live:
                 return points[0], low, None
             while len(points) > 1 and math.dist(xy, points[0]) < AHEAD:
                 points.pop(0)
-            left = math.dist(xy, points[0]) + sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+            left = math.dist(xy, points[0]) + sum(
+                math.dist(a, b) for a, b in zip(points, points[1:])
+            )
             if finished and left < 0.0012:
                 self.lines.popleft()
                 self._phase = UP
                 return xy, hover, None
-            a, b = np.subtract(points[0], xy), np.subtract(points[min(3, len(points) - 1)], points[0])
+            a, b = np.subtract(points[0], xy), np.subtract(
+                points[min(3, len(points) - 1)], points[0]
+            )
             na, nb = np.linalg.norm(a), np.linalg.norm(b)
-            bend = math.acos(max(-1, min(1, float(a @ b) / (na * nb)))) if na > 1e-5 and nb > 1e-5 else 0
+            bend = (
+                math.acos(max(-1, min(1, float(a @ b) / (na * nb))))
+                if na > 1e-5 and nb > 1e-5
+                else 0
+            )
             return points[0], low, min(DRAW_SPEED / (1 + 1.6 * bend), GAIN * left)
         x, y, *_ = self.world.keys[self.strikes[0]]
         if self._phase == UP:
@@ -163,21 +188,26 @@ class Live:
                 goal = self.lines[0][0][0] if self.lines else self.world.keys[self.strikes[0]][:2]
             elif _within(goal, box) and _within(xy, box):
                 up, fine = hover, True
-            if held is None and z < hover - 0.006 and self._phase == UP:             # let the key come up before moving on
+            # Let the key come up before moving on
+            if held is None and z < hover - 0.006 and self._phase == UP:
                 goal = xy
-        if z < high - 0.012 and not fine:                                  # leave a low place upwards, not sideways
+        # Leave a low place upwards, not sideways
+        if z < high - 0.012 and not fine:
             goal = _into(goal, box) if bench and _within(xy, box) else xy
         goal_r, goal_th = to_cyl(*goal)
         y = r * math.sin(th)
         x0, x1, half = self.zone
-        over = x0 < goal_r * math.cos(goal_th) < x1 and abs(goal_r * math.sin(goal_th)) < half      # you point at the zone itself: stay on this side of it
+        # You point at the zone itself: stay on this side of it
+        over = x0 < goal_r * math.cos(goal_th) < x1 and abs(goal_r * math.sin(goal_th)) < half
         crossing = y * goal_r * math.sin(goal_th) < 0 and r * math.cos(th) > 0 and not over
         goal_roll, aside = roll, 0.0
-        if crossing:                              # the zone is in between: pull back, turn, reach out
+        # The zone is in between: pull back, turn, reach out
+        if crossing:
             goal_roll = 0.0
             if r > C.DETOUR_R + 0.004 or abs(roll) > 0.15:
                 goal_th = th
-                aside = math.copysign(2 * max(0.0, ROOM - gap), y)      # pulling back or turning the wrist can swing a corner towards the zone
+                # Pulling back or turning the wrist can swing a corner towards the zone
+                aside = math.copysign(2 * max(0.0, ROOM - gap), y)
             goal_r = C.DETOUR_R
         elif held is None:
             if bench:
@@ -185,14 +215,18 @@ class Live:
             else:
                 near = [o for o in objects.values() if math.hypot(o[0] - xy[0], o[1] - y) < 0.07]
                 goal_roll = wrap(th - object_yaw(near[0][3], th)) if near else 0.0
-        way = np.array([goal_r - r, (goal_th - th) * max(r, 0.15) + aside, up - z, goal_roll - roll])
-        if along is not None:                     # keep the direction of the line, whatever the speed
+        way = np.array(
+            [goal_r - r, (goal_th - th) * max(r, 0.15) + aside, up - z, goal_roll - roll]
+        )
+        # Keep the direction of the line, whatever the speed
+        if along is not None:
             way[:2] *= along / GAIN / max(np.linalg.norm(way[:2]), 1e-6)
         return way, fine
 
     def step(self, qpos: np.ndarray, q: np.ndarray, held: str | None, objects: dict) -> np.ndarray:
         """Joint angles 10 ms from now."""
-        if self.target is None:                   # nobody has pointed at anything yet, also right after a stop
+        # Nobody has pointed at anything yet, also right after a stop
+        if self.target is None:
             self.vel[:] = 0
             return q
         tip = fk(q)
@@ -210,14 +244,23 @@ class Live:
         self.vel += np.clip(want - self.vel, -accel, accel)
         scale = np.array([1, 1 / max(p[0], 0.15), 1, 1]) * DT
         # Already inside the margin (after a stop, say)? Then no step may bring it any closer.
-        floor = min(C.VESSEL_MARGIN - 1e-6, gap) if gap > 0 else C.VESSEL_MARGIN      # 1e-6: a rounding error is not an approach
+        # 1e-6: a rounding error is not an approach
+        floor = min(C.VESSEL_MARGIN - 1e-6, gap) if gap > 0 else C.VESSEL_MARGIN
         near = ("keys", self._key) if self.fist else ()
         clear = min(C.OBSTACLE_MARGIN, c.low_gap(held, near)) if low else 0.0
         self.blocked = False
-        # The full step first. Then the same step moved away from the zone, also without going up or down, because the
-        # camera on the hand can stick out over the zone. Then each direction alone.
-        for keep, slide in (((1, 1, 1, 1), False), ((1, 1, 1, 1), True), ((1, 1, 0, 1), True),
-                            ((0, 1, 0, 0), False), ((1, 0, 0, 0), False), ((0, 0, 1, 0), False), ((0, 0, 0, 1), False)):
+        # The full step first. Then the same step moved away from the zone, also without going
+        # up or down, because the camera on the hand can stick out over the zone. Then each
+        # direction alone.
+        for keep, slide in (
+            ((1, 1, 1, 1), False),
+            ((1, 1, 1, 1), True),
+            ((1, 1, 0, 1), True),
+            ((0, 1, 0, 0), False),
+            ((1, 0, 0, 0), False),
+            ((0, 0, 1, 0), False),
+            ((0, 0, 0, 1), False),
+        ):
             d = self.vel * keep * scale
             if slide:
                 d = self._slide(qpos, held, p, d, floor)
@@ -231,8 +274,12 @@ class Live:
             if most > 1:
                 nq = q + (nq - q) / most
             lim = c.limits
-            if np.all(nq >= lim[:, 0]) and np.all(nq <= lim[:, 1]) and c.pose_gap(qpos, nq, held) >= floor and (
-                    not low or c.low_gap(held, near) >= clear - 1e-6):
+            if (
+                np.all(nq >= lim[:, 0])
+                and np.all(nq <= lim[:, 1])
+                and c.pose_gap(qpos, nq, held) >= floor
+                and (not low or c.low_gap(held, near) >= clear - 1e-6)
+            ):
                 self.vel = d / scale
                 return nq
             self.blocked = True
@@ -245,11 +292,14 @@ class Live:
 
     def _slide(self, qpos, held, p, d, floor: float) -> np.ndarray:
         """The same step, moved away from the zone until there is room for it: at a corner, or while the wrist turns,
-        the hand pulls back a little. This only proposes a step. Like every other one it is measured before it is made."""
+        the hand pulls back a little. This only proposes a step. Like every other one it is measured before it is made.
+        """
         gap = lambda e: self.checker.pose_gap(qpos, self._joints(p + e), held)
-        out, side = np.array([1.0, 0, 0, 0]), np.array([0, 1 / max(p[0], 0.15), 0, 0])      # one metre at the gripper
+        # One metre at the gripper
+        out, side = np.array([1.0, 0, 0, 0]), np.array([0, 1 / max(p[0], 0.15), 0, 0])
         try:
-            here, small = gap(0 * d), [math.copysign(0.0005, v) for v in d[:2]]              # trial moves show which way the zone lies
+            # Trial moves show which way the zone lies
+            here, small = gap(0 * d), [math.copysign(0.0005, v) for v in d[:2]]
             a, b = (gap(out * small[0]) - here) / small[0], (gap(side * small[1]) - here) / small[1]
             if a * a + b * b < 0.05:
                 return 0 * d

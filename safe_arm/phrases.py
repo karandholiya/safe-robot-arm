@@ -6,10 +6,16 @@ stands the form it needs: {a:le} -> "la pince", {a:du} -> "de la pince",
 {n} is a number, {w} a place ("in the tray"), {l} a list, {c} a command and
 {x} another message. {q} is copied without any change.
 """
+
 from __future__ import annotations
 
-# English name -> French, Spanish (each with its gender) and Hindi (direct form | form before a postposition).
-NAMES = {k: v for k, *v in (line.split(" = ")[0:1] + [s.strip() for s in line.split(" = ")[1].split(";")] for line in """
+# English name -> French, Spanish (each with its gender) and Hindi (direct form | form before a
+# postposition).
+NAMES = {
+    k: v
+    for k, *v in (
+        line.split(" = ")[0:1] + [s.strip() for s in line.split(" = ")[1].split(";")]
+        for line in """
 needle = f:aiguille; f:aguja; सुई
 gauze = f:compresse; f:gasa; पट्टी
 clamp = f:pince; f:pinza; चिमटी
@@ -52,6 +58,7 @@ green pen = m:stylo vert; m:bolígrafo verde; हरा पेन|हरे प�
 black pen = m:stylo noir; m:bolígrafo negro; काला पेन|काले पेन
 pen = m:stylo; m:bolígrafo; पेन
 pen stand = m:porte-stylos; m:portalápices; पेन स्टैंड
+stand = m:porte-stylos; m:portalápices; पेन स्टैंड
 old scroll = m:vieux parchemin; m:pergamino antiguo; पुराना ग्रंथ|पुराने ग्रंथ
 scroll = m:parchemin; m:pergamino; ग्रंथ
 paper = m:papier; m:papel; काग़ज़
@@ -116,10 +123,16 @@ back = :en arrière; :hacia atrás; पीछे
 up = :vers le haut; :hacia arriba; ऊपर
 down = :vers le bas; :hacia abajo; नीचे
 nothing that can be picked up = :rien à prendre; :nada que coger; उठाने लायक कुछ नहीं
-""".strip().splitlines())}
+""".strip().splitlines()
+    )
+}
 
 # What the robot can or cannot do, as verbs in a list: French, Spanish, Hindi.
-VERBS = {k: v for k, *v in (line.split(" = ")[0:1] + [s.strip() for s in line.split(" = ")[1].split(";")] for line in """
+VERBS = {
+    k: v
+    for k, *v in (
+        line.split(" = ")[0:1] + [s.strip() for s in line.split(" = ")[1].split(";")]
+        for line in """
 pick = prendre; coger; उठाना
 pick up = prendre; coger; उठाना
 place = poser; poner; रखना
@@ -167,9 +180,12 @@ insert = insérer; insertar; घुसाना
 slice = trancher; cortar; काटना
 kick = donner un coup; patear; लात मारना
 shake = secouer; agitar; झटकना
-""".strip().splitlines())}
+""".strip().splitlines()
+    )
+}
 
-# English message -> French, Spanish, Hindi. The tests check that every message in the program is here.
+# English message -> French, Spanish, Hindi. The tests check that every message in the program is
+# here.
 SAY = [tuple(s.strip() for s in block.strip().splitlines()) for block in """
 I have not found the {a} with my camera. Say: scan the table.
 Je n'ai pas trouvé {a:le} avec ma caméra. Dis : scanne la table.
@@ -1319,8 +1335,10 @@ demasiado cerca de la zona prohibida
 """.strip().split("\n\n"))}
 
 # ---------------------------------------------------------------- what people say
-# Names and other words for things: English name = French, Spanish, Hindi (also in Latin letters). A word with two
-# meanings goes to the one that exists in the open scene ("vaso" is the vessel in the theatre and the glass in the bar).
+# Names and other words for things: English name = French, Spanish, Hindi (also in Latin letters).
+# A word with two
+# meanings goes to the one that exists in the open scene ("vaso" is the vessel in the theatre and
+# the glass in the bar).
 READ_NAMES = """
 needle = aiguille, seringue; aguja, jeringa, jeringuilla; सुई, सूई, सिरिंज, इंजेक्शन, sui, suee, soi
 gauze = compresse, gaze, pansement; gasa, compresa, venda; पट्टी, गॉज, रूई, patti, gaaz
@@ -1396,7 +1414,8 @@ scale = gamme; escala; सरगम, sargam
 READ_KEYS = "do C, ut C, re D, mi E, fa F, sol G, la A, si B; do C, re D, mi E, fa F, sol G, la A, si B; सा C, रे D, ग F_, गा E, ग E, म F, मा F, प G, पा G, ध A, धा A, नि B, sa C, re D, ga E, ma F, pa G, dha A, ni B"
 
 # Verbs and small words. "=" gives the English; a language's own part is after its name.
-READ_WORDS = {"fr": """
+READ_WORDS = {
+    "fr": """
 V pick up = prends prenez prendre prenne attrape attrapez attraper saisis saisissez saisir ramasse ramassez ramasser souleve soulevez soulever recupere recuperez recuperer leve levez lever empoigne cherche va_chercher
 V put = mets mettez mettre pose posez poser place placez placer depose deposez deposer installe installez installer branche branchez brancher empile empilez empiler sers servez servir trempe trempez tremper plonge plongez plonger range rangez ranger ajoute ajoutez ajouter remets remettez remettre repose reposez reposer glisse glissez glisser lache lachez lacher laisse laissez laisser
 V move = bouge bougez bouger deplace deplacez deplacer amene amenez amener emmene emmenez emmener porte portez porter apporte apportez apporter transporte transportez transporter passe passez passer approche approchez approcher
@@ -1481,7 +1500,8 @@ W audience = public tout_le_monde
 W time = heure
 W weather = temps meteo
 X = le la les l un une des du de d me m te t se s nous vous tu toi moi lui leur s_il_te_plait s_il_vous_plait stp svp merci_de peux pouvez pourrais pourriez veux voudrais voulez il faut dois est_ce_que maintenant vite un_peu doucement petit_peu robot alors bien donc ici la_bas voila allez_y vas_y ton ta tes mon ma mes ce cette ces cet y en que aimerais j_aimerais peux_tu
-""", "es": """
+""",
+    "es": """
 V pick up = coge coja coger cojas agarra agarre agarrar agarres toma tome tomar tomes levanta levante levantar recoge recoja recoger sujeta sujete sujetar alza alzar atrapa atrapar busca trae_la
 V put = pon ponga poner pongas pones coloca coloque colocar coloques deja deje dejar dejes deposita deposite depositar mete meta meter guarda guarde guardar sirve sirva servir moja moje mojar sumerge sumergir apila apile apilar conecta conecte conectar enchufa enchufar instala instalar devuelve devuelva devolver suelta suelte soltar anade anadir
 V move = mueve mueva mover muevas lleva lleve llevar lleves traslada trasladar pasa pase pasar acerca acerque acercar transporta transportar arrastra desplaza trae traiga traer
@@ -1566,7 +1586,8 @@ W audience = publico gente todo_el_mundo
 W time = hora
 W weather = tiempo
 X = el la los las un una unos unas de del me te se nos os le les tu usted ti mi por_favor porfavor porfa puedes puede podrias podria quiero quisiera quieres necesito me_gustaria ahora ya rapido despacio un_poco poco robot pues entonces aqui alli ahi para para_mi que su sus tus mis lo
-""", "hi": """
+""",
+    "hi": """
 V pick up = *उठा *पकड़ *ले उठाओ पकड़ो ऊपर_उठाओ *utha *pakad *pakar le_lo lelo ले_लो
 V put = *रख *लगा *छोड़ *डुबो *डुबा *परोस *जोड़ *टिका *rakh *laga *chhod *chod *dubo *paros *jod रख_दो
 V drop = *डाल *daal *dal
@@ -1647,49 +1668,162 @@ W audience = सबको दर्शकों_को लोगों_को sa
 W time = समय टाइम
 W weather = मौसम mausam
 X = एक ek को_भी थोड़ा थोड़ी थोड़ा_सा thoda thodi कृपया प्लीज प्लीज़ please pls plz जरा zara अब ab अभी abhi तुम आप तू tum aap tu मुझे मेरे_लिए मेरा mujhe mere_liye हमें हमारे_लिए humein सकते सकता सकती sakte sakta sakti हो हैं है ho hai hain क्या kya का की के ka ki ke रोबोट robot जी ji चाहिए chahiye चाहता चाहती हूं तो to ही भी bhi अपना अपने apna apne यहां वहां yahan wahan एक_बार रंग rang वाला वाली वाले wala wali wale दिया जाए जाये
-"""}
-UNITS = {"cm": "centimetre centimetres centimetro centimetros cms सेमी सेंटीमीटर सेन्टीमीटर semi", "mm": "millimetre millimetres milimetro milimetros मिमी मिलीमीटर",
-         "m": "metre metres metro metros मीटर"}
-NUMBERS = {"fr": "zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze", "es": "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince",
-           "hi": "शून्य एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह"}
-MORE_NUMBERS = {"une": 1, "un": 1, "una": 1, "vingt": 20, "trente": 30, "veinte": 20, "treinta": 30, "छः": 6, "छे": 6, "बीस": 20, "तीस": 30, "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4,
-                "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "bees": 20}
+""",
+}
+UNITS = {
+    "cm": "centimetre centimetres centimetro centimetros cms सेमी सेंटीमीटर सेन्टीमीटर semi",
+    "mm": "millimetre millimetres milimetro milimetros मिमी मिलीमीटर",
+    "m": "metre metres metro metros मीटर",
+}
+NUMBERS = {
+    "fr": "zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze",
+    "es": "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince",
+    "hi": "शून्य एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह",
+}
+MORE_NUMBERS = {
+    "une": 1,
+    "un": 1,
+    "una": 1,
+    "vingt": 20,
+    "trente": 30,
+    "veinte": 20,
+    "treinta": 30,
+    "छः": 6,
+    "छे": 6,
+    "बीस": 20,
+    "तीस": 30,
+    "ek": 1,
+    "do": 2,
+    "teen": 3,
+    "char": 4,
+    "chaar": 4,
+    "paanch": 5,
+    "panch": 5,
+    "chhe": 6,
+    "che": 6,
+    "saat": 7,
+    "aath": 8,
+    "nau": 9,
+    "das": 10,
+    "bees": 20,
+}
 
-# Questions. The pattern is matched against the plain letters (no accents, no capitals); {it} becomes the thing that was named.
-ASKED = {"fr": (
-    (r"\b(que|quoi|qu est ce que?|quelles?|quels?)\b.*\b(sais|peux|pouvez|savez)\b.*\bfaire|\b(aide|aidez)( moi)?$|\ba quoi (tu )?sers|\btes (talents|capacites)", "what can you do"),
-    (r"\b(que|quoi|qu est ce que?|quels? objets?)\b.*\b(tiens|tenez|as|main)\b|\btu tiens (quoi|quelque chose)", "what are you holding"),
-    (r"\b(que|quoi|qu est ce que?|quels? objets?)\b.*\b(vois|voyez|voit|voir|table|y a)\b", "what do you see"),
-    (r"\b(que|quoi|qu est ce que?)\b.*\b(fais|faites|fait)\b", "what are you doing"),
-    (r"\b(quelle|combien|a quelle)\b.*\b(loin|distance|centimetres)\b", "how far is {it}"), (r"\bou\b.*\b(est|sont|trouve|trouvent|es|mis)\b|^ou \w+", "where is {it}"),
-    (r"\bpourquoi\b.*\b(arrete|stop|stoppe)", "why did you stop"), (r"\bpourquoi\b.*\b(detour|contourne|chemin|autour|passe)", "why did you go around"), (r"\bpourquoi\b", "why did you refuse"),
-    (r"\bqui (es|etes)\b|\btu es qui|\bt es qui|\bcomment (tu t appelles|t appelles tu)|\bton nom", "who are you"),
-    (r"\b(danger|dangereux|sur|surs|securise|securite)\b.*\?|\best ce (que c est )?(sur|dangereux)|\bcomment.*\b(securite|en securite)", "is it safe"),
-    (r"\bcomment (vas|allez|ca va)|\bca va\b", "how are you"), (r"\bmerci\b(?! de)|\bbravo\b|\bbien joue", "thank you"), (r"\b(quelles?|combien de) langues?", "which languages do you speak"),
-    (r"\b(reste|encore a faire|prochaine|mission|objectif)", "what is left to do"), (r"\bcomment\b.*\b(main|geste|controle|utilise|marche)", "how do i use my hand"),
-    (r"\bcomment\b.*\b(passe|etait)|\bcombien de temps|\bresultat", "how did it go"), (r"\b(vrai|reel|simulation)\b.*\b(robot|bras)?.*\?", "are you real"), (r"^(bonjour|salut|bonsoir|hello)( robot)?$", "hello")),
+# Questions. The pattern is matched against the plain letters (no accents, no capitals); {it}
+# becomes the thing that was named.
+ASKED = {
+    "fr": (
+        (
+            r"\b(que|quoi|qu est ce que?|quelles?|quels?)\b.*\b(sais|peux|pouvez|savez)\b.*\bfaire|\b(aide|aidez)( moi)?$|\ba quoi (tu )?sers|\btes (talents|capacites)",
+            "what can you do",
+        ),
+        (
+            r"\b(que|quoi|qu est ce que?|quels? objets?)\b.*\b(tiens|tenez|as|main)\b|\btu tiens (quoi|quelque chose)",
+            "what are you holding",
+        ),
+        (
+            r"\b(que|quoi|qu est ce que?|quels? objets?)\b.*\b(vois|voyez|voit|voir|table|y a)\b",
+            "what do you see",
+        ),
+        (r"\b(que|quoi|qu est ce que?)\b.*\b(fais|faites|fait)\b", "what are you doing"),
+        (r"\b(quelle|combien|a quelle)\b.*\b(loin|distance|centimetres)\b", "how far is {it}"),
+        (r"\bou\b.*\b(est|sont|trouve|trouvent|es|mis)\b|^ou \w+", "where is {it}"),
+        (r"\bpourquoi\b.*\b(arrete|stop|stoppe)", "why did you stop"),
+        (r"\bpourquoi\b.*\b(detour|contourne|chemin|autour|passe)", "why did you go around"),
+        (r"\bpourquoi\b", "why did you refuse"),
+        (
+            r"\bqui (es|etes)\b|\btu es qui|\bt es qui|\bcomment (tu t appelles|t appelles tu)|\bton nom",
+            "who are you",
+        ),
+        (
+            r"\b(danger|dangereux|sur|surs|securise|securite)\b.*\?|\best ce (que c est )?(sur|dangereux)|\bcomment.*\b(securite|en securite)",
+            "is it safe",
+        ),
+        (r"\bcomment (vas|allez|ca va)|\bca va\b", "how are you"),
+        (r"\bmerci\b(?! de)|\bbravo\b|\bbien joue", "thank you"),
+        (r"\b(quelles?|combien de) langues?", "which languages do you speak"),
+        (r"\b(reste|encore a faire|prochaine|mission|objectif)", "what is left to do"),
+        (r"\bcomment\b.*\b(main|geste|controle|utilise|marche)", "how do i use my hand"),
+        (r"\bcomment\b.*\b(passe|etait)|\bcombien de temps|\bresultat", "how did it go"),
+        (r"\b(vrai|reel|simulation)\b.*\b(robot|bras)?.*\?", "are you real"),
+        (r"^(bonjour|salut|bonsoir|hello)( robot)?$", "hello"),
+    ),
     "es": (
-    (r"\b(que|cuales?)\b.*\b(sabes|puedes|sabe|puede)\b.*\bhacer|^(ayuda|ayudame)|\bpara que sirves", "what can you do"),
-    (r"\bque\b.*\b(tienes|sujetas|mano|sostienes|agarras)", "what are you holding"), (r"\bque\b.*\b(ves|ve|hay|mesa)\b", "what do you see"),
-    (r"\bque\b.*\b(haces|haciendo|hace)\b", "what are you doing"), (r"\b(cuanto|cuantos|que tan|a que distancia)\b.*\b(lejos|distancia|esta|hay|centimetros)", "how far is {it}"),
-    (r"\bdonde\b", "where is {it}"), (r"\bpor que\b.*\b(paraste|parado|parar|detenido|detuviste|paras)", "why did you stop"),
-    (r"\bpor que\b.*\b(rodeo|rodeaste|vuelta|camino|alrededor|desvio)", "why did you go around"), (r"\bpor que\b|\bporque no\b", "why did you refuse"),
-    (r"\bquien eres|\bquien es usted|\bcomo te llamas|\btu nombre", "who are you"), (r"\b(es|eres|esto es) (seguro|peligroso)|\bseguridad\b.*\?|\bes peligroso", "is it safe"),
-    (r"\bcomo estas|\bque tal\b", "how are you"), (r"\bgracias\b|\bbien hecho|\bbravo", "thank you"), (r"\b(que|cuantos) idiomas?|\bque lenguas", "which languages do you speak"),
-    (r"\b(que falta|queda|quedan|proximo|mision|objetivo)", "what is left to do"), (r"\bcomo\b.*\b(mano|gesto|controlo|uso|funciona)", "how do i use my hand"),
-    (r"\bcomo\b.*\b(fue|salio|ha ido)|\bcuanto (tiempo|tardaste)|\bresultado", "how did it go"), (r"\b(real|simulacion|verdad|de verdad)\b.*\?", "are you real"),
-    (r"^(hola|buenos dias|buenas tardes|buenas)( robot)?$", "hello")),
+        (
+            r"\b(que|cuales?)\b.*\b(sabes|puedes|sabe|puede)\b.*\bhacer|^(ayuda|ayudame)|\bpara que sirves",
+            "what can you do",
+        ),
+        (r"\bque\b.*\b(tienes|sujetas|mano|sostienes|agarras)", "what are you holding"),
+        (r"\bque\b.*\b(ves|ve|hay|mesa)\b", "what do you see"),
+        (r"\bque\b.*\b(haces|haciendo|hace)\b", "what are you doing"),
+        (
+            r"\b(cuanto|cuantos|que tan|a que distancia)\b.*\b(lejos|distancia|esta|hay|centimetros)",
+            "how far is {it}",
+        ),
+        (r"\bdonde\b", "where is {it}"),
+        (r"\bpor que\b.*\b(paraste|parado|parar|detenido|detuviste|paras)", "why did you stop"),
+        (
+            r"\bpor que\b.*\b(rodeo|rodeaste|vuelta|camino|alrededor|desvio)",
+            "why did you go around",
+        ),
+        (r"\bpor que\b|\bporque no\b", "why did you refuse"),
+        (r"\bquien eres|\bquien es usted|\bcomo te llamas|\btu nombre", "who are you"),
+        (r"\b(es|eres|esto es) (seguro|peligroso)|\bseguridad\b.*\?|\bes peligroso", "is it safe"),
+        (r"\bcomo estas|\bque tal\b", "how are you"),
+        (r"\bgracias\b|\bbien hecho|\bbravo", "thank you"),
+        (r"\b(que|cuantos) idiomas?|\bque lenguas", "which languages do you speak"),
+        (r"\b(que falta|queda|quedan|proximo|mision|objetivo)", "what is left to do"),
+        (r"\bcomo\b.*\b(mano|gesto|controlo|uso|funciona)", "how do i use my hand"),
+        (r"\bcomo\b.*\b(fue|salio|ha ido)|\bcuanto (tiempo|tardaste)|\bresultado", "how did it go"),
+        (r"\b(real|simulacion|verdad|de verdad)\b.*\?", "are you real"),
+        (r"^(hola|buenos dias|buenas tardes|buenas)( robot)?$", "hello"),
+    ),
     "hi": (
-    (r"(क्या|kya)( \S+)? (कर|kar) (सकते|सकता|सकती|sakte|sakta|sakti)|(क्या क्या|kya kya) (करते|कर|आता|karte|kar|aata)|^(मदद|madad|help)|(क्या|kya) (आता|aata) (है|hai)", "what can you do"),
-    (r"(हाथ|haath|hath) (में|mein|me) (क्या|kya)|(क्या|kya) (पकड़|पकड|pakad)", "what are you holding"), (r"(क्या|kya)( \S+)* (दिख|देख|dikh|dekh)|(मेज|मेज़|टेबल|table|mez) (पर|par|pe) (क्या|kya)", "what do you see"),
-    (r"(क्या|kya) (कर रहे|कर रहा|कर रही|kar rahe|kar raha|ho raha|हो रहा)", "what are you doing"), (r"(कितनी|कितना|कितने|kitni|kitna|kitne) (दूर|दूरी|door|dur)", "how far is {it}"),
-    (r"(कहां|कहा है|किधर|kahan|kaha|kidhar)", "where is {it}"), (r"(क्यों|क्यूं|kyon|kyun|kyu).*(रुक|ruk)|(रुके|ruke) (क्यों|kyon|kyun)", "why did you stop"),
-    (r"(क्यों|क्यूं|kyon|kyun|kyu).*(घूम|रास्ता|रास्ते|चक्कर|ghoom|ghum|raasta|rasta)", "why did you go around"), (r"(घूम|चक्कर|ghoom|ghum).*(क्यों|क्यूं|kyon|kyun|kyu)", "why did you go around"), (r"(क्यों|क्यूं|kyon|kyun|kyu)", "why did you refuse"),
-    (r"(कौन|kaun) (हो|हैं|है|ho|hai|hain)|(नाम|naam) (क्या|kya)|(तुम|आप|tum|aap) (कौन|kaun)", "who are you"), (r"(सुरक्षित|खतरनाक|खतरा|surakshit|khatarnak|khatra)", "is it safe"),
-    (r"(कैसे|कैसा|kaise|kaisa) (हो|हैं|है|ho|hai|hain)$|(क्या हाल|kya haal)", "how are you"), (r"(धन्यवाद|शुक्रिया|शाबाश|बहुत अच्छे|dhanyavaad|dhanyavad|shukriya|shabash)", "thank you"),
-    (r"(कितनी|कौन|kitni|kaun).*(भाषा|भाषाएं|bhasha)", "which languages do you speak"), (r"(क्या|kya) (बाकी|बचा|baki|baaki|bacha)|(मिशन|लक्ष्य|mission)", "what is left to do"),
-    (r"(हाथ|haath|hath) (से|se).*(कैसे|kaise)|(कैसे|kaise) (चलाऊं|चलाएं|चलाते|इस्तेमाल|chalau|chalaye|use)", "how do i use my hand"), (r"(कैसा रहा|कितना समय|कितनी देर|नतीजा|kaisa raha|kitna samay|kitni der)", "how did it go"),
-    (r"(असली|सच|सिमुलेशन|asli|sach)", "are you real"), (r"^(हैलो|हेलो|नमस्ते|नमस्कार|namaste|namaskar)( रोबोट| robot)?$", "hello"))}
+        (
+            r"(क्या|kya)( \S+)? (कर|kar) (सकते|सकता|सकती|sakte|sakta|sakti)|(क्या क्या|kya kya) (करते|कर|आता|karte|kar|aata)|^(मदद|madad|help)|(क्या|kya) (आता|aata) (है|hai)",
+            "what can you do",
+        ),
+        (
+            r"(हाथ|haath|hath) (में|mein|me) (क्या|kya)|(क्या|kya) (पकड़|पकड|pakad)",
+            "what are you holding",
+        ),
+        (
+            r"(क्या|kya)( \S+)* (दिख|देख|dikh|dekh)|(मेज|मेज़|टेबल|table|mez) (पर|par|pe) (क्या|kya)",
+            "what do you see",
+        ),
+        (
+            r"(क्या|kya) (कर रहे|कर रहा|कर रही|kar rahe|kar raha|ho raha|हो रहा)",
+            "what are you doing",
+        ),
+        (r"(कितनी|कितना|कितने|kitni|kitna|kitne) (दूर|दूरी|door|dur)", "how far is {it}"),
+        (r"(कहां|कहा है|किधर|kahan|kaha|kidhar)", "where is {it}"),
+        (
+            r"(क्यों|क्यूं|kyon|kyun|kyu).*(रुक|ruk)|(रुके|ruke) (क्यों|kyon|kyun)",
+            "why did you stop",
+        ),
+        (
+            r"(क्यों|क्यूं|kyon|kyun|kyu).*(घूम|रास्ता|रास्ते|चक्कर|ghoom|ghum|raasta|rasta)",
+            "why did you go around",
+        ),
+        (r"(घूम|चक्कर|ghoom|ghum).*(क्यों|क्यूं|kyon|kyun|kyu)", "why did you go around"),
+        (r"(क्यों|क्यूं|kyon|kyun|kyu)", "why did you refuse"),
+        (
+            r"(कौन|kaun) (हो|हैं|है|ho|hai|hain)|(नाम|naam) (क्या|kya)|(तुम|आप|tum|aap) (कौन|kaun)",
+            "who are you",
+        ),
+        (r"(सुरक्षित|खतरनाक|खतरा|surakshit|khatarnak|khatra)", "is it safe"),
+        (r"(कैसे|कैसा|kaise|kaisa) (हो|हैं|है|ho|hai|hain)$|(क्या हाल|kya haal)", "how are you"),
+        (r"(धन्यवाद|शुक्रिया|शाबाश|बहुत अच्छे|dhanyavaad|dhanyavad|shukriya|shabash)", "thank you"),
+        (r"(कितनी|कौन|kitni|kaun).*(भाषा|भाषाएं|bhasha)", "which languages do you speak"),
+        (r"(क्या|kya) (बाकी|बचा|baki|baaki|bacha)|(मिशन|लक्ष्य|mission)", "what is left to do"),
+        (
+            r"(हाथ|haath|hath) (से|se).*(कैसे|kaise)|(कैसे|kaise) (चलाऊं|चलाएं|चलाते|इस्तेमाल|chalau|chalaye|use)",
+            "how do i use my hand",
+        ),
+        (r"(कैसा रहा|कितना समय|कितनी देर|नतीजा|kaisa raha|kitna samay|kitni der)", "how did it go"),
+        (r"(असली|सच|सिमुलेशन|asli|sach)", "are you real"),
+        (r"^(हैलो|हेलो|नमस्ते|नमस्कार|namaste|namaskar)( रोबोट| robot)?$", "hello"),
+    ),
+}
 
 # What the robot says in a conversation (talk.py). {g} is a list of goals.
 SAY += [tuple(s.strip() for s in block.strip().splitlines()) for block in """
@@ -2048,8 +2182,14 @@ Où est {a:le} ?
 ¿Dónde está {a:el}?
 {a} कहाँ है?
 """.strip().split("\n\n")]
-for _lang, _how in (("fr", r"\bcomment\b.*\b(decide|decides|decidez|reflechis|fonctionnes)"), ("es", r"\bcomo\b.*\b(decides|decide|piensas|funcionas)"),
-                    ("hi", r"(कैसे|kaise).*(फैसला|फ़ैसला|तय|सोचते|faisla|tay|sochte)|(फैसला|फ़ैसला|faisla) (कैसे|kaise)")):
+for _lang, _how in (
+    ("fr", r"\bcomment\b.*\b(decide|decides|decidez|reflechis|fonctionnes)"),
+    ("es", r"\bcomo\b.*\b(decides|decide|piensas|funcionas)"),
+    (
+        "hi",
+        r"(कैसे|kaise).*(फैसला|फ़ैसला|तय|सोचते|faisla|tay|sochte)|(फैसला|फ़ैसला|faisla) (कैसे|kaise)",
+    ),
+):
     ASKED[_lang] = ((_how, "how do you decide"), *ASKED[_lang])
 
 TEXTS |= {k: v for k, *v in (line.split(" | ") for line in """

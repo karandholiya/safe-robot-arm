@@ -3,6 +3,8 @@
 const WORDS = `
 Safe robot arm|Bras robot sûr|Brazo robot seguro|सुरक्षित रोबोट बाँह
 Simulation only. Not a medical device.|Simulation uniquement. Pas un dispositif médical.|Solo simulación. No es un producto sanitario.|सिर्फ़ सिमुलेशन। यह चिकित्सा उपकरण नहीं है।
+This browser cannot show the 3D picture at the moment. Close heavy programs, or turn on graphics acceleration in the browser settings.|Ce navigateur ne peut pas afficher l'image 3D pour le moment. Ferme les programmes lourds ou active l'accélération graphique dans les réglages du navigateur.|Este navegador no puede mostrar la imagen 3D en este momento. Cierra los programas pesados o activa la aceleración gráfica en los ajustes del navegador.|यह ब्राउज़र अभी 3D तस्वीर नहीं दिखा सकता। भारी प्रोग्राम बंद करें या ब्राउज़र की सेटिंग में ग्राफ़िक्स एक्सेलरेशन चालू करें।
+Try again|Réessayer|Intentar de nuevo|फिर कोशिश करें
 Opening the scene|Ouverture de la scène|Abriendo la escena|दृश्य खुल रहा है
 Reset|Recommencer|Reiniciar|फिर से शुरू
 Mission complete|Mission accomplie|Misión cumplida|मिशन पूरा
@@ -211,18 +213,60 @@ Following your hand|Je suis ta main|Sigo tu mano|आपके हाथ के �
 No hand in the picture|Pas de main dans l'image|No hay mano en la imagen|तस्वीर में हाथ नहीं है
 Open palm stops the robot|La paume ouverte arrête le robot|La palma abierta para el robot|खुली हथेली रोबोट को रोकती है
 Starting camera|Démarrage de la caméra|Encendiendo la cámara|कैमरा शुरू हो रहा है
-`.trim().split('\n').map(l => l.split('|'));
-const COLUMN = {fr: 1, es: 2, hi: 3}, table = new Map(WORDS.map(w => [w[0], w])), missing = new Set();
-let lang = 'en', forms = {};
+`
+  .trim()
+  .split('\n')
+  .map(l => l.split('|'));
+const COLUMN = {fr: 1, es: 2, hi: 3},
+  dictionary = new Map(WORDS.map(w => [w[0], w])),
+  missing = new Set();
+let lang = 'en',
+  forms = {};
 
 export function names(name, form = '') {
-  const n = forms[String(name).toLowerCase()], f = form.toLowerCase(), out = !n ? (lang === 'en' && f ? 'the ' : '') + name : n[f] ?? n['']; return form && form[0] !== f[0] ? out[0].toUpperCase() + out.slice(1) : out;
+  const n = forms[String(name).toLowerCase()],
+    f = form.toLowerCase(),
+    out = !n ? (lang === 'en' && f ? 'the ' : '') + name : (n[f] ?? n['']);
+  return form && form[0] !== f[0] ? out[0].toUpperCase() + out.slice(1) : out;
 }
 export function t(text, vars) {
-  if (!text) return ''; let s = text; const c = COLUMN[lang]; if (c) { const w = table.get(text); if (w) s = w[c]; else if (!missing.has(text)) { missing.add(text); if (location.hash === '#debug') console.debug('Not translated:', text); } }
-  return vars ? s.replace(/\{(\w)(?::(\w+))?\}/g, (all, k, f) => vars[k] === undefined ? all : 'abz'.includes(k) ? names(vars[k], f || '') : c && c < 3 && 'nm'.includes(k) ? String(vars[k]).replace('.', ',') : vars[k]) : s;
+  if (!text) return '';
+  let s = text;
+  const c = COLUMN[lang];
+  if (c) {
+    const w = dictionary.get(text);
+    if (w) s = w[c];
+    else if (!missing.has(text)) {
+      missing.add(text);
+      if (location.hash === '#debug') console.debug('Not translated:', text);
+    }
+  }
+  return vars
+    ? s.replace(/\{(\w)(?::(\w+))?\}/g, (all, k, f) =>
+        vars[k] === undefined
+          ? all
+          : 'abz'.includes(k)
+            ? names(vars[k], f || '')
+            : c && c < 3 && 'nm'.includes(k)
+              ? String(vars[k]).replace('.', ',')
+              : vars[k],
+      )
+    : s;
+}
+// More lines for the table, in the same form.
+export function learn(lines) {
+  for (const l of lines) dictionary.set(l.split('|')[0], l.split('|'));
 }
 export function setLanguage(to, table) {
-  lang = to; forms = table || {}; document.documentElement.lang = to; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
-  for (const e of document.querySelectorAll('[title],[aria-label]')) for (const a of ['title', 'aria-label']) if (e.hasAttribute(a) && !e.closest('#worlds')) { const k = 'en' + a; e[k] ??= e.getAttribute(a); if (table && WORDS.some(w => w[0] === e[k])) e.setAttribute(a, t(e[k])); }
+  lang = to;
+  forms = table || {};
+  document.documentElement.lang = to;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll('[title],[aria-label]'))
+    for (const a of ['title', 'aria-label'])
+      if (e.hasAttribute(a) && !e.closest('#worlds')) {
+        const k = 'en' + a;
+        e[k] ??= e.getAttribute(a);
+        if (dictionary.has(e[k])) e.setAttribute(a, t(e[k]));
+      }
 }

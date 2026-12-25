@@ -1,74 +1,294 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Safe language control for a simulated robot arm</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="/web/app.css">
-<script type="importmap">{"imports":{"three":"/web/vendor/three.module.js"}}</script>
-</head>
-<body>
-<div id="stage" aria-label="3D view of the simulated robot"></div>
-<div id="veil"></div>
-<div id="loading" data-t="Opening the scene">Opening the scene</div>
-<header id="top">
-  <div id="brand"><h1 data-t="Safe robot arm">Safe robot arm</h1><p data-t="Simulation only. Not a medical device.">Simulation only. Not a medical device.</p></div>
-  <nav id="worlds" aria-label="Scenes"></nav>
-  <div id="tools">
-    <select id="lang" aria-label="Language"></select>
-    <button id="chatBtn" class="ico" type="button" aria-pressed="true" title="Conversation" aria-label="Conversation"><svg viewBox="0 0 24 24"><path d="M4 5h12v8H9l-5 4zM19 9v8h1v3l-4-3h-4"/></svg></button>
-    <button id="eyeBtn" class="ico" type="button" aria-pressed="true" title="Arm camera" aria-label="Arm camera"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button>
-    <button id="sightBtn" class="ico" type="button" aria-pressed="false" title="Work only from the arm's camera" aria-label="Work only from the arm's camera"><svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-    <button id="viewBtn" class="ico" type="button" title="Reset the camera view" aria-label="Reset the camera view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button id="mute" class="ico" type="button" aria-pressed="false" title="Sound" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="wave" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="cross" d="M17 10l4 4M21 10l-4 4"/></svg></button>
-    <button id="reset" type="button" data-t="Reset">Reset</button>
-  </div>
-</header>
-<section id="mission" class="glass" aria-label="Mission">
-  <h2 id="mTitle"></h2><p id="mBrief"></p><ul id="goals"></ul>
-  <div id="mFoot"><span id="clock">0:00</span><span id="best"></span><button id="demo" type="button">Watch demo</button></div>
-</section>
-<button id="eye" type="button" hidden aria-label="Arm camera"><span id="eyeView"><img id="vision" alt="" hidden></span><span id="eyeCap"><b id="eyeName"></b><small id="eyeSees"></small></span></button>
-<div id="viewName" data-t="Arm camera" hidden>Arm camera</div>
-<section id="chat" class="glass" aria-label="Conversation" hidden>
-  <header><h3 data-t="Conversation">Conversation</h3><button id="aloud" class="ico" type="button" aria-pressed="false" title="Read the answers aloud" aria-label="Read the answers aloud"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></header>
-  <p id="noVoice" hidden></p><ol id="talk" aria-live="polite"></ol>
-</section>
-<div id="pip" class="glass" hidden><img id="cam" alt="Webcam view with hand points"><span id="camText"></span></div>
-<div id="tip" hidden></div>
-<div id="hint" hidden></div>
-<div id="marks" hidden></div>
-<div id="halt" class="glass" role="alert" hidden><strong id="haltTitle">Stopped</strong><div id="sign" aria-hidden="true" hidden><svg viewBox="0 0 120 120"><circle class="rail" cx="60" cy="60" r="52"/><circle class="fill" cx="60" cy="60" r="52" pathLength="1"/><path transform="translate(31 29) scale(2.35)" d="M7.500 10.500 11.200 3.200c1.500 0 2.600 1.200 2.600 2.600v3.700h4.700a2 2 0 0 1 2 2.300l-1.100 6.900a2 2 0 0 1-2 1.700H7.500zM7.500 10.500H4.200v9.900h3.300"/></svg></div><span id="haltText"></span><button id="resume" type="button"><i></i><span>Hold to resume</span></button></div>
-<div id="win" class="glass" role="status" hidden><strong data-t="Mission complete">Mission complete</strong><ul id="stars"></ul><span id="winText"></span><span id="winSign" data-t="Or hold a thumbs up for the next scene" hidden>Or hold a thumbs up for the next scene</span><div><button id="again" type="button" data-t="Play again">Play again</button><button id="next" type="button" data-t="Next scene">Next scene</button></div></div>
-<footer id="dock">
-  <div id="verdict" class="glass" aria-live="polite"><div><p id="said"></p><p id="line"><b id="kind"></b> <span id="reason"></span></p><ol id="jobs" hidden></ol></div><button id="whyBtn" type="button" aria-expanded="false" data-t="Details">Details</button></div>
-  <div id="bar" class="glass">
-    <div id="modes" role="tablist" aria-label="How to control the robot">
-      <button type="button" role="tab" data-m="off"><svg viewBox="0 0 24 24"><path d="M4 6h16v11H9l-5 4z"/></svg><span data-t="Tell it">Tell it</span></button>
-      <button type="button" role="tab" data-m="hand"><svg viewBox="0 0 24 24"><path d="M9 12V5a1.700 1.700 0 0 1 3.400 0v6l5 1.200a2.500 2.500 0 0 1 1.900 2.800l-.7 3.500A3.500 3.500 0 0 1 15.200 21h-3a4 4 0 0 1-3.200-1.600L5.500 15a1.600 1.600 0 0 1 2.500-2z"/></svg><span data-t="Your hand">Your hand</span></button>
-      <button type="button" role="tab" data-m="mouse"><svg viewBox="0 0 24 24"><rect x="6.500" y="3" width="11" height="18" rx="5.500"/><path d="M12 7v3"/></svg><span data-t="Mouse">Mouse</span></button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Safe language control for a simulated robot arm</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="web/app.css" />
+    <script type="importmap">
+      {"imports": {"three": "./web/vendor/three.module.js", "server": "./web/server.js"}}
+    </script>
+  </head>
+  <body>
+    <div id="stage" aria-label="3D view of the simulated robot"></div>
+    <div id="veil"></div>
+    <div id="loading" data-t="Opening the scene">Opening the scene</div>
+    <div id="no3d" hidden>
+      <p
+        data-t="This browser cannot show the 3D picture at the moment. Close heavy programs, or turn on graphics acceleration in the browser settings."
+      >
+        This browser cannot show the 3D picture at the moment. Close heavy programs, or turn on
+        graphics acceleration in the browser settings.
+      </p>
+      <button id="try3d" type="button" data-t="Try again">Try again</button>
     </div>
-    <div id="now"><i></i><span>Connecting</span></div>
-    <button id="stop" type="button" aria-label="Stop the robot" title="Esc also stops" data-t="Stop">Stop</button>
-    <form id="form" data-for="off">
-      <button id="mic" class="ico" type="button" aria-pressed="false" title="Voice commands" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button>
-      <input id="text" type="text" maxlength="300" autocomplete="off" aria-label="Command" placeholder="Tell the robot what to do"><button id="send" type="submit" data-t="Send">Send</button>
-    </form>
-    <div id="chips" data-for="off"></div>
-    <div id="coach" data-for="hand" hidden><div aria-live="polite"><span id="cPic" aria-hidden="true"></span><b id="cHead"></b><p id="cText"></p></div><ol id="cSteps" aria-label="Practice"></ol><button id="cBtn" type="button"></button></div>
-    <ol class="how" data-for="mouse" hidden><li><b data-t="Move">Move</b><span data-t="The gripper follows your pointer">The gripper follows your pointer</span></li><li><b data-t="Click">Click</b><span data-t="Grab what is below it, or press a key">Grab what is below it, or press a key</span></li><li><b data-t="Hold the button">Hold the button</b><span data-t="With a pen in the hand you draw">With a pen in the hand you draw</span></li><li class="red"><b data-t="Esc">Esc</b><span data-t="Stops the robot">Stops the robot</span></li></ol>
-  </div>
-</footer>
-<aside id="side" class="glass" hidden aria-label="Details">
-  <button id="closeSide" class="ico" type="button" aria-label="Close details"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <h3 id="gapName">Distance to the forbidden zone, in centimetres</h3><div id="gap"></div><h3 data-t="Safety checks">Safety checks</h3><ol id="checks"></ol><h3 data-t="What the parser returned">What the parser returned</h3><pre id="json">No command yet.</pre>
-  <div id="seenBox" hidden><h3 data-t="What the arm's camera found">What the arm's camera found</h3><table id="seen"></table></div>
-  <label class="opt"><input id="palm" type="checkbox"><span data-t="Stop with an open palm (uses the webcam)">Stop with an open palm (uses the webcam)</span></label>
-  <label class="opt"><input id="shapes" type="checkbox"><span data-t="Show the shapes the checker measures">Show the shapes the checker measures</span></label>
-  <h3 data-t="Activity">Activity</h3><ul id="log"></ul>
-  <a id="record" href="/api/record" download data-t="Save the record of this scene">Save the record of this scene</a>
-</aside>
-<script type="module" src="/web/app.js"></script>
-</body>
+    <header id="top">
+      <div id="brand">
+        <h1 data-t="Safe robot arm">Safe robot arm</h1>
+        <p data-t="Simulation only. Not a medical device.">
+          Simulation only. Not a medical device.
+        </p>
+      </div>
+      <nav id="worlds" aria-label="Scenes"></nav>
+      <div id="tools">
+        <select id="lang" aria-label="Language"></select>
+        <button
+          id="chatBtn"
+          class="ico"
+          type="button"
+          aria-pressed="true"
+          title="Conversation"
+          aria-label="Conversation"
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 5h12v8H9l-5 4zM19 9v8h1v3l-4-3h-4" /></svg>
+        </button>
+        <button
+          id="eyeBtn"
+          class="ico"
+          type="button"
+          aria-pressed="true"
+          title="Arm camera"
+          aria-label="Arm camera"
+        >
+          <svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3" /></svg>
+        </button>
+        <button
+          id="sightBtn"
+          class="ico"
+          type="button"
+          aria-pressed="false"
+          title="Work only from the arm's camera"
+          aria-label="Work only from the arm's camera"
+        >
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"
+            />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+        <button
+          id="viewBtn"
+          class="ico"
+          type="button"
+          title="Reset the camera view"
+          aria-label="Reset the camera view"
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
+        <button
+          id="mute"
+          class="ico"
+          type="button"
+          aria-pressed="false"
+          title="Sound"
+          aria-label="Mute sound"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M4 10v4h4l5 4V6L8 10z" />
+            <path class="wave" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" />
+            <path class="cross" d="M17 10l4 4M21 10l-4 4" />
+          </svg>
+        </button>
+        <button id="reset" type="button" data-t="Reset">Reset</button>
+      </div>
+    </header>
+    <section id="mission" class="glass" aria-label="Mission">
+      <h2 id="mTitle"></h2>
+      <p id="mBrief"></p>
+      <ul id="goals"></ul>
+      <div id="mFoot">
+        <span id="clock">0:00</span><span id="best"></span
+        ><button id="demo" type="button">Watch demo</button>
+      </div>
+    </section>
+    <button id="eye" type="button" hidden aria-label="Arm camera">
+      <span id="eyeView"><img id="vision" alt="" hidden /></span
+      ><span id="eyeCap"><b id="eyeName"></b><small id="eyeSees"></small></span>
+    </button>
+    <div id="viewName" data-t="Arm camera" hidden>Arm camera</div>
+    <section id="chat" class="glass" aria-label="Conversation" hidden>
+      <header>
+        <h3 data-t="Conversation">Conversation</h3>
+        <button
+          id="aloud"
+          class="ico"
+          type="button"
+          aria-pressed="false"
+          title="Read the answers aloud"
+          aria-label="Read the answers aloud"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" />
+          </svg>
+        </button>
+      </header>
+      <p id="noVoice" hidden></p>
+      <ol id="talk" aria-live="polite"></ol>
+    </section>
+    <div id="pip" class="glass" hidden>
+      <img id="cam" alt="Webcam view with hand points" /><span id="camText"></span>
+    </div>
+    <div id="tip" hidden></div>
+    <div id="hint" hidden></div>
+    <div id="marks" hidden></div>
+    <div id="halt" class="glass" role="alert" hidden>
+      <strong id="haltTitle">Stopped</strong>
+      <div id="sign" aria-hidden="true" hidden>
+        <svg viewBox="0 0 120 120">
+          <circle class="rail" cx="60" cy="60" r="52" />
+          <circle class="fill" cx="60" cy="60" r="52" pathLength="1" />
+          <path
+            transform="translate(31 29) scale(2.35)"
+            d="M7.500 10.500 11.200 3.200c1.500 0 2.600 1.200 2.600 2.600v3.700h4.700a2 2 0 0 1 2 2.300l-1.100 6.900a2 2 0 0 1-2 1.700H7.500zM7.500 10.500H4.200v9.900h3.300"
+          />
+        </svg>
+      </div>
+      <span id="haltText"></span
+      ><button id="resume" type="button"><i></i><span>Hold to resume</span></button>
+    </div>
+    <div id="win" class="glass" role="status" hidden>
+      <strong data-t="Mission complete">Mission complete</strong>
+      <ul id="stars"></ul>
+      <span id="winText"></span
+      ><span id="winSign" data-t="Or hold a thumbs up for the next scene" hidden
+        >Or hold a thumbs up for the next scene</span
+      >
+      <div>
+        <button id="again" type="button" data-t="Play again">Play again</button
+        ><button id="next" type="button" data-t="Next scene">Next scene</button>
+      </div>
+    </div>
+    <footer id="dock">
+      <div id="verdict" class="glass" aria-live="polite">
+        <div>
+          <p id="said"></p>
+          <p id="line"><b id="kind"></b> <span id="reason"></span></p>
+          <ol id="jobs" hidden></ol>
+        </div>
+        <button id="whyBtn" type="button" aria-expanded="false" data-t="Details">Details</button>
+      </div>
+      <div id="bar" class="glass">
+        <div id="modes" role="tablist" aria-label="How to control the robot">
+          <button type="button" role="tab" data-m="off">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16v11H9l-5 4z" /></svg
+            ><span data-t="Tell it">Tell it</span>
+          </button>
+          <button type="button" role="tab" data-m="hand">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M9 12V5a1.700 1.700 0 0 1 3.400 0v6l5 1.200a2.500 2.500 0 0 1 1.900 2.800l-.7 3.500A3.500 3.500 0 0 1 15.200 21h-3a4 4 0 0 1-3.200-1.600L5.500 15a1.600 1.600 0 0 1 2.500-2z"
+              /></svg
+            ><span data-t="Your hand">Your hand</span>
+          </button>
+          <button type="button" role="tab" data-m="mouse">
+            <svg viewBox="0 0 24 24">
+              <rect x="6.500" y="3" width="11" height="18" rx="5.500" />
+              <path d="M12 7v3" /></svg
+            ><span data-t="Mouse">Mouse</span>
+          </button>
+        </div>
+        <div id="now"><i></i><span>Connecting</span></div>
+        <button
+          id="stop"
+          type="button"
+          aria-label="Stop the robot"
+          title="Esc also stops"
+          data-t="Stop"
+        >
+          Stop
+        </button>
+        <form id="form" data-for="off">
+          <button
+            id="mic"
+            class="ico"
+            type="button"
+            aria-pressed="false"
+            title="Voice commands"
+            aria-label="Voice commands"
+          >
+            <svg viewBox="0 0 24 24">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" />
+            </svg>
+          </button>
+          <input
+            id="text"
+            type="text"
+            maxlength="300"
+            autocomplete="off"
+            aria-label="Command"
+            placeholder="Tell the robot what to do"
+          /><button id="send" type="submit" data-t="Send">Send</button>
+        </form>
+        <div id="chips" data-for="off"></div>
+        <div id="coach" data-for="hand" hidden>
+          <div aria-live="polite">
+            <span id="cPic" aria-hidden="true"></span><b id="cHead"></b>
+            <p id="cText"></p>
+          </div>
+          <ol id="cSteps" aria-label="Practice"></ol>
+          <button id="cBtn" type="button"></button>
+        </div>
+        <ol class="how" data-for="mouse" hidden>
+          <li>
+            <b data-t="Move">Move</b
+            ><span data-t="The gripper follows your pointer">The gripper follows your pointer</span>
+          </li>
+          <li>
+            <b data-t="Click">Click</b
+            ><span data-t="Grab what is below it, or press a key"
+              >Grab what is below it, or press a key</span
+            >
+          </li>
+          <li>
+            <b data-t="Hold the button">Hold the button</b
+            ><span data-t="With a pen in the hand you draw">With a pen in the hand you draw</span>
+          </li>
+          <li class="red">
+            <b data-t="Esc">Esc</b><span data-t="Stops the robot">Stops the robot</span>
+          </li>
+        </ol>
+      </div>
+    </footer>
+    <aside id="side" class="glass" hidden aria-label="Details">
+      <button id="closeSide" class="ico" type="button" aria-label="Close details">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <h3 id="gapName">Distance to the forbidden zone, in centimetres</h3>
+      <div id="gap"></div>
+      <h3 data-t="Safety checks">Safety checks</h3>
+      <ol id="checks"></ol>
+      <h3 data-t="What the parser returned">What the parser returned</h3>
+      <pre id="json">No command yet.</pre>
+      <div id="seenBox" hidden>
+        <h3 data-t="What the arm's camera found">What the arm's camera found</h3>
+        <table id="seen"></table>
+      </div>
+      <label class="opt"
+        ><input id="palm" type="checkbox" /><span data-t="Stop with an open palm (uses the webcam)"
+          >Stop with an open palm (uses the webcam)</span
+        ></label
+      >
+      <label class="opt"
+        ><input id="shapes" type="checkbox" /><span data-t="Show the shapes the checker measures"
+          >Show the shapes the checker measures</span
+        ></label
+      >
+      <h3 data-t="Activity">Activity</h3>
+      <ul id="log"></ul>
+      <a id="record" href="/api/record" download data-t="Save the record of this scene"
+        >Save the record of this scene</a
+      >
+    </aside>
+    <script
+      type="module"
+      src="web/app.js"
+      onerror="
+        document.getElementById('loading').textContent =
+          'Something could not be loaded. Please reload the page.'
+      "
+    ></script>
+  </body>
 </html>

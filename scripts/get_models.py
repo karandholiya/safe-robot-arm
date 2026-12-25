@@ -9,14 +9,15 @@ checked against the SHA-256 published there. The language model is converted to
 8-bit for CTranslate2, one weight at a time, so it needs neither PyTorch nor
 much memory. The 3.1 GB original is deleted afterwards.
 """
+
 from __future__ import annotations
 
 import hashlib
 import json
 import sys
+import urllib.request
 from pathlib import Path
 
-import httpx
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -41,20 +42,21 @@ def fetch(url: str, dest: Path, sha256: str | None = None) -> Path:
         with part.open("rb") as f:
             while chunk := f.read(1 << 22):
                 digest.update(chunk)
-    headers = {"Range": f"bytes={done}-"} if done else {}
-    with httpx.stream("GET", url, headers=headers, follow_redirects=True, timeout=60) as r:
-        r.raise_for_status()
-        if done and r.status_code != 206:       # server ignored the resume request
+    ask = urllib.request.Request(url, headers={"Range": f"bytes={done}-"} if done else {})
+    with urllib.request.urlopen(ask, timeout=60) as r:
+        if done and r.status != 206:  # server ignored the resume request
             digest, done = hashlib.sha256(), 0
-        total, mark = done + int(r.headers.get("content-length", 0)), done
+        total, mark = done + int(r.headers.get("Content-Length") or 0), done
         with part.open("ab" if done else "wb") as f:
-            for chunk in r.iter_bytes(1 << 20):
+            while chunk := r.read(1 << 20):
                 f.write(chunk)
                 digest.update(chunk)
                 done += len(chunk)
                 if done - mark > 250e6:
                     mark = done
                     print(f"  {dest.name}: {done/1e6:.0f} / {total/1e6:.0f} MB", flush=True)
+    if done < total:
+        raise RuntimeError(f"{dest.name}: the connection broke off. Start again to go on from here")
     if sha256 and digest.hexdigest() != sha256:
         part.unlink()
         raise RuntimeError(f"{dest.name}: checksum mismatch, file removed")
@@ -101,10 +103,17 @@ def convert(src: Path, out: Path) -> None:
         return get(name)
 
     spec = transformer_spec.TransformerDecoderModelSpec.from_config(
-        cfg["num_hidden_layers"], cfg["num_attention_heads"],
-        activation=common_spec.Activation.SWISH, pre_norm=True, ffn_glu=True, rms_norm=True,
-        rotary_dim=0, rotary_interleave=False, rotary_base=cfg["rope_theta"],
-        num_heads_kv=cfg["num_key_value_heads"])
+        cfg["num_hidden_layers"],
+        cfg["num_attention_heads"],
+        activation=common_spec.Activation.SWISH,
+        pre_norm=True,
+        ffn_glu=True,
+        rms_norm=True,
+        rotary_dim=0,
+        rotary_interleave=False,
+        rotary_base=cfg["rope_theta"],
+        num_heads_kv=cfg["num_key_value_heads"],
+    )
 
     def linear(target, names, bias=False):
         w = np.concatenate([take(f"{n}.weight") for n in names])
@@ -115,7 +124,10 @@ def convert(src: Path, out: Path) -> None:
     dec = spec.decoder
     dec.scale_embeddings = False
     dec.embeddings.weight, dec.embeddings.weight_scale = quantize(take("model.embed_tokens.weight"))
-    dec.projection.weight, dec.projection.weight_scale = dec.embeddings.weight, dec.embeddings.weight_scale
+    dec.projection.weight, dec.projection.weight_scale = (
+        dec.embeddings.weight,
+        dec.embeddings.weight_scale,
+    )
     if not cfg["tie_word_embeddings"]:
         linear(dec.projection, ["lm_head"])
     dec.layer_norm.gamma = take("model.norm.weight")
@@ -123,7 +135,9 @@ def convert(src: Path, out: Path) -> None:
         p = f"model.layers.{i}"
         layer.self_attention.layer_norm.gamma = take(f"{p}.input_layernorm.weight")
         layer.ffn.layer_norm.gamma = take(f"{p}.post_attention_layernorm.weight")
-        linear(layer.self_attention.linear[0], [f"{p}.self_attn.{k}_proj" for k in "qkv"], bias=True)
+        linear(
+            layer.self_attention.linear[0], [f"{p}.self_attn.{k}_proj" for k in "qkv"], bias=True
+        )
         linear(layer.self_attention.linear[1], [f"{p}.self_attn.o_proj"])
         linear(layer.ffn.linear_0, [f"{p}.mlp.gate_proj"])
         linear(layer.ffn.linear_0_noact, [f"{p}.mlp.up_proj"])
@@ -155,14 +169,20 @@ def main(which: list[str]) -> None:
         d = MODEL_DIR / "whisper-base.en"
         for f in ("config.json", "tokenizer.json", "vocabulary.txt"):
             fetch(f"{WHISPER}/{f}", d / f)
-        fetch(f"{WHISPER}/model.bin", d / "model.bin",
-              "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef")
+        fetch(
+            f"{WHISPER}/model.bin",
+            d / "model.bin",
+            "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
+        )
     if "world" in which:
         d = MODEL_DIR / "whisper-small"
         for f in ("config.json", "tokenizer.json", "vocabulary.txt"):
             fetch(f"{WORLD}/{f}", d / f)
-        fetch(f"{WORLD}/model.bin", d / "model.bin",
-              "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671")
+        fetch(
+            f"{WORLD}/model.bin",
+            d / "model.bin",
+            "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+        )
     if "language" in which:
         out = MODEL_DIR / "qwen2.5-1.5b-int8"
         if (out / "tokenizer.json").exists():
@@ -171,8 +191,11 @@ def main(which: list[str]) -> None:
         src = MODEL_DIR / "qwen-original"
         for f in ("config.json", "tokenizer.json", "LICENSE"):
             fetch(f"{QWEN}/{f}", src / f)
-        weights = fetch(f"{QWEN}/model.safetensors", src / "model.safetensors",
-                        "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee")
+        weights = fetch(
+            f"{QWEN}/model.safetensors",
+            src / "model.safetensors",
+            "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee",
+        )
         print("converting to 8-bit ...", flush=True)
         convert(src, out)
         weights.unlink()

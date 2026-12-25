@@ -3,6 +3,7 @@
 The planner only proposes. It offers several routes and does not decide whether
 any of them is safe: the safety checker measures each one separately.
 """
+
 from __future__ import annotations
 
 import math
@@ -16,9 +17,11 @@ from .scene import TRAY_FLOOR
 from .worlds import OBJECTS
 
 ROUTES = ("direct", "around")
-CLEAR = 0.5                    # rad: at this angle to the zone's middle line, anything the arm can hold fits past the zone
-# Put before a route, for an arm that stands at the edge of the zone: it begins with a step to the side, or first with one
-# straight back. Right in front of the zone, turning alone would swing a corner of the hand towards it.
+# Rad: at this angle to the zone's middle line, anything the arm can hold fits past the zone
+CLEAR = 0.5
+# Put before a route, for an arm that stands at the edge of the zone: it begins with a step to
+# the side, or first with one straight back. Right in front of the zone, turning alone would
+# swing a corner of the hand towards it.
 ASIDE = ("aside, ", "back, aside, ")
 
 
@@ -41,17 +44,17 @@ class Pose:
 @dataclass
 class Move:
     label: str
-    q: np.ndarray                # (n, 5) joint angles along the path
-    held: str | None = None      # object expected in the gripper
-    near: tuple[str, ...] = ()   # things this leg is meant to come close to
+    q: np.ndarray  # (n, 5) joint angles along the path
+    held: str | None = None  # object expected in the gripper
+    near: tuple[str, ...] = ()  # things this leg is meant to come close to
     t: np.ndarray | None = None  # when to be at each sample, in seconds; None lets the robot choose
 
 
 @dataclass
 class Grip:
     label: str
-    width: float                 # total opening; 0 closes on the object
-    grasp: str | None = None     # object that must be held afterwards
+    width: float  # total opening; 0 closes on the object
+    grasp: str | None = None  # object that must be held afterwards
     release: str | None = None
 
 
@@ -59,8 +62,9 @@ class Grip:
 class Plan:
     route: str
     steps: list = field(default_factory=list)
-    put_down: tuple[str, float, float] | None = None   # object, x, y
-    about: dict = field(default_factory=dict)          # what the plan wants to achieve, to compare with what happens
+    put_down: tuple[str, float, float] | None = None  # object, x, y
+    # What the plan wants to achieve, to compare with what happens
+    about: dict = field(default_factory=dict)
 
     @property
     def moves(self) -> list[Move]:
@@ -70,22 +74,28 @@ class Plan:
 @dataclass(frozen=True)
 class RobotState:
     """A snapshot of what the planner needs to know."""
+
     pose: Pose
     width: float
     holding: str | None
-    objects: dict     # name -> (x, y, z, yaw)
+    objects: dict  # name -> (x, y, z, yaw)
     specs: dict = field(default_factory=lambda: OBJECTS)
     stack: bool = False
-    high: float = C.TRANSIT_Z                          # safe height for crossing the table
-    solid: tuple[str, ...] = ()                        # fixed things: a piano, a glass
-    facts: dict = field(default_factory=dict)          # what has really happened: ink, notes, pearls
+    high: float = C.TRANSIT_Z  # safe height for crossing the table
+    solid: tuple[str, ...] = ()  # fixed things: a piano, a glass
+    # What has really happened: ink, notes, pearls
+    facts: dict = field(default_factory=dict)
     tray_floor: float = TRAY_FLOOR
-    slip: tuple[float, float] = (0.0, 0.0)             # where the held object sits in the hand, off the middle
+    # Where the held object sits in the hand, off the middle
+    slip: tuple[float, float] = (0.0, 0.0)
 
 
-def snapshot(scene, data, q, width: float, holding: str | None, facts: dict, live: bool = False) -> RobotState:
+def snapshot(
+    scene, data, q, width: float, holding: str | None, facts: dict, live: bool = False
+) -> RobotState:
     """Reads the state out of simulator data: the real robot's, or the checker's private copy after a rehearsal."""
-    x, y, z = fk(q) if live else data.site_xpos[scene.tcp]       # in live control the arm may still move: start from the command
+    # In live control the arm may still move: start from the command
+    x, y, z = fk(q) if live else data.site_xpos[scene.tcp]
     r, _ = to_cyl(x, y)
     objs = {}
     for o in scene.objects:
@@ -94,19 +104,49 @@ def snapshot(scene, data, q, width: float, holding: str | None, facts: dict, liv
     w, tilt, slip = scene.world, math.pi - float(q[1] + q[2] + q[3]), (0.0, 0.0)
     if holding and w.skills and abs(tilt) < 0.02:
         slip = tuple(turned((objs[holding][0] - x, objs[holding][1] - y), float(q[4] - q[0])))
-    return RobotState(Pose(float(r), float(q[0]), float(z), float(q[0] - q[4]), tilt if abs(tilt) > 0.02 else 0.0),
-                      width, holding, objs, scene.objects, w.stack, w.high, tuple(w.solid), facts, w.tray_floor, slip)
+    return RobotState(
+        Pose(
+            float(r), float(q[0]), float(z), float(q[0] - q[4]), tilt if abs(tilt) > 0.02 else 0.0
+        ),
+        width,
+        holding,
+        objs,
+        scene.objects,
+        w.stack,
+        w.high,
+        tuple(w.solid),
+        facts,
+        w.tray_floor,
+        slip,
+    )
 
 
 def leg(a: Pose, b: Pose) -> np.ndarray:
-    dth = b.theta - a.theta       # never wraps: the arm cannot turn through its own back
+    dth = b.theta - a.theta  # never wraps: the arm cannot turn through its own back
     # Interpolate the wrist angle itself, so it can never jump from +180 to -180 degrees.
     roll_a, roll_b = wrap(a.theta - a.yaw), wrap(b.theta - b.yaw)
     length = math.sqrt((b.r - a.r) ** 2 + (b.z - a.z) ** 2 + (max(a.r, b.r) * dth) ** 2)
-    n = max(2, int(math.ceil(max(length / C.PATH_STEP, abs(roll_b - roll_a) / 0.05, abs(b.tilt - a.tilt) / 0.05))) + 1)
-    return np.array([ik(a.r + t * (b.r - a.r), a.theta + t * dth, a.z + t * (b.z - a.z),
-                        a.theta + t * dth - (roll_a + t * (roll_b - roll_a)), a.tilt + t * (b.tilt - a.tilt))
-                     for t in np.linspace(0, 1, n)])
+    n = max(
+        2,
+        int(
+            math.ceil(
+                max(length / C.PATH_STEP, abs(roll_b - roll_a) / 0.05, abs(b.tilt - a.tilt) / 0.05)
+            )
+        )
+        + 1,
+    )
+    return np.array(
+        [
+            ik(
+                a.r + t * (b.r - a.r),
+                a.theta + t * dth,
+                a.z + t * (b.z - a.z),
+                a.theta + t * dth - (roll_a + t * (roll_b - roll_a)),
+                a.tilt + t * (b.tilt - a.tilt),
+            )
+            for t in np.linspace(0, 1, n)
+        ]
+    )
 
 
 def object_yaw(yaw: float, theta: float) -> float:
@@ -131,7 +171,7 @@ class Builder:
         self.plan = Plan(route)
         # Heading of the held object relative to the gripper (0 or half a turn).
         self.grip_yaw = wrap(state.objects[self.held][3] - self.pose.yaw) if self.held else 0.0
-        if self.pose.tilt:                       # a stop in the middle of a pour or a wave
+        if self.pose.tilt:  # a stop in the middle of a pour or a wave
             self.to(self.pose.at(tilt=0.0), "straighten", self.everything)
 
     @property
@@ -139,8 +179,11 @@ class Builder:
         return tuple(self.objects) + ("tray",) + self.solid
 
     def to(self, p: Pose, label: str, near: tuple[str, ...] = ()) -> None:
-        if np.allclose([p.r, p.theta, p.z, wrap(p.yaw - self.pose.yaw), p.tilt],
-                       [self.pose.r, self.pose.theta, self.pose.z, 0, self.pose.tilt], atol=1e-4):
+        if np.allclose(
+            [p.r, p.theta, p.z, wrap(p.yaw - self.pose.yaw), p.tilt],
+            [self.pose.r, self.pose.theta, self.pose.z, 0, self.pose.tilt],
+            atol=1e-4,
+        ):
             return
         self.plan.steps.append(Move(label, leg(self.pose, p), self.held, near))
         self.pose = p
@@ -151,6 +194,10 @@ class Builder:
         near = self.everything if self.pose.z < z else ()
         self.to(self.pose.at(z=max(z, self.pose.z)), "rise", near)
         self.step_aside()
+        if self.route != "direct" and self.pose.z > C.Z_MAX:
+            # Only a stopped wave or dance leaves the hand this high. Up there the arm cannot reach
+            # far enough to go around the zone, so it comes down in front of itself first.
+            self.to(self.pose.at(r=C.DETOUR_R, z=C.HOME_POSE[2]), "come down")
         if self.route == "around":
             # Point the held object along the arm first, so it cannot swing sideways.
             roll = wrap(object_yaw(self.pose.yaw, self.pose.theta) - self.pose.theta)
@@ -168,19 +215,29 @@ class Builder:
 
     def step_aside(self) -> None:
         """Away from the zone with the wrist as it is: 6 cm at least, and so far that even a long tool gets past the
-        zone's near corner when the arm pulls back. Only at the start, and only if this route asks for it."""
+        zone's near corner when the arm pulls back. Only at the start, and only if this route asks for it.
+        """
         if self.first:
             if self.first == ASIDE[1]:
                 self.to(self.pose.at(r=max(C.R_MIN, self.pose.r - 0.03)), "step back")
-            turn = math.copysign(max(0.06 / max(self.pose.r, 0.15), CLEAR - abs(self.pose.theta)), self.pose.theta)
-            self.to(self.pose.at(theta=self.pose.theta + turn, yaw=self.pose.yaw + turn), "step aside")
+            turn = math.copysign(
+                max(0.06 / max(self.pose.r, 0.15), CLEAR - abs(self.pose.theta)), self.pose.theta
+            )
+            self.to(
+                self.pose.at(theta=self.pose.theta + turn, yaw=self.pose.yaw + turn), "step aside"
+            )
             self.first = ""
 
     def sweep(self, p: Pose) -> None:
         """Pull back, turn and reach out as one flowing move. Used outside the lab, and measured like any other route."""
         a, z, D = self.pose, self.pose.z, C.DETOUR_R
-        ease = lambda u: np.clip(u, 0, 1) ** 3 * (10 - 15 * np.clip(u, 0, 1) + 6 * np.clip(u, 0, 1) ** 2)
-        T1, T2, T3 = (max(0.2, 2.0 * abs(d) / v) for d, v in ((a.r - D, 0.5), (p.theta - a.theta, 1.4), (p.r - D, 0.5)))
+        ease = lambda u: np.clip(u, 0, 1) ** 3 * (
+            10 - 15 * np.clip(u, 0, 1) + 6 * np.clip(u, 0, 1) ** 2
+        )
+        T1, T2, T3 = (
+            max(0.2, 2.0 * abs(d) / v)
+            for d, v in ((a.r - D, 0.5), (p.theta - a.theta, 1.4), (p.r - D, 0.5))
+        )
         s2 = 0.55 * T1
         s3 = max(s2 + T2 - 0.45 * T3, s2 + 0.6 * T2)
         end = max(s2 + T2, s3 + T3)
@@ -190,6 +247,8 @@ class Builder:
         roll_a, roll_b = wrap(a.theta - a.yaw), wrap(p.theta - p.yaw)
         roll = roll_a + (roll_b - roll_a) * ease(t / end)
         q = np.array([ik(*v, z, y) for *v, y in zip(r, th, th - roll)])
+        if np.ptp(q, axis=0).max() < 1e-4:  # already there
+            return
         top = C.MAX_JOINT_SPEED * (0.8 if self.held else 0.95)
         t *= np.abs(np.diff(q, axis=0) / np.diff(t)[:, None]).max() / top
         self.plan.steps.append(Move("sweep", q, self.held, (), t))
@@ -200,7 +259,11 @@ class Builder:
 
     def _under(self, x: float, y: float) -> tuple[str, ...]:
         """In scenes with stacking, the objects at this spot are meant to be close."""
-        return tuple(o for o, p in self.objects.items() if math.hypot(p[0] - x, p[1] - y) < 0.03) if self.stack else ()
+        return (
+            tuple(o for o, p in self.objects.items() if math.hypot(p[0] - x, p[1] - y) < 0.03)
+            if self.stack
+            else ()
+        )
 
     def pick(self, name: str) -> None:
         x, y, z, yaw = self.objects[name]
@@ -218,11 +281,16 @@ class Builder:
         """base is the height of whatever the object is put on."""
         near = (name,) + (("tray",) if on_tray else ()) + self._under(x, y)
         if on_tray:
-            # Either way round fits. Use the smaller wrist turn, then shift so the object is centred.
+            # Either way round fits. Use the smaller wrist turn, then shift so the object is
+            # centred.
             heading = wrap(object_yaw(-self.grip_yaw, to_cyl(x, y)[1]) + self.grip_yaw)
             x += self.specs[name].tray_shift * (-1 if abs(heading) < math.pi / 2 else 1)
-        if any(self.slip):                       # put the object there, not the hand
-            yaw = wrap(heading - self.grip_yaw) if on_tray else object_yaw(self.pose.yaw, to_cyl(x, y)[1])
+        if any(self.slip):  # put the object there, not the hand
+            yaw = (
+                wrap(heading - self.grip_yaw)
+                if on_tray
+                else object_yaw(self.pose.yaw, to_cyl(x, y)[1])
+            )
             x, y = np.array([x, y]) - turned(self.slip, yaw)
             self.slip = (0.0, 0.0)
         r, th = to_cyl(x, y)
@@ -244,13 +312,17 @@ def plan_pick(state: RobotState, name: str, route: str) -> Plan:
     return b.plan
 
 
-def plan_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0) -> Plan:
+def plan_place(
+    state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0
+) -> Plan:
     b = Builder(state, route)
     b.place(name, x, y, on_tray, base)
     return b.plan
 
 
-def plan_pick_place(state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0) -> Plan:
+def plan_pick_place(
+    state: RobotState, name: str, x: float, y: float, on_tray: bool, route: str, base: float = 0.0
+) -> Plan:
     b = Builder(state, route)
     b.pick(name)
     b.place(name, x, y, on_tray, base)

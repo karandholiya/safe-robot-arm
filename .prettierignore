@@ -1,0 +1,5 @@
+safe_arm/web/vendor/
+safe_arm/web/assets/
+results/
+docs/
+*.md

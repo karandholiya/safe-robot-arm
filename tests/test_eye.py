@@ -1,8 +1,8 @@
 """The arm's camera: it finds the things, it does not claim what it did not see, and the robot can work from it alone."""
+
 import math
 import time
 
-import numpy as np
 import pytest
 
 from safe_arm import config as C
@@ -50,12 +50,14 @@ def test_one_scan_finds_everything_and_claims_nothing_wrong(scanned):
     found = agree([s for seen in pictures for s in seen])
     assert set(found) == set(rb.scene.objects)
     assert max(error(rb, s) for s in found.values()) < 0.003
-    for s in (s for seen in pictures for s in seen):                 # and no single picture is far off either
+    # And no single picture is far off either
+    for s in (s for seen in pictures for s in seen):
         assert s.match > MATCH and error(rb, s) < 0.01, s
     before = rb.state(truth=True).objects
     rb.by_camera(True)
     rb.sight = {o: (s.x, s.y, s.z, s.yaw) for o, s in found.items()}
-    for o, (x, y, z, _) in rb.state().objects.items():               # now the robot thinks with these places, not with the true ones
+    # Now the robot thinks with these places, not with the true ones
+    for o, (x, y, z, _) in rb.state().objects.items():
         assert (x, y, z) == pytest.approx(rb.sight[o][:3]) and (x, y) != before[o][:2]
 
 
@@ -82,7 +84,8 @@ def test_a_hidden_thing_is_not_reported():
 def test_the_place_most_pictures_agree_on_wins():
     at = lambda x, match: Seen("ruby", x, 0.2, 0.01, 0.0, 300, match)
     out = agree([at(0.300, 0.93), at(0.301, 0.97), at(0.302, 0.94), at(0.380, 0.99)])
-    assert out["ruby"].x == 0.301                                    # one good looking picture alone does not win against three
+    # One good looking picture alone does not win against three
+    assert out["ruby"].x == 0.301
     assert agree([]) == {}
 
 
@@ -115,15 +118,18 @@ def test_switching_and_resetting():
     p = pipeline("cave")
     rb = p.robot
     assert rb.run(decide(p, "pick up the ruby").plan).status == "done" and rb.holding == "ruby"
-    assert not rb.by_camera(True) and rb.sight is None               # not while something is in the hand
+    # Not while something is in the hand
+    assert not rb.by_camera(True) and rb.sight is None
     assert decide(p, "scan the table").kind != "execute"
     rb.reset()
     assert rb.by_camera(True) and rb.sight == {}
     rb.sight = {"ruby": (0.3, 0.2, 0.01, 0.0)}
     rb.reset()
-    assert rb.sight == {}                                            # a new table: everything known before is worth nothing
+    # A new table: everything known before is worth nothing
+    assert rb.sight == {}
     rb.load(LAB)
-    assert rb.sight is None                                          # nothing to find there, so exact positions again
+    # Nothing to find there, so exact positions again
+    assert rb.sight is None
 
 
 def test_the_lookout_works_in_its_own_thread_and_admits_errors():
@@ -137,7 +143,9 @@ def test_the_lookout_works_in_its_own_thread_and_admits_errors():
     assert look.busy
     while look.busy and time.time() < end:
         time.sleep(0.02)
-    assert look.pictures == 15 and look.sightings and look.jpeg[:2] == b"\xff\xd8" and not look.error
+    assert (
+        look.pictures == 15 and look.sightings and look.jpeg[:2] == b"\xff\xd8" and not look.error
+    )
     look.begin("not a scene")
     look.look(rb.views[0])
     while look.busy and time.time() < end:
@@ -146,35 +154,47 @@ def test_the_lookout_works_in_its_own_thread_and_admits_errors():
     look.close()
 
 
+@pytest.mark.live
 def test_the_whole_app_works_from_the_camera_alone():
     H = {"base_url": "http://127.0.0.1:8765"}
     s = System(Parser(None), WORLDS["cave"])
     s.start()
     try:
         c = create_app(s).test_client()
+
         def until(cond, t=60):
             end = time.time() + t
             while not cond() and time.time() < end:
                 time.sleep(0.02)
             assert cond()
+
         assert c.get("/api/state", **H).json["sight"]["able"]
         assert c.post("/api/sight", json={"on": True}, **H).json["ok"]
         until(lambda: s.looking)
         assert c.get("/api/pose", **H).json["busy"]
         until(lambda: not s.looking and not s.robot.busy)
         sight = c.get("/api/state", **H).json["sight"]
-        assert sight["on"] and not sight["missing"] and {f["name"] for f in sight["found"]} == set(s.world.objects)
+        assert (
+            sight["on"]
+            and not sight["missing"]
+            and {f["name"] for f in sight["found"]} == set(s.world.objects)
+        )
         assert c.get("/api/eye.jpg", **H).data[:2] == b"\xff\xd8"
         until(lambda: any("things in" in p for line in list(s.chat) for p in line["parts"]))
-        assert c.post("/api/command", json={"text": "put the ruby in the chest"}, **H).json["decision"] == "execute"
+        assert (
+            c.post("/api/command", json={"text": "put the ruby in the chest"}, **H).json["decision"]
+            == "execute"
+        )
         until(lambda: not s.robot.busy)
-        x, y, _, _ = s.robot.state(truth=True).objects["ruby"]       # judged by where it really is
+        x, y, _, _ = s.robot.state(truth=True).objects["ruby"]  # judged by where it really is
         a, b, lo, hi = s.world.tray_box
         assert a < x < b and lo < y < hi
         c.post("/api/reset", json={}, **H)
-        until(lambda: s.looking)                                     # a new table: it looks again before anything else
+        # A new table: it looks again before anything else
+        until(lambda: s.looking)
         c.post("/api/stop", json={}, **H)
         until(lambda: not s.robot.busy and not s.looking)
-        assert not c.post("/api/sight", json={"on": True}, **H).json["ok"]        # not while it is stopped
+        # Not while it is stopped
+        assert not c.post("/api/sight", json={"on": True}, **H).json["ok"]
     finally:
         s.close()

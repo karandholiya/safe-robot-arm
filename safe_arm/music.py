@@ -2,6 +2,7 @@
 
 Each note is (key, length in beats). The keys run from the G below middle C to the C above it.
 """
+
 from __future__ import annotations
 
 KEYS = ("low G", "low A", "low B", "C", "D", "E", "F", "G", "A", "B", "high C")
@@ -9,7 +10,7 @@ _KEY = dict(zip("g a b C D E F G A B H".split(), KEYS))
 
 
 def _tune(text: str) -> list[tuple[str, float]]:
-    """"C C G2" means two notes of one beat and one of two. "/" halves a note."""
+    """ "C C G2" means two notes of one beat and one of two. "/" halves a note."""
     out = []
     for w in text.split():
         n = 0.5 if w[1:] == "/" else float(w[1:] or 1)
@@ -28,9 +29,13 @@ TUNES = {
     "scale": _tune("C D E F G A B H2"),
 }
 TUNE_WORDS = {
-    "twinkle": ("twinkle twinkle little star", "twinkle twinkle", "twinkle"), "ode to joy": ("ode to joy", "beethoven"),
-    "frere jacques": ("frere jacques", "frère jacques", "brother john"), "jingle bells": ("jingle bells", "jingle bell"),
-    "happy birthday": ("happy birthday", "birthday song"), "au clair de la lune": ("au clair de la lune",),
-    "la cucaracha": ("la cucaracha", "cucaracha"), "scale": ("scale", "do re mi", "sa re ga ma"),
+    "twinkle": ("twinkle twinkle little star", "twinkle twinkle", "twinkle"),
+    "ode to joy": ("ode to joy", "beethoven"),
+    "frere jacques": ("frere jacques", "frère jacques", "brother john"),
+    "jingle bells": ("jingle bells", "jingle bell"),
+    "happy birthday": ("happy birthday", "birthday song"),
+    "au clair de la lune": ("au clair de la lune",),
+    "la cucaracha": ("la cucaracha", "cucaracha"),
+    "scale": ("scale", "do re mi", "sa re ga ma"),
 }
-TEMPO = 0.60            # seconds per beat. The planner goes slower when the arm would have to rush.
+TEMPO = 0.60  # seconds per beat. The planner goes slower when the arm would have to rush.

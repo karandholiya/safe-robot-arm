@@ -1,4 +1,5 @@
 """Loads the MuJoCo scene and gives names to the things in it."""
+
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -8,13 +9,17 @@ import numpy as np
 
 from . import config as C
 from .boxes import box_distance
-from .worlds import LAB, OBJECTS, ObjectSpec, World  # noqa: F401  (OBJECTS is used by the evaluation)
-
+from .worlds import (
+    LAB,
+    OBJECTS,
+    World,
+)  # noqa: F401  (OBJECTS is used by the evaluation)
 
 TRAY_GEOMS = ("tray_floor", "tray_w1", "tray_w2", "tray_w3", "tray_w4")
 TRAY_FLOOR = 0.004
 ARM_JOINTS = ("j1", "j2", "j3", "j4", "j5")
-# The arm's own camera, on a bracket in front of the palm. Its housing is measured like every other part of the arm.
+# The arm's own camera, on a bracket in front of the palm. Its housing is measured like every
+# other part of the arm.
 CAMERA = '<geom name="camera_box" class="link" type="box" pos="-0.034 0 0.062" size="0.011 0.014 0.011" mass="0.02" contype="0" conaffinity="0"/>'
 MOVING_BODIES = ("turret", "upper", "fore", "wrist", "hand", "finger_l", "finger_r")
 
@@ -37,8 +42,11 @@ class Scene:
 
     def __init__(self, world: World = LAB) -> None:
         self.world, self.objects = world, world.objects
-        self.model = (mujoco.MjModel.from_xml_string(scene_xml(world)) if world.bodies or world.fixtures
-                      else mujoco.MjModel.from_xml_path(str(C.SCENE_XML)))
+        self.model = (
+            mujoco.MjModel.from_xml_string(scene_xml(world))
+            if world.bodies or world.fixtures
+            else mujoco.MjModel.from_xml_path(str(C.SCENE_XML))
+        )
         m = self.model
         self.arm_q = np.array([m.joint(j).qposadr[0] for j in ARM_JOINTS])
         self.arm_v = np.array([m.joint(j).dofadr[0] for j in ARM_JOINTS])
@@ -72,8 +80,14 @@ class Scene:
         dist = mujoco.mj_geomDistance(m, d, a, b, cutoff, None)
         box = mujoco.mjtGeom.mjGEOM_BOX
         if dist <= 1e-9 and m.geom_type[a] == box and m.geom_type[b] == box:
-            dist = box_distance(d.geom_xpos[a], d.geom_xmat[a].reshape(3, 3), m.geom_size[a],
-                                d.geom_xpos[b], d.geom_xmat[b].reshape(3, 3), m.geom_size[b])
+            dist = box_distance(
+                d.geom_xpos[a],
+                d.geom_xmat[a].reshape(3, 3),
+                m.geom_size[a],
+                d.geom_xpos[b],
+                d.geom_xmat[b].reshape(3, 3),
+                m.geom_size[b],
+            )
         return min(dist, cutoff)
 
     def vessel_distance(self, d, held: str | None = None) -> float:

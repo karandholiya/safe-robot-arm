@@ -4,6 +4,7 @@ Setting it needs no language model, no parser and no safety checker. It stays
 set until a person deliberately resumes, and it cannot be cleared while a stop
 source (such as an open palm) is still active.
 """
+
 from __future__ import annotations
 
 import threading
@@ -26,7 +27,8 @@ class StopLatch:
         self._lock = threading.Lock()
         self._info: StopInfo | None = None
         self._active: dict[str, str] = {}
-        self.count = 0      # how many stops so far; a command given before a stop must never run after it
+        # How many stops so far; a command given before a stop must never run after it
+        self.count = 0
 
     def trigger(self, source: str, detail: str = "") -> None:
         with self._lock:
@@ -59,7 +61,9 @@ class StopLatch:
             if confirm != RESUME_WORD:
                 return False, f"To resume, confirm with the exact word {RESUME_WORD}."
             if self._active:
-                return False, "Cannot resume yet: " + "; ".join(d or s for s, d in self._active.items())
+                return False, "Cannot resume yet: " + "; ".join(
+                    d or s for s, d in self._active.items()
+                )
             self._info = None
             self._event.clear()
             return True, "Resumed. The interrupted motion was cancelled, so give a new command."

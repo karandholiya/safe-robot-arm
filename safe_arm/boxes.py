@@ -4,6 +4,7 @@ MuJoCo 3.3.7's mj_geomDistance sometimes returns exactly 0 for two boxes that ar
 centimetres apart. Safety decisions rest on that number, so box pairs that MuJoCo
 reports as touching are measured again here.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -11,8 +12,14 @@ import itertools
 import numpy as np
 
 _CORNERS = np.array(list(itertools.product((-1, 1), repeat=3)), float)
-_EDGES = np.array([(i, j) for i in range(8) for j in range(i + 1, 8)
-                   if np.abs(_CORNERS[i] - _CORNERS[j]).sum() == 2])
+_EDGES = np.array(
+    [
+        (i, j)
+        for i in range(8)
+        for j in range(i + 1, 8)
+        if np.abs(_CORNERS[i] - _CORNERS[j]).sum() == 2
+    ]
+)
 
 
 def _points_to_box(p, centre, R, half) -> float:
@@ -49,5 +56,8 @@ def box_distance(ca, Ra, ha, cb, Rb, hb) -> float:
         return float(gap.max())
     va, vb = ca + (_CORNERS * ha) @ Ra.T, cb + (_CORNERS * hb) @ Rb.T
     ea, eb = va[_EDGES], vb[_EDGES]
-    return min(_points_to_box(va, cb, Rb, hb), _points_to_box(vb, ca, Ra, ha),
-               _segments(ea[:, 0], ea[:, 1] - ea[:, 0], eb[:, 0], eb[:, 1] - eb[:, 0]))
+    return min(
+        _points_to_box(va, cb, Rb, hb),
+        _points_to_box(vb, ca, Ra, ha),
+        _segments(ea[:, 0], ea[:, 1] - ea[:, 0], eb[:, 0], eb[:, 1] - eb[:, 0]),
+    )

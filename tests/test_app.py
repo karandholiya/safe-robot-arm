@@ -5,6 +5,8 @@ import pytest
 from safe_arm.app import System, create_app
 from safe_arm.llm import Parser
 
+pytestmark = pytest.mark.live
+
 
 @pytest.fixture(scope="module")
 def web():
@@ -37,19 +39,29 @@ def test_command_stop_resume(web):
     assert wait(lambda: not s.robot.busy, 1) and time.perf_counter() - t < 0.2
     assert not c.post("/api/resume", json={"confirm": "yes"}, **H).json["ok"]
     c.post("/api/reset", json={}, **H)
-    assert c.get("/api/state", **H).json["stopped"]          # a reset does not clear a stop
+    assert c.get("/api/state", **H).json["stopped"]  # a reset does not clear a stop
     assert c.post("/api/resume", json={"confirm": "RESUME"}, **H).json["ok"]
-    assert not s.robot.busy                                   # nothing restarts by itself
+    assert not s.robot.busy  # nothing restarts by itself
 
 
 def test_page_gets_everything_it_draws(web):
     s, c = web
-    for f in ("app.js", "stage.js", "kits.js", "real.js", "post.js", "app.css", "vendor/three.module.js"):
+    for f in (
+        "app.js",
+        "stage.js",
+        "kits.js",
+        "real.js",
+        "post.js",
+        "app.css",
+        "vendor/three.module.js",
+    ):
         assert c.get(f"/web/{f}", **H).status_code == 200, f
     assert c.get("/web/../app.py", **H).status_code == 404
     scene, pose = c.get("/api/scene", **H).json, c.get("/api/pose", **H).json
     assert len(pose["bodies"]) == len(scene["bodies"]) and len(pose["bodies"][0]) == 7
-    assert {"needle_hub", "gauze_pad", "vessel_zone", "table"} <= {g["name"] for g in scene["geoms"]}
+    assert {"needle_hub", "gauze_pad", "vessel_zone", "table"} <= {
+        g["name"] for g in scene["geoms"]
+    }
 
 
 def test_click_goes_through_the_checker(web):
@@ -58,7 +70,8 @@ def test_click_goes_through_the_checker(web):
     act = lambda **k: c.post("/api/act", json=k, **H)
     bad = act(action="pick_and_place", object="needle", position_cm=dict(x=40, y=0)).json
     assert bad["decision"] == "refuse" and not s.robot.busy
-    assert not c.get("/api/path", **H).json["ok"]                       # the refused path can be shown
+    # The refused path can be shown
+    assert not c.get("/api/path", **H).json["ok"]
     assert act(action="fly").status_code == 400
     assert act(action="pick", object="needle", speed=9).status_code == 400
     ok = act(action="pick_and_place", object="gauze", target="tray").json
@@ -68,8 +81,14 @@ def test_click_goes_through_the_checker(web):
 
 def test_other_websites_cannot_send_commands(web):
     _, c = web
-    assert c.post("/api/command", data="text=go home", content_type="text/plain", **H).status_code == 415
-    assert c.post("/api/command", json={"text": "go home"}, base_url="http://evil.example").status_code == 403
+    assert (
+        c.post("/api/command", data="text=go home", content_type="text/plain", **H).status_code
+        == 415
+    )
+    assert (
+        c.post("/api/command", json={"text": "go home"}, base_url="http://evil.example").status_code
+        == 403
+    )
 
 
 @pytest.mark.parametrize("junk", [{}, {"text": 5}, {"text": ""}, [1, 2]])
@@ -85,7 +104,11 @@ def test_every_scene_opens_and_draws(web):
         assert c.post("/api/world", json={"key": key}, **H).status_code == 200
         scene, pose, state = (c.get(f"/api/{p}", **H).json for p in ("scene", "pose", "state"))
         assert scene["world"] == pose["world"] and len(scene["bodies"]) == len(pose["bodies"])
-        assert state["world"]["key"] == key and state["mission"]["goals"] and not state["mission"]["complete"]
+        assert (
+            state["world"]["key"] == key
+            and state["mission"]["goals"]
+            and not state["mission"]["complete"]
+        )
     assert c.post("/api/world", json={"key": "../x"}, **H).status_code == 400
 
 
@@ -101,8 +124,11 @@ def test_mouse_control_grabs_and_stop_ends_it(web):
     assert c.post("/api/grab", json={}, **H).json["decision"] == "execute"
     assert wait(lambda: s.robot.holding == "gauze" and not s.robot.busy)
     c.post("/api/aim", json={"x": 0.3, "y": 0.26}, **H)
-    assert wait(lambda: abs(tip()[1] - 0.26) < 0.03)                         # it went round the zone by itself
-    assert c.post("/api/grab", json={}, **H).json["reason"].startswith("Putting the gauze in the tray")
+    # It went round the zone by itself
+    assert wait(lambda: abs(tip()[1] - 0.26) < 0.03)
+    assert (
+        c.post("/api/grab", json={}, **H).json["reason"].startswith("Putting the gauze in the tray")
+    )
     assert wait(lambda: not s.robot.busy)
     assert c.get("/api/state", **H).json["mission"]["goals"][1]["done"]
     c.post("/api/stop", json={}, **H)
@@ -125,10 +151,13 @@ def test_you_can_take_over_from_the_demo(web):
 def test_a_failed_move_is_reported(web):
     s, c = web
     c.post("/api/reset", json={}, **H)
-    assert c.post("/api/act", json={"action": "pick", "object": "gauze"}, **H).json["decision"] == "execute"
-    with s.robot.lock:                                                       # someone takes it away
+    assert (
+        c.post("/api/act", json={"action": "pick", "object": "gauze"}, **H).json["decision"]
+        == "execute"
+    )
+    with s.robot.lock:  # someone takes it away
         a = s.robot.scene.obj_q["gauze"]
-        s.robot.data.qpos[a:a + 2] = 0.55, 0.40
+        s.robot.data.qpos[a : a + 2] = 0.55, 0.40
     assert wait(lambda: c.get("/api/state", **H).json["message"])
     m = c.get("/api/state", **H).json["message"]
     assert m["kind"] == "failed" and "gauze" in m["text"]
@@ -140,11 +169,16 @@ def test_the_label_says_exactly_what_a_grab_does_and_aim_locks_on(web):
     c.post("/api/world", json={"key": "cave"}, **H)
     c.post("/api/live", json={"mode": "mouse"}, **H)
     x, y, *_ = s.robot.state().objects["ruby"]
-    c.post("/api/aim", json={"x": x + 0.02, "y": y - 0.01}, **H)             # a little beside it
+    c.post("/api/aim", json={"x": x + 0.02, "y": y - 0.01}, **H)  # a little beside it
     pose = c.get("/api/pose", **H).json
     assert pose["hint"] == "grab the ruby" and abs(pose["aim"][0] - x) < 1e-3
-    r = c.post("/api/grab", json={}, **H).json                               # no need to wait for the arm
-    assert r["command"]["action"] == "pick" and r["command"]["object"] == "ruby" and r["decision"] == "execute"
+    # No need to wait for the arm
+    r = c.post("/api/grab", json={}, **H).json
+    assert (
+        r["command"]["action"] == "pick"
+        and r["command"]["object"] == "ruby"
+        and r["decision"] == "execute"
+    )
     assert wait(lambda: s.robot.holding == "ruby" and not s.robot.busy)
     c.post("/api/aim", json={"x": 0.17, "y": 0.25}, **H)
     assert c.get("/api/pose", **H).json["hint"] == "put it on the altar"

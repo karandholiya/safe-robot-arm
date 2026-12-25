@@ -5,6 +5,7 @@ Stop words go straight to the stop latch and never reach the language model.
 French, Spanish and Hindi use a larger model, which is loaded when one of them is chosen.
 Long sentences are also checked for stop words while the person is still talking.
 """
+
 from __future__ import annotations
 
 import queue
@@ -18,16 +19,19 @@ from .stop import StopLatch
 from .words import is_stop
 
 WHISPER = MODEL_DIR / "whisper-base.en"
-WHISPER_MORE = MODEL_DIR / "whisper-small"          # for the other languages
+WHISPER_MORE = MODEL_DIR / "whisper-small"  # for the other languages
 RATE = 16000
-BLOCK = 480                    # 30 ms
-END_SILENCE = 0.45             # seconds of quiet that end an utterance
+BLOCK = 480  # 30 ms
+END_SILENCE = 0.45  # seconds of quiet that end an utterance
 MAX_LEN = 8.0
-PEEK_EVERY = 0.6               # how often to look for "stop" during speech
+PEEK_EVERY = 0.6  # how often to look for "stop" during speech
 PROMPT = "Stop. Pick up the needle. Put the gauze in the tray. Move 5 cm left. Go home."
-PROMPTS = {"en": PROMPT, "fr": "Arrête. Prends l'aiguille. Mets la compresse dans le plateau. Dessine un chat. Joue une chanson.",
-           "es": "Para. Coge la aguja. Pon la gasa en la bandeja. Dibuja un gato. Toca una canción.",
-           "hi": "रुको। सुई उठाओ। पट्टी को ट्रे में रखो। एक बिल्ली बनाओ। गाना बजाओ।"}
+PROMPTS = {
+    "en": PROMPT,
+    "fr": "Arrête. Prends l'aiguille. Mets la compresse dans le plateau. Dessine un chat. Joue une chanson.",
+    "es": "Para. Coge la aguja. Pon la gasa en la bandeja. Dibuja un gato. Toca una canción.",
+    "hi": "रुको। सुई उठाओ। पट्टी को ट्रे में रखो। एक बिल्ली बनाओ। गाना बजाओ।",
+}
 
 
 def model_for(lang: str):
@@ -37,17 +41,29 @@ def model_for(lang: str):
 class Transcriber:
     def __init__(self, lang: str = "en", threads: int = 4) -> None:
         from faster_whisper import WhisperModel
+
         self.lang = lang
-        self.model = WhisperModel(str(model_for(lang)), device="cpu", compute_type="int8", cpu_threads=threads)
+        self.model = WhisperModel(
+            str(model_for(lang)), device="cpu", compute_type="int8", cpu_threads=threads
+        )
         self._lock = threading.Lock()
 
     def __call__(self, audio: np.ndarray, quick: bool = False) -> str:
         with self._lock:
-            parts, _ = self.model.transcribe(audio, language=self.lang, beam_size=1 if quick or self.lang != "en" else 3, temperature=0.0,
-                                             initial_prompt=PROMPTS[self.lang], condition_on_previous_text=False,
-                                             without_timestamps=True, vad_filter=False)
+            parts, _ = self.model.transcribe(
+                audio,
+                language=self.lang,
+                beam_size=1 if quick or self.lang != "en" else 3,
+                temperature=0.0,
+                initial_prompt=PROMPTS[self.lang],
+                condition_on_previous_text=False,
+                without_timestamps=True,
+                vad_filter=False,
+            )
             # Whisper invents words in silence. Drop parts it calls mostly non-speech.
-            return " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.6 or p.avg_logprob > -0.5).strip()
+            return " ".join(
+                p.text.strip() for p in parts if p.no_speech_prob < 0.6 or p.avg_logprob > -0.5
+            ).strip()
 
 
 class Listener:
@@ -73,7 +89,7 @@ class Listener:
         self.level = float(np.sqrt(np.mean(block**2)))
         loud = self.level > max(0.004, 3.5 * self.noise)
         if not self._speech:
-            self._pre = (self._pre + [block])[-10:]          # keep 0.3 s before the first sound
+            self._pre = (self._pre + [block])[-10:]  # keep 0.3 s before the first sound
             self._loud = self._loud + 1 if loud else 0
             if not loud:
                 self.noise = 0.95 * self.noise + 0.05 * self.level
@@ -88,7 +104,7 @@ class Listener:
             self._finish(audio)
         elif self._since_peek >= PEEK_EVERY:
             self._since_peek = 0.0
-            recent = np.concatenate(self._speech)[-2 * RATE:]
+            recent = np.concatenate(self._speech)[-2 * RATE :]
             text = self.transcribe(recent, True)
             if is_stop(text):
                 self._stop(text)
@@ -105,7 +121,7 @@ class Listener:
             return
         self.last_text = text
         if is_stop(text):
-            self._stop(text)            # first, before anything else runs
+            self._stop(text)  # first, before anything else runs
         self.on_text(text)
 
     # ---- microphone ----
@@ -127,15 +143,22 @@ class Listener:
 
     def _loop(self) -> None:
         import sounddevice as sd
+
         try:
             self._load()
             self._reset()
             self._blocks = queue.Queue()
-            with sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK,
-                                callback=lambda data, *_: self._blocks.put(data[:, 0].copy())):
+            with sd.InputStream(
+                samplerate=RATE,
+                channels=1,
+                dtype="float32",
+                blocksize=BLOCK,
+                callback=lambda data, *_: self._blocks.put(data[:, 0].copy()),
+            ):
                 self.status = "listening"
                 while self._run.is_set():
-                    if self.lang != self._loaded:            # the old model keeps its place until the new one is ready
+                    # The old model keeps its place until the new one is ready
+                    if self.lang != self._loaded:
                         self._load()
                     try:
                         self.feed(self._blocks.get(timeout=0.2))

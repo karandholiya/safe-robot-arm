@@ -3,6 +3,7 @@
 This module does not import the robot, the planner or the safety checker, and a
 test makes sure it stays that way.
 """
+
 from __future__ import annotations
 
 import os
@@ -28,29 +29,61 @@ Rules: leave out every key the user did not mention. Never guess an object, a pl
 
 EXAMPLES = [
     ("pick the needle up for me", '{"action": "pick", "object": "needle"}'),
-    ("could you put the gauze into the tray", '{"action": "pick_and_place", "object": "gauze", "target": "tray"}'),
+    (
+        "could you put the gauze into the tray",
+        '{"action": "pick_and_place", "object": "gauze", "target": "tray"}',
+    ),
     ("grab it", '{"action": "pick"}'),
     ("fetch the syringe", '{"action": "pick", "object": "syringe"}'),
     ("put it down in the tray", '{"action": "place", "target": "tray"}'),
     ("go 4 cm up", '{"action": "move", "direction": "up", "distance_cm": 4}'),
     ("shift a bit to the right", '{"action": "move", "direction": "right"}'),
     ("hover over the vessel", '{"action": "move", "target": "vessel"}'),
-    ("move the arm to x 25 y -12 z 18", '{"action": "move", "position_cm": {"x": 25, "y": -12, "z": 18}}'),
-    ("lay the needle at x 30 y -22", '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 30, "y": -22}}'),
-    ("take the needle and leave it at x 31 y -18", '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 31, "y": -18}}'),
-    ("slide the gauze 3 cm forward", '{"action": "pick_and_place", "object": "gauze", "direction": "forward", "distance_cm": 3}'),
+    (
+        "move the arm to x 25 y -12 z 18",
+        '{"action": "move", "position_cm": {"x": 25, "y": -12, "z": 18}}',
+    ),
+    (
+        "lay the needle at x 30 y -22",
+        '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 30, "y": -22}}',
+    ),
+    (
+        "take the needle and leave it at x 31 y -18",
+        '{"action": "pick_and_place", "object": "needle", "position_cm": {"x": 31, "y": -18}}',
+    ),
+    (
+        "slide the gauze 3 cm forward",
+        '{"action": "pick_and_place", "object": "gauze", "direction": "forward", "distance_cm": 3}',
+    ),
     ("back to the home position", '{"action": "home"}'),
     ("what time is it", '{"action": "unknown"}'),
 ]
 
 
 # Every scene but the lab has more actions, so it gets a longer version of the same instructions.
-MORE_SYSTEM = (SYSTEM.replace('"home", "stop" or "unknown"', '"home", "stop", "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy" or "unknown"')
-               .replace('"object": the thing to pick up or put down, exactly', '"object": the thing to pick up, put down, draw, write, play, press, pour or wipe, exactly')
-               .replace('"direction": "left"', '"tool": the pen to draw or write with, only when the user names one\n"direction": "left"')
-               .replace("If it is not a request to move the arm or an object", "If it is not a request for one of these actions"))
+MORE_SYSTEM = (
+    SYSTEM.replace(
+        '"home", "stop" or "unknown"',
+        '"home", "stop", "draw", "write", "erase", "play", "press", "pour", "wipe", "look", "wave", "dance", "tidy" or "unknown"',
+    )
+    .replace(
+        '"object": the thing to pick up or put down, exactly',
+        '"object": the thing to pick up, put down, draw, write, play, press, pour or wipe, exactly',
+    )
+    .replace(
+        '"direction": "left"',
+        '"tool": the pen to draw or write with, only when the user names one\n"direction": "left"',
+    )
+    .replace(
+        "If it is not a request to move the arm or an object",
+        "If it is not a request for one of these actions",
+    )
+)
 MORE_EXAMPLES = EXAMPLES + [
-    ("draw a triangle with the green pen", '{"action": "draw", "object": "triangle", "tool": "green pen"}'),
+    (
+        "draw a triangle with the green pen",
+        '{"action": "draw", "object": "triangle", "tool": "green pen"}',
+    ),
     ("could you sketch a big moon", '{"action": "draw", "object": "moon"}'),
     ("please write Good Morning on the paper", '{"action": "write", "object": "Good Morning"}'),
     ("write Lena in black", '{"action": "write", "object": "Lena", "tool": "black"}'),
@@ -71,8 +104,8 @@ MORE_EXAMPLES = EXAMPLES + [
 @dataclass(frozen=True)
 class Parsed:
     command: Command
-    source: str          # "language model" or "rules"
-    raw: str             # exactly what the model wrote
+    source: str  # "language model" or "rules"
+    raw: str  # exactly what the model wrote
     note: str
     ms: float
 
@@ -83,14 +116,22 @@ class LanguageModel:
         from tokenizers import Tokenizer
 
         self.tok = Tokenizer.from_file(str(path / "tokenizer.json"))
-        self.gen = ctranslate2.Generator(str(path), device="cpu", compute_type="int8", intra_threads=threads)
+        self.gen = ctranslate2.Generator(
+            str(path), device="cpu", compute_type="int8", intra_threads=threads
+        )
         self.prefix = {}
-        for more, system, examples in ((False, SYSTEM, EXAMPLES), (True, MORE_SYSTEM, MORE_EXAMPLES)):
+        for more, system, examples in (
+            (False, SYSTEM, EXAMPLES),
+            (True, MORE_SYSTEM, MORE_EXAMPLES),
+        ):
             turns = [("system", system)]
             for user, reply in examples:
                 turns += [("user", user), ("assistant", reply)]
-            self.prefix[more] = self._tokens("".join(f"<|im_start|>{r}\n{c}<|im_end|>\n" for r, c in turns))
-            self.ask("go home", more)          # the first call reads the whole prompt; do that before the user waits for it
+            self.prefix[more] = self._tokens(
+                "".join(f"<|im_start|>{r}\n{c}<|im_end|>\n" for r, c in turns)
+            )
+            # The first call reads the whole prompt; do that before the user waits for it
+            self.ask("go home", more)
 
     def _tokens(self, text: str) -> list[str]:
         return self.tok.encode(text, add_special_tokens=False).tokens
@@ -100,9 +141,18 @@ class LanguageModel:
         # Control tokens typed by a user are removed, so text cannot pose as another role.
         clean = text.replace("<|", "< |")[:300]
         start = '{"action": "'
-        prompt = self._tokens(f"<|im_start|>user\n{clean}<|im_end|>\n<|im_start|>assistant\n{start}")
-        out = self.gen.generate_batch([prompt], static_prompt=self.prefix[more], cache_static_prompt=True, max_length=90,
-                                      sampling_topk=1, include_prompt_in_result=False, end_token="<|im_end|>")
+        prompt = self._tokens(
+            f"<|im_start|>user\n{clean}<|im_end|>\n<|im_start|>assistant\n{start}"
+        )
+        out = self.gen.generate_batch(
+            [prompt],
+            static_prompt=self.prefix[more],
+            cache_static_prompt=True,
+            max_length=90,
+            sampling_topk=1,
+            include_prompt_in_result=False,
+            end_token="<|im_end|>",
+        )
         return start + self.tok.decode(out[0].sequences_ids[0])
 
 
@@ -121,7 +171,17 @@ class Parser:
         if self.model is not None:
             try:
                 raw = self.model.ask(text, True) if skills else self.model.ask(text)
-                return Parsed(parse_json(raw, skills), "language model", raw, "", (time.perf_counter() - t0) * 1000)
+                return Parsed(
+                    parse_json(raw, skills),
+                    "language model",
+                    raw,
+                    "",
+                    (time.perf_counter() - t0) * 1000,
+                )
             except Exception as e:
-                note = f"language model reply rejected: {(str(e) or type(e).__name__).splitlines()[0]}"
-        return Parsed(parse_rules(text, skills), "rules", raw, note, (time.perf_counter() - t0) * 1000)
+                note = (
+                    f"language model reply rejected: {(str(e) or type(e).__name__).splitlines()[0]}"
+                )
+        return Parsed(
+            parse_rules(text, skills), "rules", raw, note, (time.perf_counter() - t0) * 1000
+        )
