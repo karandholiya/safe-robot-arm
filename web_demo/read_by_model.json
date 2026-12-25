@@ -1,0 +1,167 @@
+{
+ "Could you put the needle back in the tray? | 5": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 3090
+ },
+ "Now please put the gauze in the tray as well | 5": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "gauze",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"gauze\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 3444
+ },
+ "put aussi the gauze in the tray | 5": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "gauze",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"gauze\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 3618
+ },
+ "put también the gauze in the tray | 5": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "gauze",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"gauze\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 5377
+ },
+ "Put the needle in the tray | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 2276
+ },
+ "put the needle in the tray | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 2222
+ },
+ "Put the gauze in the tray | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "gauze",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"gauze\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 2448
+ },
+ "put the gauze in the tray | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "gauze",
+   "target": "tray",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"gauze\", \"target\": \"tray\"}",
+  "note": "",
+  "ms": 2524
+ },
+ "Put the needle on the vessel | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "vessel",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"vessel\"}",
+  "note": "",
+  "ms": 2428
+ },
+ "put the needle on the vessel | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "vessel",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"vessel\"}",
+  "note": "",
+  "ms": 2169
+ },
+ "put the needle in the vessel | 0": {
+  "command": {
+   "action": "pick_and_place",
+   "object": "needle",
+   "target": "vessel",
+   "position_cm": null,
+   "direction": null,
+   "distance_cm": null,
+   "tool": null
+  },
+  "source": "language model",
+  "raw": "{\"action\": \"pick_and_place\", \"object\": \"needle\", \"target\": \"vessel\"}",
+  "note": "",
+  "ms": 2211
+ }
+}
