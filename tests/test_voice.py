@@ -66,6 +66,8 @@ class Microphone:
 
     def __init__(self):
         self.plugged, self.open, self.InputStream = True, 0, self._stream
+        self.closes = threading.Event()  # a dead one can hang while it is closed
+        self.closes.set()
 
     def _stream(self, callback, blocksize, **_):
         self.callback, self.blocksize = callback, blocksize
@@ -85,6 +87,7 @@ class Microphone:
         threading.Thread(target=run, daemon=True).start()
 
     def __exit__(self, *_):
+        self.closes.wait(20)
         self.open -= 1
         self.ends.pop(0).set()
 
@@ -113,8 +116,10 @@ def test_a_lost_microphone_is_noticed(mic, monkeypatch):
     time.sleep(1.0)
     assert ear.status == "listening"  # silence alone is no fault
     mic.plugged = False
+    mic.closes.clear()
     assert until(lambda: faults) and "stopped sending sound" in faults[0]
-    assert until(lambda: mic.open == 0)
+    mic.closes.set()
+    assert until(lambda: mic.open == 0) and ear.status == faults[0]
     # It can be switched on again
     mic.plugged = True
     ear.start()

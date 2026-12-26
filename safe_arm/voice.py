@@ -150,14 +150,16 @@ class Listener:
         try:
             self._listen(run)
         except Exception as e:
-            if run.is_set():
-                run.clear()
-                self.status, self.level = f"fault: {e}", 0.0
-                if self.on_fault:
-                    self.on_fault()
-                return
-        if self._run is run:
+            self._fault(run, str(e))
+        if self._run is run and not self.status.startswith("fault"):
             self.status, self.level = "off", 0.0
+
+    def _fault(self, run: threading.Event, why: str) -> None:
+        if run.is_set():  # a microphone that nobody wants any more is no fault
+            run.clear()
+            self.status, self.level = f"fault: {why}", 0.0
+            if self.on_fault:
+                self.on_fault()
 
     def _listen(self, run: threading.Event) -> None:
         import sounddevice as sd
@@ -185,5 +187,6 @@ class Listener:
                     last = time.monotonic()
                 except queue.Empty:
                     # A quiet room still sends sound data. A lost microphone sends none.
+                    # Say so before closing it, because closing a dead one can hang.
                     if time.monotonic() - last > GONE:
-                        raise OSError("the microphone stopped sending sound") from None
+                        self._fault(run, "the microphone stopped sending sound")
