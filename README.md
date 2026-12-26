@@ -90,7 +90,15 @@ cd safe-robot-arm
 .\run.ps1
 ```
 
-Then open http://127.0.0.1:8765. It works straight away with a rule-based parser. `setup.ps1` prints the commands that download the speech, hand and language models. Webcam and microphone stay off until you switch them on, and nothing leaves your computer.
+Then open http://127.0.0.1:8765. It works straight away with a rule-based parser. The free models are optional:
+
+```powershell
+$py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
+& $py scripts\get_models.py hand speech   # about 150 MB, for hand control and voice
+& $py scripts\get_models.py language      # 3.1 GB download, 1.6 GB kept, for free wording
+```
+
+Webcam and microphone stay off until you switch them on, and nothing leaves your computer.
 
 <details><summary>Tests and measurements</summary>
 
@@ -116,6 +124,7 @@ $py = "$env:USERPROFILE\.venvs\safe-arm\Scripts\python.exe"
 
 <details><summary>If something does not work</summary>
 
+- **PowerShell does not run scripts.** Many computers start with this setting. `powershell -ExecutionPolicy Bypass -File setup.ps1` allows it for this one start and changes no setting. The same works for `run.ps1`.
 - **Windows blocks a file.** Smart App Control blocked the newest MuJoCo and MediaPipe on the development laptop. `requirements.txt` pins official releases that it accepts. There is no need to switch the protection off.
 - **The language model is slow.** With 6 GB of free memory or more it runs at full speed. With less, it starts in a smaller and slower form, and says so under Details, Activity. Both forms gave the same answers to all 100 test commands.
 

@@ -28,7 +28,10 @@ class Steering:
             return True, ""
         if mode == "hand":
             if not HAND_MODEL.exists():
-                return False, "The hand tracking model is not installed."
+                return (
+                    False,
+                    "The hand tracking model is not installed. The README shows how to get it.",
+                )
             self.palm.start()
         if not self.robot.set_live(True):
             return False, "The robot is stopped. Let it go on first."

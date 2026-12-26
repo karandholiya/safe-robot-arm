@@ -7,7 +7,7 @@
 ## The way of a command
 
 ```mermaid
-flowchart LR
+flowchart TB
     T["Typed<br>or spoken"] --> S{"Plain code<br>translates<br>and sorts"}
     S -- stop word --> K["Stop latch"]
     S -- question --> Q["Answer from<br>measured facts"]

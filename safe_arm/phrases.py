@@ -917,10 +917,10 @@ Rien à prendre ici. Vise d'abord un objet.
 Aquí no hay nada que coger. Apunta primero a un objeto.
 यहाँ पकड़ने को कुछ नहीं है। पहले किसी चीज़ की ओर इशारा करें।
 
-The hand tracking model is not installed.
-Le modèle de suivi de la main n'est pas installé.
-El modelo de seguimiento de la mano no está instalado.
-हाथ पहचानने वाला मॉडल इंस्टॉल नहीं है।
+The hand tracking model is not installed. The README shows how to get it.
+Le modèle de suivi de la main n'est pas installé. Le README explique comment l'obtenir.
+El modelo de seguimiento de la mano no está instalado. El README explica cómo obtenerlo.
+हाथ पहचानने वाला मॉडल इंस्टॉल नहीं है। इसे कैसे लाएँ, यह README में लिखा है।
 
 The robot is stopped. Let it go on first.
 Le robot est arrêté. Laisse-le d'abord repartir.
