@@ -32,6 +32,8 @@ jobs:
         run: python -m pytest -n auto --dist worksteal -m "not live" | tee calculate.txt
       - name: Tests in real time, one after the other
         run: python -m pytest -m live | tee live.txt
-      - name: Show what failed on the front page of the run
-        if: failure()
-        run: grep -shE "^(FAILED|ERROR|E  )" calculate.txt live.txt | head -30 | sed "s/^/::error::/"
+      - name: Show the result on the front page of the run
+        if: always()
+        run: |
+          tail -qn 1 calculate.txt live.txt | sed "s/^/::notice::/" || true
+          grep -shE "^(FAILED|ERROR|E  )" calculate.txt live.txt | head -30 | sed "s/^/::error::/" || true

@@ -7,19 +7,14 @@
 ## The way of a command
 
 ```mermaid
-flowchart TB
-    T["Typed or spoken<br>(speech: Whisper on the CPU)"] --> W{"Stop word?<br>4 languages"}
-    W -- yes --> K["Stop latch"]
-    W -- no --> E["French, Spanish and Hindi to plain English,<br>cut into single steps"] --> Q{"Question?"}
-    Q -- yes --> ANS["Answer from<br>measured facts"]
-    Q -- no --> F{"Every word<br>known?"}
-    F -- yes --> C{"Safety checker<br>plain Python"}
-    F -- no --> L["Language model"]
-    L -- valid JSON --> C
-    L -- invalid or missing --> R["Rule-based parser"] --> C
-    C -- execute --> P["Checked path"] --> A["MuJoCo arm"]
-    C -- ask --> U["Question to you"]
-    C -- refuse --> X["The reason"]
+flowchart LR
+    T["Typed<br>or spoken"] --> S{"Plain code<br>translates<br>and sorts"}
+    S -- stop word --> K["Stop latch"]
+    S -- question --> Q["Answer from<br>measured facts"]
+    S -- every word known --> C{"Safety<br>checker"}
+    S -- free wording --> L["Language model<br>fills in a form"] --> C
+    L -- invalid or missing --> R["Rule-based<br>parser"] --> C
+    C --> D["Do it, ask,<br>or refuse"]
 ```
 
 Stopping has its own short way, past the language model and past the checker:
