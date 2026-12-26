@@ -25,6 +25,7 @@ BLOCK = 480  # 30 ms
 END_SILENCE = 0.45  # seconds of quiet that end an utterance
 MAX_LEN = 8.0
 PEEK_EVERY = 0.6  # how often to look for "stop" during speech
+GONE = 2.0  # seconds without any sound data, not even silence
 PROMPT = "Stop. Pick up the needle. Put the gauze in the tray. Move 5 cm left. Go home."
 PROMPTS = {
     "en": PROMPT,
@@ -40,6 +41,8 @@ def model_for(lang: str):
 
 class Transcriber:
     def __init__(self, lang: str = "en", threads: int = 4) -> None:
+        if not (model_for(lang) / "model.bin").exists():
+            raise FileNotFoundError("the speech model is not installed")
         from faster_whisper import WhisperModel
 
         self.lang = lang
@@ -74,9 +77,8 @@ class Listener:
         self._make = transcribe or Transcriber
         self.transcribe, self.lang, self._loaded = None, "en", None
         self.status, self.level, self.last_text, self.last_ms = "off", 0.0, "", 0.0
-        self._blocks: queue.Queue = queue.Queue()
-        self._run = threading.Event()
-        self._stream = None
+        self.on_fault = None  # optional: called when the microphone fails
+        self._run, self._loading = threading.Event(), threading.Lock()
         self._reset()
 
     def _reset(self) -> None:
@@ -128,42 +130,60 @@ class Listener:
     def start(self) -> None:
         if self._run.is_set():
             return
-        self._run.set()
+        # A run of its own, so a quick off and on cannot leave two of them listening
+        self._run = run = threading.Event()
+        run.set()
         self.status = "starting"
-        threading.Thread(target=self._loop, name="voice", daemon=True).start()
+        threading.Thread(target=self._loop, args=(run,), name="voice", daemon=True).start()
 
     def stop(self) -> None:
         self._run.clear()
         self.status, self.level = "off", 0.0
 
     def _load(self) -> None:
-        lang = self.lang
-        if self.transcribe is None or lang != self._loaded:
-            self.transcribe, self._loaded = self._make(lang), lang
+        with self._loading:
+            lang = self.lang
+            if self.transcribe is None or lang != self._loaded:
+                self.transcribe, self._loaded = self._make(lang), lang
 
-    def _loop(self) -> None:
+    def _loop(self, run: threading.Event) -> None:
+        try:
+            self._listen(run)
+        except Exception as e:
+            if run.is_set():
+                run.clear()
+                self.status, self.level = f"fault: {e}", 0.0
+                if self.on_fault:
+                    self.on_fault()
+                return
+        if self._run is run:
+            self.status, self.level = "off", 0.0
+
+    def _listen(self, run: threading.Event) -> None:
         import sounddevice as sd
 
-        try:
-            self._load()
-            self._reset()
-            self._blocks = queue.Queue()
-            with sd.InputStream(
-                samplerate=RATE,
-                channels=1,
-                dtype="float32",
-                blocksize=BLOCK,
-                callback=lambda data, *_: self._blocks.put(data[:, 0].copy()),
-            ):
-                self.status = "listening"
-                while self._run.is_set():
-                    # The old model keeps its place until the new one is ready
-                    if self.lang != self._loaded:
-                        self._load()
-                    try:
-                        self.feed(self._blocks.get(timeout=0.2))
-                    except queue.Empty:
-                        pass
-        except Exception as e:
-            self.status = f"fault: {e}"
-            self._run.clear()
+        blocks: queue.Queue = queue.Queue()
+        self._load()
+        self._reset()
+        if not run.is_set():  # switched off while the model was loading
+            return
+        with sd.InputStream(
+            samplerate=RATE,
+            channels=1,
+            dtype="float32",
+            blocksize=BLOCK,
+            callback=lambda data, *_: blocks.put(data[:, 0].copy()),
+        ):
+            self.status, last = "listening", time.monotonic()
+            while run.is_set():
+                # The old model keeps its place until the new one is ready
+                if self.lang != self._loaded:
+                    self._load()
+                    last = time.monotonic()
+                try:
+                    self.feed(blocks.get(timeout=0.2))
+                    last = time.monotonic()
+                except queue.Empty:
+                    # A quiet room still sends sound data. A lost microphone sends none.
+                    if time.monotonic() - last > GONE:
+                        raise OSError("the microphone stopped sending sound") from None

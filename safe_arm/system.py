@@ -35,7 +35,7 @@ from .safety import Step
 from .steering import Steering
 from .steps import split
 from .stop import RESUME_WORD, StopLatch
-from .voice import Listener
+from .voice import Listener, model_for
 from .words import is_stop, sounds_like_command
 from .worlds import LAB, WORLDS, Mission, World
 
@@ -56,6 +56,7 @@ class System(Steering, PageData):
         self.demo_id = self.demo_on = 0
         self.message: dict | None = None
         self.voice = Listener(self.latch, self._heard)
+        self.voice.on_fault = self._deaf
         self.log: collections.deque = collections.deque(maxlen=30)
         self.last: dict | None = None
         self.lang = "en"
@@ -447,6 +448,18 @@ class System(Steering, PageData):
             self._spoken.put_nowait((text, self.latch.count))
         except queue.Full:
             self.note("info", "Skipped, because earlier commands are still waiting.", text)
+
+    def _deaf(self) -> None:
+        """A spoken stop does not work any more. Nobody should find that out in the moment they need it."""
+        self.tell(
+            (
+                "The microphone does not work."
+                if (model_for(self.lang) / "model.bin").exists()
+                else "The speech model for this language is not installed."
+            ),
+            "I cannot hear you say stop. Use the Stop button or Esc.",
+            kind="refuse",
+        )
 
     def _speech_worker(self) -> None:
         while self._alive.is_set():

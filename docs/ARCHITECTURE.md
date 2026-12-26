@@ -54,7 +54,7 @@ The gripper points straight down for almost every job. That turns the joint angl
 
 ## Stopping and going on
 
-Four things stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it. The latch ([`stop.py`](../safe_arm/stop.py)) is the first thing every physics step looks at, so a stop takes effect within 2 ms of simulated time.
+Four things stop the robot without the language model: the button, a stop word, an open palm, and the runtime guard. Losing the camera while palm stop is on also stops it. A microphone that fails does not stop the robot, but the robot says at once that it cannot hear a spoken stop any more. The latch ([`stop.py`](../safe_arm/stop.py)) is the first thing every physics step looks at, so a stop takes effect within 2 ms of simulated time.
 
 **The runtime guard** measures the real distance to the zone a hundred times a second. The plan promises 15 mm, the guard stops at 5 mm. It covers what a plan cannot know, such as a motor that lags behind or a thing that falls out of the hand.
 

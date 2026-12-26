@@ -917,6 +917,21 @@ Rien à prendre ici. Vise d'abord un objet.
 Aquí no hay nada que coger. Apunta primero a un objeto.
 यहाँ पकड़ने को कुछ नहीं है। पहले किसी चीज़ की ओर इशारा करें।
 
+The microphone does not work.
+Le micro ne fonctionne pas.
+El micrófono no funciona.
+माइक काम नहीं कर रहा है।
+
+The speech model for this language is not installed.
+Le modèle vocal pour cette langue n'est pas installé.
+El modelo de voz para este idioma no está instalado.
+इस भाषा के लिए आवाज़ का मॉडल इंस्टॉल नहीं है।
+
+I cannot hear you say stop. Use the Stop button or Esc.
+Je ne t'entends pas dire stop. Utilise le bouton Stop ou Échap.
+No te oigo decir para. Usa el botón Stop o Esc.
+मैं आपका "रुको" नहीं सुन सकता। स्टॉप बटन या Esc दबाएँ।
+
 The hand tracking model is not installed. The README shows how to get it.
 Le modèle de suivi de la main n'est pas installé. Le README explique comment l'obtenir.
 El modelo de seguimiento de la mano no está instalado. El README explica cómo obtenerlo.

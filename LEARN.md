@@ -453,7 +453,9 @@ Two changes solved it. A plan may begin with a step aside, or first back and the
 
 I changed two things. The page now reports every mistake once, even if it goes on working. And `tests/test_page.py` opens the real page in a real browser without a window, gives a command, stops the robot, lets it go on, and fails if the page reported anything. With the old mistake put back, this test fails.
 
-**It worked on my computer.** Before publishing I copied the project the way a stranger would, with `git clone`, and ran all tests there. Six failed. Git was told to ignore `*.bin`, because language models are such files and far too large. But the shapes of 16 decorative objects are `*.bin` files too. On my disk they were there, so nothing looked wrong. In the copy the lantern, the ukulele and the goblets were missing. The script that downloads the models had a similar problem: it used a package that was only left over from an earlier installation. Now a test compares the code with the package list, and GitHub runs all tests on a fresh computer after every change.
+**It worked on my computer.** Before publishing I copied the project the way a stranger would, with `git clone`, and ran all tests there. Six failed. Git was told to ignore `*.bin`, because language models are such files and far too large. But the shapes of 16 decorative objects are `*.bin` files too. On my disk they were there, so nothing looked wrong. In the copy the lantern, the ukulele and the goblets were missing. The script that downloads the models had a similar problem: it used a package that was only left over from an earlier installation. Now a test compares the code with the package list, and GitHub runs the tests on a fresh computer after every change.
+
+**A microphone that only looked alive.** After publishing I read the voice code once more and asked of every line: what if this simply stops? If the microphone was unplugged, no more sound came in, and the page went on saying "listening". A spoken stop would have gone nowhere, and nobody would have known. Switching the microphone off and on quickly was bad too: two listeners ran at once. An imitated microphone showed both mistakes. Now two seconds without any sound data count as a fault, because even a quiet room sends data, and the robot says in the chat that it cannot hear a stop.
 
 **Questions and answers**
 
@@ -464,4 +466,6 @@ I changed two things. The page now reports every mistake once, even if it goes o
 3. *What did you learn from the silent mistake?*
    Code that survives errors must still say that there was one. And a test of the server says nothing about the page. Somebody, or a test, has to open it.
 4. *How do you know that the project works on another computer?*
-   All tests run in a fresh copy on GitHub, on Linux and without my files. The first time I tried a fresh copy, it showed two mistakes that my own computer had hidden.
+   The tests run in a fresh copy on GitHub, on Linux and without my files. Only three are left out there, because they need the large models. The first time I tried a fresh copy, it showed two mistakes that my own computer had hidden.
+5. *How do you find a failure that shows no error?*
+   I ask what the program would show if a part simply went quiet. If the answer is "the same as before", something is missing. Then I imitate exactly that in a test.
