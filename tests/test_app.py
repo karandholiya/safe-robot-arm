@@ -1,8 +1,9 @@
+import socket
 import time
 
 import pytest
 
-from safe_arm.app import System, create_app
+from safe_arm.app import System, create_app, in_use, main
 from safe_arm.llm import Parser
 
 pytestmark = pytest.mark.live
@@ -199,3 +200,14 @@ def test_mistakes_are_counted_but_a_stop_is_not_one(web):
     assert slips() == 1
     c.post("/api/reset", json={}, **H)
     assert slips() == 0
+
+
+def test_a_second_start_is_noticed(monkeypatch):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        monkeypatch.setattr("sys.argv", ["app", str(port)])
+        with pytest.raises(SystemExit, match="already runs"):
+            main()
+    assert not in_use(port)

@@ -7,24 +7,30 @@
 ## The way of a command
 
 ```mermaid
-flowchart LR
-    T[Typed command] --> W{Stop word?<br>4 languages}
-    M[Microphone] --> S[Whisper on CPU] --> W
-    W -- no --> E[French, Spanish, Hindi<br>to plain English,<br>cut into single steps] --> Q{Question?}
-    Q -- yes --> ANS[Answer from<br>measured facts]
-    Q -- no --> F{Plain, fully<br>known sentence?}
-    F -- yes --> C{Safety checker<br>plain Python}
-    F -- no --> L[Language model]
+flowchart TB
+    T["Typed or spoken<br>(speech: Whisper on the CPU)"] --> W{"Stop word?<br>4 languages"}
+    W -- yes --> K["Stop latch"]
+    W -- no --> E["French, Spanish and Hindi to plain English,<br>cut into single steps"] --> Q{"Question?"}
+    Q -- yes --> ANS["Answer from<br>measured facts"]
+    Q -- no --> F{"Every word<br>known?"}
+    F -- yes --> C{"Safety checker<br>plain Python"}
+    F -- no --> L["Language model"]
     L -- valid JSON --> C
-    L -- invalid or missing --> R[Rule-based parser] --> C
-    C -- execute --> P[Checked joint path] --> A[MuJoCo arm]
-    C -- ask --> U[Question to the user]
-    C -- refuse --> X[Reason to the user]
-    W -- yes --> K[[Stop latch]]
-    CAM[Webcam: open palm] --> K
-    B[Stop button or Esc] --> K
-    G[Runtime guard:<br>measured distance] --> K
-    K == checked every 2 ms ==> A
+    L -- invalid or missing --> R["Rule-based parser"] --> C
+    C -- execute --> P["Checked path"] --> A["MuJoCo arm"]
+    C -- ask --> U["Question to you"]
+    C -- refuse --> X["The reason"]
+```
+
+Stopping has its own short way, past the language model and past the checker:
+
+```mermaid
+flowchart LR
+    W["Stop word"] --> K["Stop latch"]
+    H["Webcam: open palm"] --> K
+    B["Stop button or Esc"] --> K
+    G["Runtime guard:<br>measured distance"] --> K
+    K == every 2 ms ==> A["MuJoCo arm"]
 ```
 
 **The language model fills in a form.** The form is a strict JSON format with a short list of actions ([`commands.py`](../safe_arm/commands.py)). It has no field for joint angles, speed or force, so the model cannot even express direct control. Its file imports nothing that can move the robot, and a test enforces that. If the reply is invalid, or the model is missing, a rule-based parser takes over, and the page says so.

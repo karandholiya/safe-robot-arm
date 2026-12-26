@@ -1,4 +1,4 @@
-"""The local web interface.  python -m safe_arm.app  ->  http://127.0.0.1:8765
+"""The local web interface.  python -m safe_arm.app [port]  ->  http://127.0.0.1:8765
 
 Only reachable from this computer. Everything it does is in system.py, this file only passes it on.
 """
@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import math
+import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -194,17 +196,30 @@ def create_app(system: System, port: int = PORT) -> Flask:
     return app
 
 
+def in_use(port: int) -> bool:
+    """Windows lets two programs share an address, and then the page may talk to the wrong robot."""
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> None:
     import logging
 
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
+    if in_use(port):
+        sys.exit(
+            f"Something already runs at http://127.0.0.1:{port}, perhaps this program.\n"
+            f"Open that page, or choose another number: python -m safe_arm.app {port + 1}"
+        )
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     print("Loading ...", flush=True)
     system = System(Parser(None), WORLDS["theatre"])
     system.start()
     # The page does not wait for it
     threading.Thread(target=system.load_model, name="model", daemon=True).start()
-    print(f"Simulation only, not a medical device.\nOpen http://127.0.0.1:{PORT}", flush=True)
-    create_app(system).run("127.0.0.1", PORT, threaded=True)
+    print(f"Simulation only, not a medical device.\nOpen http://127.0.0.1:{port}", flush=True)
+    create_app(system, port).run("127.0.0.1", port, threaded=True)
 
 
 if __name__ == "__main__":
