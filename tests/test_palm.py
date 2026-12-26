@@ -1,4 +1,5 @@
 import ast
+import threading
 import time
 from pathlib import Path
 
@@ -118,6 +119,24 @@ def test_losing_the_camera_stops_the_robot():
 def test_camera_that_cannot_open_stops_the_robot():
     latch, _, w = watcher(False, Camera(opened=False))
     assert wait(latch.is_set)
+
+
+def test_a_camera_switched_off_before_it_opened_does_not_stop_the_robot():
+    asked, go, broken = threading.Event(), threading.Event(), Camera(opened=False)
+
+    def slow(_):
+        asked.set()
+        go.wait(8)
+        return broken
+
+    latch = StopLatch()
+    w = PalmWatcher(latch, detector=lambda: lambda rgb: (False, []), open_camera=slow)
+    w.start()
+    assert asked.wait(4)
+    w.stop()
+    go.set()
+    w._thread.join(8)
+    assert not latch.is_set() and w.status == "off"
 
 
 def test_palm_code_is_independent_of_the_language_model():

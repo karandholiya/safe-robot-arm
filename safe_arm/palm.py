@@ -245,13 +245,15 @@ class PalmWatcher:
         cap = detect = None
         # False as soon as this camera run was switched off
         on = lambda: self._run.is_set() and self._turn == turn
+        # A camera that nobody wants any more must not stop the robot
+        fault = lambda why: on() and self._fault(why)
         if before:
             # The last run gives the camera back first
             before.join(5)
         try:
             cap = self._open_camera(self.camera)
             if not cap.isOpened():
-                self._fault("the camera could not be opened")
+                fault("the camera could not be opened")
                 return
             detect = self._make_detector()
             seen, misses, rule, stops = 0, 0, SteeringStop(), self.latch.count
@@ -262,7 +264,7 @@ class PalmWatcher:
                     break
                 if not ok:
                     if time.perf_counter() - self.last_frame > CAMERA_TIMEOUT:
-                        self._fault("the camera stopped sending pictures")
+                        fault("the camera stopped sending pictures")
                     time.sleep(0.02)
                     continue
                 now = time.perf_counter()
@@ -293,7 +295,7 @@ class PalmWatcher:
                 self.process_ms = (time.perf_counter() - now) * 1000
                 self._draw(bgr, hands)
         except Exception as e:
-            self._fault(f"{type(e).__name__}: {e}")
+            fault(f"{type(e).__name__}: {e}")
         finally:
             if cap is not None:
                 cap.release()
